@@ -107,6 +107,16 @@ class _Handler(SimpleHTTPRequestHandler):
             return str(self.run_folder / name) if "/" not in name and "\\" not in name and ".." not in name else ""
         return super().translate_path(path)
 
+    def end_headers(self):
+        self.send_header("Cache-Control", "no-store")  # the next run is served from the same address
+        super().end_headers()
+
+    def copyfile(self, source, outputfile):
+        try:
+            super().copyfile(source, outputfile)
+        except ConnectionError:
+            pass  # browsers drop a video request as soon as they have what they need
+
     def log_message(self, *_):
         pass
 
