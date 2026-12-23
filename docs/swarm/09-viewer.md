@@ -1,0 +1,26 @@
+# 09 Viewer
+
+This is what people will see first: the clip on one side, the machine's insides turning on the other, and a crank they can grab. The simple viewer shows one twin with an x-ray slider and a draggable crank.
+
+**Your files:** everything in `viewer/`.
+
+**Build**
+- Clip and twin side by side, in step. The twin's crank follows the angle tracked in the clip, and scrubbing the video moves both.
+- X-ray that reads clearly: the case fades, hidden gears stay solid, and each gear shows its tooth count.
+- Every likely mechanism, with its probability. Choosing one swaps the insides, so a person sees that several fit. Say plainly when they can't be told apart from outside, and when the answer may be none of them.
+- What was measured and what was assumed, in words a visitor understands.
+- The next clip to film, when the run has advice.
+- Every coupling: planetary sets, internal and crown gears, chains, clutches and linkages, with teeth that visibly mesh.
+- Turning by mouse, touch and keyboard, with the resistance and play of the real machine.
+- A phone-sized layout, and reduced motion respected.
+- A build that also works as static files from any folder, for the portfolio.
+
+It's built with TypeScript, three.js and the official MuJoCo package for browsers. Keep the simulation there, so what turns is the real twin. Clip angles and advice aren't served yet. Ask the lead to add what you need to the run folder, and use a hand-made file until then.
+
+**Done when**
+- One and two meshes, a planetary set, a clutch and a crank-slider each load and turn. Write their `twin.json` by hand until job 08 is done.
+- Teeth never visibly overlap at any angle for 20 random gear pairs. Check this in code.
+- Clip and twin stay within one frame of each other through play, pause and scrub.
+- It holds 50 frames a second on this laptop's Intel graphics when nothing else is running, and starts in under 3 seconds.
+- `npm run build` has no type errors, and you've driven every control in the built-in browser.
+- Screenshots of the main view at desktop and phone size are in your results folder, under 300 KB each.

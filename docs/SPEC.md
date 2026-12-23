@@ -1,0 +1,117 @@
+# Spec
+
+How the parts of innards fit together. The types below are real code in `src/innards/`, and where this page and the code disagree, the code is right and this page needs fixing.
+
+## The pipeline
+
+```
+make_clip ──► clip folder ──► track ──► listen ──► measure_dynamics ──► Evidence
+                                                                          │
+                       twin folder ◄── build ◄── fit_dynamics ◄── weigh ◄── candidates
+                            │                                       │
+                         viewer                                  advise ──► next Shot
+```
+
+`pipeline.py` calls every stage through `stages.py`, which says which implementation is in use. Every stage already has a small working version in `src/innards/simple/`. A better version goes into its own folder and replaces the simple one by changing one line in `stages.py`. The simple versions stay, because they are the baseline that has to be beaten.
+
+## Stage functions
+
+| Function | Signature | Does |
+|---|---|---|
+| `make_clip` | `(Mechanism, folder, Shot, Camera, Recording, seed, name) -> Clip` | Simulates, films and records a synthetic clip, and saves the true answer |
+| `track` | `(Clip) -> Evidence` | Angle of every visible part over time |
+| `listen` | `(Clip, Evidence) -> Evidence` | Adds sound power against cycles per turn of each visible shaft, and the audio delay |
+| `measure_dynamics` | `(Evidence) -> Evidence` | Fills in play from `reverse` clips and friction from `coast` clips |
+| `candidates` | `(list[Evidence]) -> list[Candidate]` | Mechanisms that could explain the evidence, each with a prior |
+| `weigh` | `(list[Candidate], list[Evidence]) -> Posterior` | Probability of each, grouped by what can't be told apart |
+| `fit_dynamics` | `(Posterior, list[Evidence]) -> Posterior` | Puts friction and play on the mechanisms |
+| `advise` | `(Posterior, list[Evidence]) -> list[Advice]` | Which clip to film next, best first |
+| `build` | `(Posterior, folder, name) -> Path` | Writes `twin.xml` and `twin.json` |
+
+`make_clip` calls one more stage, the sound generator: `synthesize(Mechanism, t, angles, Recording, seed) -> samples` at 48 kHz. `make_clip` and `synthesize` are only for synthetic clips. A real clip starts at `track`.
+
+A stage that needs another one, such as `make_clip` calling `synthesize`, imports `innards.stages` inside the function, because `stages.py` imports every stage.
+
+## Units and frames
+
+- SI everywhere: metres, radians, seconds, kilograms, newton metres, hertz. Speeds shown to people are in turns per second. Names say so when a number isn't SI (`tilt_deg`, `noise_db`, `crank_hz` for turns per second).
+- The case stands upright. Seen from the front, x points right, y up and z towards the camera. The crank shaft is at the origin. Gravity is along -y.
+- An angle is positive counterclockwise seen from the front, and 0 in the first frame of the clip.
+- Image positions are pixels with x right and y **down**, so a tracker has to flip the sign of its angles.
+- Clip time is seconds from the first video frame, read from the file's own timestamps. Never use frame number / fps: phones change frame rate in the middle of a clip.
+- An **order** is cycles per turn of a reference shaft. A gear with 45 teeth on the crank makes a tone at crank order 45, however unevenly the crank is turned.
+
+## Clip folder
+
+```
+clip.mp4 or clip.mov   the phone's file, untouched
+clip.json              ClipInfo: object, action, visible parts, slow motion, fit or score
+truth.json             synthetic only: mechanism, true angles, how it was filmed
+```
+
+- `parts` gives each visible part's rough centre and radius in the first frame. A person clicks these for real clips. Expect them to be off by up to 10% of the radius.
+- `slow_motion` and `slow_audio` are how much the picture and the sound were stretched when stored. Phones differ, and a wrong value scales every frequency, so a loader must never guess them silently.
+- `use: "score"` marks a clip kept for scoring. `pipeline.run` refuses to fit on it.
+
+Shaft names are fixed: `crank` is the driven input, `output` is the visible output, and hidden shafts are `s1`, `s2` and so on. "Hidden" means never visible in any clip.
+
+## Evidence
+
+`Evidence` holds everything learned from one clip. A stage leaves a field empty when it couldn't measure it, and adds a plain sentence to `warnings`. It never fills in a guess.
+
+- `AngleTrack.sigma` is random error, independent between frames. `drift` is error that neighbouring frames share. They are separate because averaging removes the first and not the second.
+- `AngleTrack.aliases` lists other speeds that would look the same on film, with their probabilities. The video stage doesn't choose between them. Inference does.
+- `OrderSpectrum` is the whole curve, in dB above the local noise floor. Peaks alone would lose two kinds of evidence: tones that should be there and aren't, and faint sidebands.
+- Loudness is never evidence about friction. Phones adjust gain as they record.
+
+## Posterior
+
+- `probability` over all listed hypotheses, plus `dropped`, plus `none_of_these`, is 1.
+- A `group` holds mechanisms that no clip seen so far could tell apart. Multiply every tooth count on a hidden shaft by the same factor and every tone, ratio and direction stays the same, so most two-stage answers are a group and not a single train.
+- Scores are always reported two ways: true mechanism in the top group, and tooth counts exactly right. An honest tie isn't a failure, and a confident wrong group is.
+
+## Twin
+
+`twin.xml` is a MuJoCo model. Joints are named after shafts and the crank's velocity actuator is `hand`. Gears are joint constraints, with no tooth contact. Geom group 1 is the case, 2 is parts seen from outside, 3 is hidden parts.
+
+`twin.json` (`innards.twin/1`):
+
+| Key | Holds |
+|---|---|
+| `model`, `units`, `input`, `name` | the XML file, units by quantity, input shaft, the object |
+| `shafts` | `name`, `joint`, `visible`, `position` |
+| `gears` | `shaft`, `teeth`, `internal`, `pitch_radius`, `face`, `z`, `coupling` (index into `couplings`) |
+| `couplings` | the mechanism's couplings, as `Mechanism.to_json` writes them |
+| `probability` | `mechanism`, `group`, `group_size`, `none_of_these` |
+| `alternatives` | the next most likely mechanisms, with probabilities |
+| `assumed` | which numbers in the model nothing has measured, such as scale or friction |
+
+Whoever loads a twin, including `../botyard`, must be able to see `assumed`. Adding a key keeps the version. Changing or removing one makes it `innards.twin/2`.
+
+## Who owns what
+
+| Job | Owns |
+|---|---|
+| Lead | `src/innards/*.py`, `src/innards/simple/`, `benchmarks/score.py`, `tests/test_types.py`, `tests/test_simple.py`, `tests/test_pipeline.py`, `tests/test_heavy.py`, `docs/`, `pyproject.toml`, `README.md` |
+| 01 Generator | `src/innards/generator/`, `tests/test_generator.py`, `benchmarks/generator.py` |
+| 02 Sound | `src/innards/acoustics/`, `tests/test_acoustics.py`, `benchmarks/acoustics.py` |
+| 03 Video | `src/innards/video/`, `tests/test_video.py`, `benchmarks/video.py` |
+| 04 Audio | `src/innards/audio/`, `tests/test_audio.py`, `benchmarks/audio.py` |
+| 05 Search | `src/innards/search/`, `tests/test_search.py`, `benchmarks/search.py` |
+| 06 Probabilities | `src/innards/belief/`, `tests/test_belief.py`, `benchmarks/belief.py` |
+| 07 Next clip | `src/innards/nextclip/`, `tests/test_nextclip.py`, `benchmarks/nextclip.py` |
+| 08 Twin | `src/innards/twin/`, `tests/test_twin.py`, `benchmarks/twin.py` |
+| 09 Viewer | `viewer/` |
+| 10 Red team | `tests/test_attacks.py`, `benchmarks/attacks.py` |
+
+Each job also writes `docs/swarm/results/<its file name>`. The jobs themselves are in [docs/swarm](swarm/README.md).
+
+If a job needs an interface changed, it asks the lead session. The lead changes it on `main`, and the job merges `main`.
+
+## Testing
+
+- `python -m pytest -m "not slow"` takes seconds. Tests that render video or run the whole pipeline are marked `slow`.
+- `python benchmarks/score.py --clips 20 --seed 1000` makes random clips with known answers and prints the scores. Clips are kept in `data/bench/`, so a second run is quick.
+- Synthetic seeds below 1000 are for building and tuning. Seeds from 1000 up are only for reporting. A number tuned on a seed isn't a result.
+- Only scoring code opens `truth.json`. Nothing under `src/innards/` may read it, apart from the generator that writes it.
+- Every score says whether it is synthetic or real.

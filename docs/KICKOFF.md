@@ -56,21 +56,22 @@ Everything else is your call.
 Use workflows and parallel sessions for this project. You have my OK for both.
 
 1. **Research.** Run a workflow of up to 10 agents, each on a different question: prior art, mechanism search, part tracking that runs on a CPU, gear acoustics, phone audio limits, identifiability, friction and backlash estimation, experiment selection. Have a second pass check the claims you'll rely on against the actual sources. Write it up in `docs/RESEARCH.md`.
-2. **Spec.** Write `docs/SPEC.md` with the interfaces between lanes: file formats, units, coordinate frames, folder ownership, and how each lane is tested. Commit it to main, because every lane branches from there.
-3. **Thin slice.** Build milestone 1 yourself in this session. It shakes out the interfaces before several sessions depend on them.
-4. **Lanes.** Then start one session per lane, each in its own worktree and touching only its own folders. Have at most three writing at once, because my other two projects share this laptop. Brief each session as if it knows nothing: the goal, its folders, the interfaces it must keep to, and the tests that prove it's done. If a lane needs an interface changed, it asks you and you change it on main.
-5. **Review and merge.** When a lane finishes, have an agent that didn't write the code review it and run its tests. Then merge it.
-6. **Status.** Keep `docs/STATUS.md` current: what works and the command that shows it, what's in progress, what's next, and open questions. I'll often open a fresh session and say "read docs/STATUS.md and continue".
+2. **Spec.** Write `docs/SPEC.md` with the interfaces: file formats, units, coordinate frames, folder ownership, and how each part is tested. Commit the interfaces as real code with a small working version of every stage, so jobs can start in parallel. Every job branches from there.
+3. **Thin slice.** The lead session builds milestone 1 itself. The small working versions wired together are the thin slice, and they stay as the baseline every job has to beat.
+4. **Swarm.** The work is split into ten numbered jobs in [docs/swarm](swarm/README.md), each with the files it owns, what to build and a measurable "Done when". Run one session per job, each in its own worktree, titled "Innards 01: Generator" and so on. No two jobs own the same file. If a job needs an interface changed, it asks the lead session, which changes it on `main`.
+5. **Pacing.** Other projects share this laptop. Before starting each job, check that at least 4 GB is free under the Windows commit limit and that the CPU isn't pinned, then start the next as others finish. The heavy-job lock in `CLAUDE.md` still applies.
+6. **Review and merge.** When a job finishes, have an agent that didn't write the code review it and run its tests. Then the lead merges it and switches `stages.py` over if the numbers beat the simple version.
+7. **Status.** Keep `docs/STATUS.md` current: what works and the command that shows it, what's in progress, what's next, and open questions. I'll often open a fresh session and say "read docs/STATUS.md and continue".
 
-The lanes:
+The jobs:
 
-| Lane | What it owns |
+| Part of the work | Jobs |
 |---|---|
-| Generator | Random mechanisms, simulation, rendered video, synthesized sound, true answers |
-| Video | Camera motion, splitting the object into moving parts, each part's motion over time with uncertainty |
-| Audio | Mesh tones, ticks, shaft speeds over time, lining sound up with video |
-| Inference | The space of possible mechanisms, the search, probabilities, choosing the next clip |
-| Twin and viewer | MuJoCo export, friction and backlash fitting, side-by-side playback, x-ray view, a crank I can turn |
+| Synthetic clips | 01 Generator, 02 Sound |
+| Evidence from clips | 03 Video, 04 Audio |
+| Inference | 05 Search, 06 Probabilities, 07 Next clip |
+| Twin and viewer | 08 Twin, 09 Viewer |
+| Proof | 10 Red team, which runs last |
 
 ## Milestones
 

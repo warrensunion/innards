@@ -1,0 +1,24 @@
+# 04 Audio
+
+Turn sound into evidence about teeth, including teeth on shafts no one can see. This is where the project is won or lost: a two-stage gearbox leaves a tie that only the hidden shaft's own rhythm breaks.
+
+**Your files:** `src/innards/audio/`, `tests/test_audio.py`, `benchmarks/audio.py`.
+
+**Read:** the sections on gear sound, phone audio and what can be identified in `docs/RESEARCH.md`.
+
+**Build** `listen(clip, evidence) -> Evidence`:
+- Order spectra against every visible shaft, as the simple version does, with frequency bands chosen for each clip.
+- The delay between sound and picture, from the clip itself, with its uncertainty. Crank speed has to vary for this to work, so say when it can't be done.
+- Correction of small angle errors that repeat once per turn, using the sound's own sharpness.
+- The hidden shaft: sidebands around each mesh tone, spaced at that shaft's speed. Test only the spacings that whole tooth counts allow. Work out how many turns of filming it takes.
+- A second method for slow cranking that finds and counts separate clicks per turn.
+- A level at every order that later stages can trust. It has to mean the same thing in a quiet clip and in a noisy one.
+- `warnings` when the phone seems to have suppressed noise, clipped, or pumped the gain.
+
+If the evidence type needs a new field, for sidebands or click counts, ask the lead early, because job 06 reads it.
+
+**Done when,** on 60 held-out clips from the simple generator, with delays of up to ±60 ms and noise up to the level of the machine
+- The true mesh order is the strongest explanation of its own harmonics in at least 95% of clips, with half, double and off-by-one errors counted separately.
+- The delay is within 5 ms whenever you report one.
+- You report how often the hidden shaft is found, against turns filmed, tooth unevenness and noise. If it only works when the gears are unrealistically uneven, say so. That changes the plan.
+- A 10-second clip takes under 3 seconds.

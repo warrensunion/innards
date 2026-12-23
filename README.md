@@ -4,4 +4,29 @@ Film a machine with a phone and get back a working simulation of it, including t
 
 Video shows how the visible parts move. Sound carries a tone at each gear's tooth count times its shaft speed. Together they narrow down what's inside, and the result is a simulated twin you can crank yourself.
 
-**Status:** just started. Nothing works yet. The plan is in [docs/KICKOFF.md](docs/KICKOFF.md).
+**Status:** the first version works on synthetic clips of simple gearboxes. Nothing has been tried on a real machine yet. [docs/STATUS.md](docs/STATUS.md) has the numbers and what's next.
+
+## Try it
+
+You need Python 3.12 or later and Node.js. On Windows:
+
+```powershell
+python -m venv .venv
+```
+```powershell
+.venv\Scripts\python -m pip install -e ".[dev]"
+```
+```powershell
+.venv\Scripts\innards demo
+```
+
+The demo films a synthetic box with a crank, an output wheel and two hidden gears, works out the tooth counts from the video file alone, and opens the twin in your browser. Drag the crank to turn it.
+
+`innards demo --teeth 48,16,36,12` hides a second pair of gears. Several gear sets then explain the clip equally well, and it says so.
+
+## Read more
+
+- [docs/KICKOFF.md](docs/KICKOFF.md): the goal and the plan
+- [docs/RESEARCH.md](docs/RESEARCH.md): what others have done, and what we rely on
+- [docs/SPEC.md](docs/SPEC.md): how the parts fit together
+- [docs/swarm](docs/swarm/README.md): the jobs being built in parallel
