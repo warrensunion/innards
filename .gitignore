@@ -23,3 +23,9 @@ dist/
 # claude code
 .claude/worktrees/
 .claude/settings.local.json
+
+# mujoco
+MUJOCO_LOG.TXT
+
+# python packaging
+*.egg-info/

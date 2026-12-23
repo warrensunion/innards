@@ -1,0 +1,111 @@
+"""The simple stages on made-up inputs: no video, so these run in seconds. test_pipeline.py covers the real thing."""
+
+import numpy as np
+import pytest
+
+from innards.evidence import AngleTrack, Evidence, OrderSpectrum
+from innards.mechanism import Mechanism
+from innards.pipeline import infer
+from innards.simple.advise import advise
+from innards.simple.dynamics import measure_dynamics
+from innards.simple.generate import one_mesh, simulate, two_mesh
+from innards.simple.twin import build
+
+DRIFT = np.radians(0.5)
+
+
+def heard(m: Mechanism, reference: str = "output", turns: float = 50, clutter: float = 6.0, seed: int = 0):
+    """A spectrum with a line of 24 +/- 6 dB at each harmonic of each mesh, and clutter at whole shaft orders."""
+    rng = np.random.default_rng(seed)
+    speed = {k: abs(v) for k, v in m.speeds().items()}
+    orders = np.arange(0, 420, 0.25 / turns)
+    level = rng.normal(0, 2, len(orders))
+    at = lambda o: np.round(np.arange(1, int(420 / o) + 1) * o * 4 * turns).astype(int).clip(0, len(orders) - 1)
+    for s in ("crank", "output"):
+        level[at(speed[s] / speed[reference])] += clutter
+    for _, order in m.mesh_orders():
+        lines = at(order / speed[reference])
+        level[lines] = np.maximum(level[lines], rng.normal(24, 6, len(lines)))
+    return OrderSpectrum(reference, orders, level, 1 / turns)
+
+
+def steady(m: Mechanism) -> Evidence:
+    t = np.arange(480) / 60
+    tracks = [AngleTrack(p, t, 9 * t * m.speeds()[p], np.full(480, 1e-3), DRIFT) for p in ("crank", "output")]
+    return Evidence("made-up", "crank_steady", tuple(tracks), (heard(m),))
+
+
+@pytest.mark.parametrize("a, b", [(45, 15), (30, 10), (60, 20), (17, 41), (24, 24)])
+def test_one_mesh_is_found_exactly(a, b):
+    p = infer([steady(one_mesh(a, b))])
+    assert (p.best.mechanism.couplings[0].teeth_a, p.best.mechanism.couplings[0].teeth_b) == (a, b)
+    assert p.best.probability > 0.9
+
+
+def test_two_stage_train_leaves_exactly_seven_that_no_one_could_tell_apart():
+    p = infer([steady(two_mesh(48, 16, 36, 12))])
+    same = p.group(p.best.group)
+    assert p.group_probability(p.best.group) > 0.9
+    pairs = {(h.mechanism.couplings[0].teeth_b, h.mechanism.couplings[1].teeth_a) for h in same}
+    assert pairs == {(4 * k, 9 * k) for k in range(2, 9)}  # the hidden shaft's scale is free
+    total = sum(h.probability for h in p.hypotheses) + p.none_of_these + p.dropped
+    assert total == pytest.approx(1)
+
+
+def test_silence_leaves_the_tooth_count_open():
+    e = steady(one_mesh(45, 15))
+    quiet = OrderSpectrum("output", e.spectra[0].orders, np.random.default_rng(1).normal(0, 2, len(e.spectra[0].orders)), 0.02)
+    p = infer([Evidence("quiet", "crank_steady", e.tracks, (quiet,))])
+    assert p.best.probability < 0.5
+
+
+def test_simulated_gears_keep_their_ratio():
+    t, angle = simulate(two_mesh(48, 16, 36, 12), seconds=2, crank_hz=0.8, seed=3)
+    assert angle["output"][-1] / angle["crank"][-1] == pytest.approx(9, rel=1e-3)
+    assert angle["crank"][-1] / (2 * np.pi) == pytest.approx(1.6, rel=0.2)
+
+
+def test_play_and_friction_are_measured():
+    t = np.arange(600) / 60
+    crank = 2 * np.sin(2 * np.pi * 0.3 * t)
+    output = np.empty_like(crank)  # follows only once the play of 0.1 rad is taken up
+    held = crank[0]
+    for i, c in enumerate(crank):
+        held = np.clip(held, c - 0.05, c + 0.05)
+        output[i] = -3 * held
+    noise = np.full(600, 1e-3)
+    e = Evidence("r", "reverse", (AngleTrack("crank", t, crank, noise), AngleTrack("output", t, output, noise)))
+    assert measure_dynamics(e).lost_motion.value == pytest.approx(0.1, rel=0.1)
+
+    speed = (12 + 5) * np.exp(-0.4 * t) - 5  # viscous 0.4 /s, coulomb 2 rad/s^2
+    angle = np.cumsum(np.maximum(speed, 0)) / 60
+    e = measure_dynamics(Evidence("c", "coast", (AngleTrack("crank", t, angle, noise),)))
+    assert e.coast_viscous.value == pytest.approx(0.4, rel=0.15)
+    assert e.coast_coulomb.value == pytest.approx(2.0, rel=0.15)
+
+
+def test_advice_asks_for_the_hidden_shaft_when_only_a_tie_is_left():
+    e = steady(two_mesh(48, 16, 36, 12))
+    first = advise(infer([e]), [e])[0]
+    assert first.shot.action == "crank_slow" and first.gain_bits > 0
+
+
+def test_twin_file_says_what_is_assumed(tmp_path):
+    import json
+
+    path = build(infer([steady(one_mesh(45, 15))]), tmp_path, "box")
+    twin = json.loads(path.read_text())
+    assert [g["teeth"] for g in twin["gears"]] == [45, 15]
+    assert "friction" in twin["assumed"] and (tmp_path / "twin.xml").exists()
+
+
+def test_uneven_teeth_do_not_halve_the_count():
+    """Every other tooth a bit louder puts faint lines half way between the real ones."""
+    e = steady(one_mesh(60, 20))
+    s = e.spectra[0]
+    level = s.level_db.copy()
+    halves = np.round(np.arange(10, 420, 20) / s.orders[1]).astype(int)
+    level[halves] = level[np.minimum(2 * halves, len(level) - 1)].clip(18, 30) - 13
+    p = infer([Evidence("uneven", "crank_steady", e.tracks, (OrderSpectrum("output", s.orders, level, s.resolution),))])
+    assert p.best.mechanism.couplings[0].teeth_b == 20
+    assert p.best.probability > 0.8

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>innards twin</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <main id="stage"><p id="status" role="status">Loading the twin</p></main>
+    <aside>
+      <h1 id="name"></h1>
+      <p id="answer"></p>
+      <p id="sure"></p>
+      <label>X-ray <input id="xray" type="range" min="0" max="1" step="0.01" value="0.8" /></label>
+      <label>Crank speed <output id="speed-text"></output>
+        <input id="speed" type="range" min="-3" max="3" step="0.05" value="0.5" /></label>
+      <p class="hint">Drag the crank to turn it by hand. Drag anywhere else to look around.</p>
+      <h2>Shaft speeds</h2>
+      <table id="shafts"></table>
+      <h2>Other explanations</h2>
+      <table id="others"></table>
+      <p class="hint" id="assumed"></p>
+      <video id="clip" src="./run/clip.mp4" controls muted loop playsinline></video>
+    </aside>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

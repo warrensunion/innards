@@ -1,0 +1,30 @@
+[project]
+name = "innards"
+version = "0.1.0"
+description = "Turn phone clips of a machine into a working simulation, including the parts the camera can't see"
+requires-python = ">=3.12"
+dependencies = [
+  "mujoco>=4.2,<5",
+  "numpy>=2.2",
+  "scipy>=1.15",
+  "opencv-python-headless>=5.0",
+  "av>=16",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=9"]
+
+[project.scripts]
+innards = "innards.cli:main"
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+markers = ["slow: renders video or runs the whole pipeline"]

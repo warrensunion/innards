@@ -1,0 +1,20 @@
+:root { color-scheme: dark; font: 15px/1.5 system-ui, sans-serif; background: #15171b; color: #e4e6ea; }
+body { margin: 0; display: grid; grid-template-columns: minmax(0, 1fr) 320px; height: 100vh; }
+#stage { position: relative; min-height: 0; touch-action: none; }
+#stage canvas { display: block; }
+#status { position: absolute; inset: 0; margin: auto; height: 1.5em; text-align: center; color: #a3a9b4; }
+aside { padding: 20px; overflow-y: auto; background: #1c1f25; }
+h1 { font-size: 15px; font-weight: 500; margin: 0; color: #a3a9b4; }
+h2 { font-size: 13px; font-weight: 500; margin: 20px 0 4px; color: #a3a9b4; }
+#answer { font-size: 20px; line-height: 1.35; margin: 4px 0; }
+#sure { margin: 0 0 16px; }
+label { display: block; margin: 12px 0; }
+input[type='range'] { display: block; width: 100%; accent-color: #f0762b; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+td { padding: 3px 0; border-top: 1px solid #2c3038; }
+td:last-child { text-align: right; }
+.hint { color: #a3a9b4; font-size: 13px; }
+video { width: 100%; margin-top: 12px; border-radius: 6px; }
+@media (max-width: 760px) {
+  body { grid-template: 55vh auto / 1fr; height: auto; }
+}

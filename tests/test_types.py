@@ -1,0 +1,81 @@
+import numpy as np
+import pytest
+
+from innards.evidence import AngleTrack, Evidence, Measured, OrderPeak, OrderSpectrum
+from innards.mechanism import GROUND, Clutch, Dynamics, Linkage, Mechanism, Mesh, Planetary, Shaft
+from innards.posterior import Hypothesis, Posterior
+
+CRANK, OUT, MID = Shaft("crank", True), Shaft("output", True), Shaft("s1", False)
+TWO_STAGE = Mechanism((CRANK, OUT, MID), (Mesh("crank", "s1", 48, 16), Mesh("s1", "output", 36, 12)))
+
+
+def test_two_stage_train_speeds_and_tones():
+    assert TWO_STAGE.speeds() == pytest.approx({"crank": 1, "s1": -3, "output": 9})
+    assert dict(TWO_STAGE.mesh_orders()) == pytest.approx({0: 48, 1: 108})
+    assert TWO_STAGE.hidden == ("s1",)
+
+
+def test_couplings_can_be_listed_in_any_order():
+    flipped = Mechanism(TWO_STAGE.shafts, TWO_STAGE.couplings[::-1])
+    assert flipped.speeds() == pytest.approx(TWO_STAGE.speeds())
+
+
+def test_planetary_with_fixed_ring():
+    m = Mechanism((CRANK, OUT), (Planetary("output", GROUND, "crank", 12, 36),))
+    assert m.speeds()["output"] == pytest.approx(4)  # 1 + ring / sun
+    assert m.mesh_orders() == [(0, pytest.approx(36))]  # teeth of the fixed ring per carrier turn
+
+
+def test_crank_slider_stroke_is_twice_the_crank():
+    m = Mechanism((CRANK, OUT), (Linkage("crank", "output", (0.02, 0.08, 0.0)),))
+    x = m.motion(np.linspace(0, 2 * np.pi, 721))["output"]
+    assert np.ptp(x) == pytest.approx(0.04)
+    with pytest.raises(ValueError, match="constant"):
+        m.speeds()
+
+
+def test_parallelogram_four_bar_copies_its_input():
+    m = Mechanism((CRANK, OUT), (Linkage("crank", "output", (0.05, 0.02, 0.05, 0.02), "four_bar"),))
+    theta = np.linspace(0.2, 2.8, 50)
+    assert np.ptp(m.motion(theta)["output"] - theta) == pytest.approx(0, abs=1e-9)
+
+
+def test_clutch_carries_one_way_only():
+    m = Mechanism((CRANK, OUT), (Clutch("crank", "output"),))
+    there_and_back = np.array([0, 1, 2, 1, 0, 1.0])
+    assert m.motion(there_and_back)["output"].tolist() == [0, 1, 2, 2, 2, 3]
+    assert m.speeds()["output"] == 1
+
+
+def test_undetermined_motion_is_an_error():
+    m = Mechanism((CRANK, OUT, MID), (Planetary("output", "s1", "crank", 12, 36),))
+    with pytest.raises(ValueError, match="does not determine"):
+        m.motion(1.0)
+
+
+def test_mechanism_round_trip():
+    m = Mechanism(
+        (Shaft("crank", True, (0.0, 0.01)), OUT, MID),
+        (Mesh("crank", "s1", 48, 16, "crown", 0.02), Planetary("output", GROUND, "s1", 12, 36)),
+        module=0.001,
+        dynamics=Dynamics(viscous=0.4, coulomb=2.0),
+    )
+    assert Mechanism.from_json(m.to_json()) == m
+
+
+def test_evidence_and_posterior_round_trip(tmp_path):
+    t = np.arange(5) / 30
+    e = Evidence(
+        "a", "reverse", (AngleTrack("crank", t, t * 6, t * 0 + 0.01),),
+        (OrderSpectrum("crank", np.arange(4.0), np.array([0, 1, 20, 1.0]), 0.1, (OrderPeak(2, 0.01, 20),)),),
+        lost_motion=Measured(0.03, 0.004), warnings=("dark",),
+    )
+    e.save(tmp_path / "e.json")
+    back = Evidence.load(tmp_path / "e.json")
+    assert back.track("crank").angle == pytest.approx(t * 6)
+    assert back.spectra[0].level_at(2.05) == 20
+    assert back.lost_motion == e.lost_motion and back.coast_viscous is None and back.warnings == ("dark",)
+
+    p = Posterior((Hypothesis(TWO_STAGE, 0.9, 0),), 0.1)
+    p.save(tmp_path / "p.json")
+    assert Posterior.load(tmp_path / "p.json") == p
