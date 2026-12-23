@@ -1,6 +1,6 @@
 # Research
 
-Eight agents each took one question on December 22, 2026, and one more checked the prior art against its sources. A last check of the technical claims is still running. This page keeps what changes a decision. "Our calculation" means one of the agents simulated or computed it, so it is synthetic. "Not opened" means we only saw a summary.
+Eight agents each took one question on December 22, 2026, and one more checked the prior art against its sources. A last check, of the technical claims, was stopped before it gave its verdicts. The calculations it had redone by then mostly match the ones here. Its check of the technical sources isn't recorded, so open a source before you rely on it. This page keeps what changes a decision. "Our calculation" means one of the agents simulated or computed it, so it is synthetic. "Not opened" means we only saw a summary.
 
 ## Has someone already done this?
 
@@ -40,7 +40,7 @@ This shapes the whole design.
 ## What gears sound like
 
 - Hand-cranked gears make 10 to 450 tooth contacts a second. Each one is a click that rings the case at roughly 0.5 to 5 kHz. In simulation, the strongest raw tone divided by shaft speed never gave the tooth count (0 of 12), and the click envelope measured against crank angle gave it 30 times out of 30.
-- The count comes out wrong in known ways: doubled by two contacts per tooth or a case that rings at twice the tone, halved by alternating teeth, and off by one or two when the angle or the sound's timing is a little off. A 40 ms delay between sound and picture broke 24 of 30 runs, and searching for the delay fixed all of them (our calculation).
+- The count comes out wrong in known ways: doubled by two contacts per tooth or a case that rings at twice the tone, halved by alternating teeth, and off by one or two when the angle or the sound's timing is a little off, or when a gear runs well out of true (49 of 60 simulated clips). A 40 ms delay between sound and picture broke 24 of 30 runs, and searching for the delay fixed all of them (our calculation).
 - [Eccentric gears put sidebands around the tone](https://ik.imagekit.io/agmamedia/gt/issues/0187x/dale.pdf) at both shafts' speeds, and can make the tone itself vanish.
 - [Planetary sets can have no line at the true tooth count](https://comptes-rendus.academie-sciences.fr/mecanique/item/10.1016/j.crme.2017.10.001.pdf). Lines appear only at multiples of the number of planets, which explains why the PHM paper first read 230 teeth for a 228-tooth ring.
 - We found no recordings or measurements of hand-cranked plastic gears. The tests we opened ran at 500 rpm or more.

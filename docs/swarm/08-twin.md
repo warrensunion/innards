@@ -21,7 +21,7 @@ The twin has to move like the real machine: the same play when you reverse it, a
 | 1 ms | `solref 0.002 1`, `solimp 0.9999 0.9999 0.001 0.5 2` | 8 of 24 | 0.40° | 0.80° |
 | 0.5 ms | `solref 0.001 1`, same `solimp` | 7 of 24 | 0.05° | 0.15° |
 
-Stiff and stable at once is the open problem. Tying every shaft to the crank, better inertias and MuJoCo's newer `discrete` integrator are untried here.
+Stiff and stable at once is the open problem. Tying every shaft to the crank and better inertias are untried. MuJoCo's newer `discrete` integrator looks promising: with the second row's settings and limited tendons it gave 9.00° of play where the truth was 9°, on one two-mesh train. Nobody has run it on the 24 random trains.
 
 **Done when**
 - Over 300 random mechanisms, none blow up, and coupling error stays under 0.05° with 0.05 N m on the output.

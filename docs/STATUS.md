@@ -69,4 +69,6 @@ Shaft angles from video are within 0.1 to 0.3° on clean clips.
 2. **A phone sound test,** about 10 minutes: play known steady tones to the phone and see what the camera app does to them. We need to know which phone it is.
 3. **One recording of a real hand-cranked gearbox,** to learn whether a phone can hear a hidden shaft at all. If it can't, most two-stage machines stay ties. [RESEARCH.md](RESEARCH.md) explains why.
 
+The check of RESEARCH.md's technical sources was stopped before it gave verdicts, so it still needs finishing.
+
 The prior-art check came back clear for a narrower claim than the brief's. The wording is in RESEARCH.md.
