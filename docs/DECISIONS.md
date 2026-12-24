@@ -10,7 +10,7 @@ Newest first. Each says what was decided and why.
 - **The whole order spectrum goes to inference, not a list of peaks.** A missing tone is evidence, and faint sidebands may be the only sign of a hidden shaft's speed.
 - **Search and probabilities are separate stages.** `candidates` lists what is possible and `weigh` says how likely each one is, so two sessions can work on them and each can be tested alone.
 - **Classical video tracking.** Unwrap each part into a strip and slide it against a reference. Published neural trackers are GPU-first and coarser. Comparing colour and not brightness ignores shadows, and refining each part's centre cut the crank's error from about 2° to 0.2°.
-- **Search in numpy, no Rust for now.** The research agent measured about the same speed for both on 11 million candidates.
+- **Search in numpy, no Rust for now.** On 11 million candidates Rust was up to twice as fast in the same run, and both finish within about a second.
 - **The simple gear constraint stays soft.** Stiffer settings are 5 to 80 times more accurate but blew up on 7 or 8 of 24 random trains. Job 08 has the table.
 - **MuJoCo runs in the browser** through its official package, so the twin in the viewer is the twin we export and not an animation of it.
 - **Every stage keeps its simple version** in `src/innards/simple/`, as the baseline that has to be beaten.

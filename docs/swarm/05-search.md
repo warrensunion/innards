@@ -15,7 +15,7 @@ List every machine that could explain the clips, without missing the true one. T
 - Use where the visible shafts are. If the crank and output share an axis and both stages use the same tooth size, the pairs must have equal sums, which settles most ties. Spacing between shafts limits the rest. If you need the video stage to report positions, ask the lead for a field.
 - Every alias the video stage lists.
 
-Stay in numpy. The research measured Rust as no faster for this. If you find otherwise, show the profile.
+Stay in numpy. The research measured Rust at up to twice as fast on the ratio filter, which isn't enough to justify it. If a profile shows that filter keeps you over the time limit, show it.
 
 You don't need video. Make evidence directly from a mechanism, as `tests/test_simple.py` does.
 

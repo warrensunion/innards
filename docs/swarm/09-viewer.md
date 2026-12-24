@@ -21,6 +21,6 @@ It's built with TypeScript, three.js and the official MuJoCo package for browser
 - One and two meshes, a planetary set, a clutch and a crank-slider each load and turn. Write their `twin.json` by hand until job 08 is done.
 - Teeth never visibly overlap at any angle for 20 random gear pairs. Check this in code.
 - Clip and twin stay within one frame of each other through play, pause and scrub.
-- It holds 50 frames a second on this laptop's Intel graphics when nothing else is running, and starts in under 3 seconds.
+- It holds 60 frames a second on this laptop's Intel graphics when nothing else is running, and starts in under 3 seconds.
 - `npm run build` has no type errors, and you've driven every control in the built-in browser.
 - Screenshots of the main view at desktop and phone size are in your results folder, under 300 KB each.

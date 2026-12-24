@@ -33,14 +33,14 @@ This shapes the whole design.
 - **A hidden shaft has a free scale.** Multiply every tooth count on it by the same number and every tone, ratio and direction stays the same. For 48:16 then 36:12, both tones heard perfectly still leave seven answers with 8 to 80 teeth. We checked this three separate times.
 - With the ratio known to 0.01% and tones to 0.3%, about half of random two-stage trains have one clear answer. If the hidden shaft's own speed can be heard as sidebands, that rises to about 95% (our calculation).
 - With the ratio known only to 0.1%, it falls to 5% and 74%. So **the video's ratio matters more than the tone's exact pitch**, and long clips that turn one way are worth a lot: about 80 output turns gets to 0.01%.
-- Geometry is a second way to break the tie. If the crank and output share an axis and both stages use the same tooth size, 96% are unique. NTN's rule that neighbouring stages have similar ratios cuts the seven to two, though it was written for wind turbines.
+- Geometry is a second way to break the tie. If the crank and output share an axis and both stages use the same tooth size, 96% are unique with the ratio known to 0.01%, and about 80% with it known to 0.1% (our calculation). NTN's rule that neighbouring stages have similar ratios cuts the seven to two, though it was written for wind turbines.
 - Idler gears can't be counted, only suspected from the direction of rotation. Belts have no tone. Linkages give proportions and never size. Mirrored layouts look the same.
 - **Nobody has shown that a phone can hear a hidden shaft's sidebands on small plastic gears.** This is the biggest unknown in the project.
 
 ## What gears sound like
 
 - Hand-cranked gears make 10 to 450 tooth contacts a second. Each one is a click that rings the case at roughly 0.5 to 5 kHz. In simulation, the strongest raw tone divided by shaft speed never gave the tooth count (0 of 12), and the click envelope measured against crank angle gave it 30 times out of 30.
-- The count comes out wrong in known ways: doubled by two contacts per tooth or a case that rings at twice the tone, halved by alternating teeth, and off by one or two when the angle or the sound's timing is a little off, or when a gear runs well out of true (49 of 60 simulated clips). A 40 ms delay between sound and picture broke 24 of 30 runs, and searching for the delay fixed all of them (our calculation).
+- The count comes out wrong in known ways: doubled by two contacts per tooth or a case that rings at twice the tone, halved by alternating teeth, and off by one or two when the angle or the sound's timing is a little off, or when a gear runs well out of true (49 of 60 simulated clips). A 40 ms delay between sound and picture broke 65 to 80% of runs, and searching for the delay fixed all of them. At 5 crank turns a second, only 39 of 60 counts were right (our calculation).
 - [Eccentric gears put sidebands around the tone](https://ik.imagekit.io/agmamedia/gt/issues/0187x/dale.pdf) at both shafts' speeds, and can make the tone itself vanish.
 - [Planetary sets can have no line at the true tooth count](https://comptes-rendus.academie-sciences.fr/mecanique/item/10.1016/j.crme.2017.10.001.pdf). Lines appear only at multiples of the number of planets, which explains why the PHM paper first read 230 teeth for a 228-tooth ring.
 - We found no recordings or measurements of hand-cranked plastic gears. The tests we opened ran at 500 rpm or more.
@@ -48,7 +48,7 @@ This shapes the whole design.
 ## What phones do
 
 - **Slow motion can silently scale every frequency.** An iPhone keeps real time and flags the clip for slow playback. [Pixel and Samsung slow motion](https://github.com/deckerst/aves/issues/585) is stored stretched, about eight times at 240 fps, and Samsung's tools stretch the sound too. So `clip.json` stores both factors.
-- Compression isn't the threat. AAC at 64 kb/s kept tones within half a decibel up to 15 kHz (our test). Noise suppression and automatic gain are, and we found no measurements of either in the stock camera apps.
+- Compression isn't the threat. AAC at 64 kb/s kept tones within half a decibel up to 12 kHz and 0.8 dB at 15 kHz, and weak tones within 2 dB (our test, with ffmpeg's encoder and not a phone's). Noise suppression and automatic gain are, and we found no measurements of either in the stock camera apps.
 - iPhone: set Record Sound to Mono, and turn off Wind Noise Reduction, Audio Zoom, Auto FPS and Enhanced Stabilization. Android: Open Camera with the Unprocessed audio source.
 - [Phones change frame rate in dim light](https://developer.apple.com/documentation/avfoundation/avcapturedevice/isautovideoframerateenabled), so use each frame's own timestamp.
 - Rolling shutter takes 3 to 9 ms on recent iPhones and 12 to 32 ms on the Android phones we found.
@@ -63,8 +63,8 @@ This shapes the whole design.
 
 ## Searching the space of machines
 
-- With the ratio known to 0.1%, about 4 one-mesh trains, 4,000 two-mesh trains and 46 million three-mesh trains fit (medians, our calculation). Tones bring those down to 1, 3 and 6.
-- List every candidate and score it, in numpy. On 11 million candidates numpy took 1.4 s and Rust 1.2 s, so Rust can wait.
+- With the ratio known to 0.1%, a few one-mesh trains, thousands of two-mesh trains and about 50 million three-mesh trains fit (medians, our calculation). Hearing every tone brings those down to about 1, 3 and 6, though some three-mesh cases keep hundreds.
+- List every candidate and score it, in numpy. On 11 million candidates numpy took 0.5 to 1.4 s and Rust 0.25 to 1.2 s on this busy laptop, so Rust can wait.
 - Don't assume textbook gears. A Navy manual's egg beater runs [32 teeth into 8](https://www.tpub.com/machines/6.htm), below the 17-tooth guideline and sharing a factor.
 - Real salad spinners need more than gears. [One patent](https://patents.google.com/patent/US9839325B2/en) has a ring gear, two idlers, a one-way clutch and a friction drive, so the basket can slip and overrun.
 
@@ -79,7 +79,7 @@ This shapes the whole design.
 ## Choosing the next clip, and honest odds
 
 - Picking the clip expected to narrow things down most took 2.3 clips to reach 90% belief, against 3.1 for a sensible fixed order and 4.4 for random (toy model with made-up noise, our calculation).
-- **Trusting the odds is the bigger risk.** With noisier data than the model assumed, 97% claims were right 71% of the time. Halving the weight of the evidence made that 95% claimed and 91% right.
+- **Trusting the odds is the bigger risk.** With noisier data than the model assumed, 97% claims were right 71 to 75% of the time. Halving the weight of the evidence made that about 95% claimed and 91 to 94% right, but it got to 90% belief in only about 70% of runs, down from over 90%.
 - Plain information gain [can get stuck when the current belief is confidently wrong](https://arxiv.org/pdf/1409.7552). Compare it with the reverse measure.
 - Checking that 80% means 80% takes about 100 cases to land within 8 points. Three real objects can't show calibration, so the write-up has to say its calibration is synthetic.
 

@@ -1,0 +1,19 @@
+# 14 Real clips
+
+Get ready for the first real machine. Warren should be able to drop a file in a folder and get either an answer or a sentence saying what to film differently.
+
+**Your files:** `src/innards/intake.py`, `tests/test_intake.py`, `docs/FILMING.md`. The lead adds the command to `cli.py`.
+
+**Read:** the sections on phones and on what can be worked out from outside in `docs/RESEARCH.md`, and job 13's limits.
+
+**Build**
+- A drop folder, `clips/`, kept out of git. Each new file becomes a clip folder with the original untouched. Killing it halfway never loses or doubles a clip.
+- What phones really write: MOV and MP4, H.264 and HEVC, HDR, rotated video, changing frame rates, mono, stereo and surround sound, slow motion in both styles, and clips with no sound. Never guess `slow_motion`. Ask, and say how to find out.
+- A step where a person clicks the crank and the output on the first frame.
+- Errors that say what's wrong and what to do about it, without a traceback.
+- `docs/FILMING.md`, one page: a bike drivetrain and a hand-cranked gearbox, step by step. Which clips, how long, how fast, where to hold the phone, which settings to turn off, the clap, the sticker, and how to write down a prediction before opening the machine.
+
+**Done when**
+- One synthetic clip re-encoded into every format above gives the same answer as the original, or a clear reason why not.
+- Someone who has never seen this repo can follow `FILMING.md` without a question. Have a fresh agent read it and list what's unclear.
+- Nothing in the code, page or messages claims that it works on real machines.

@@ -1,0 +1,72 @@
+# Queue
+
+Kept by the lead session. At most two jobs run at once. A job starts only with 4 GB free under the Windows commit limit and the CPU not pinned.
+
+## While you were away
+
+Started at 4:25pm on December 24.
+
+- Nothing has landed yet. The start gate is still open: the check of the technical sources, which I'd stopped on the 23rd, is being finished.
+
+## Waiting on Warren
+
+- **Weekly plan usage was at 89% when this started, and resets on December 30 at 8am.** All five projects share it. I'm running helpers on cheaper models and keeping jobs small, but the weekly limit may stop everything before the queue is done.
+- **Which phone do you have?** Jobs 13 and 14 need a real clip from it. See the filming list in job 14 once it's written.
+
+## Start gate
+
+- [ ] The research checker has finished, and its result is in [RESEARCH.md](../RESEARCH.md)
+- [x] No other session is working in this folder
+- [ ] `main` is clean and pushed
+
+## Running
+
+| Job | Where | Files it owns |
+|---|---|---|
+| None yet | | |
+
+## Next, in order
+
+| # | Job | Why it matters | Files | Done when | State |
+|---|---|---|---|---|---|
+| 1 | [01 Generator](01-generator.md) | Every score rests on these clips | `src/innards/generator/`, its test and benchmark | In the job file | Ready |
+| 2 | [06 Probabilities](06-probabilities.md) | Trust. Clip 2011 got 91% odds on a wrong answer | `src/innards/belief/`, its test and benchmark | In the job file | Ready |
+| 3 | [04 Audio](04-audio.md) | Only the hidden shaft's own rhythm breaks most ties | `src/innards/audio/`, its test and benchmark | In the job file | Ready |
+| 4 | [02 Sound](02-sound.md) | Kind synthetic sound would make every score meaningless | `src/innards/acoustics/`, its test and benchmark | In the job file | Ready |
+| 5 | [03 Video](03-video.md) | Real clips are tilted and shaky. Also most of the running time | `src/innards/video/`, its test and benchmark | In the job file | Ready |
+| 6 | [05 Search](05-search.md) | Finds only four layouts today | `src/innards/search/`, its test and benchmark | In the job file | Ready |
+| 7 | [08 Twin](08-twin.md) | The twin gets the ratio right and little else | `src/innards/twin/`, its test and benchmark | In the job file | After 1 |
+| 8 | [09 Viewer](09-viewer.md) | What people see first | `viewer/` | In the job file, at 60 fps | Ready |
+| 9 | [07 Next clip](07-next-clip.md) | The part nobody else has done | `src/innards/nextclip/`, its test and benchmark | In the job file | After 2 and 3 |
+| 10 | [10 Red team](10-red-team.md), then fix what it finds | Finds what would embarrass the write-up | `tests/test_attacks.py`, `benchmarks/attacks.py` | Every real problem has a failing test, then a passing one | After 1 to 9 |
+| 11 | [11 Benchmark](11-benchmark.md) (milestone 2) | One command that says how good this is | `benchmarks/score.py`, its test, `docs/BENCHMARK.md` | Hundreds of machines over five levels, one command, and a block of seeds nobody has tuned on | Brief ready, after 1 |
+| 12 | [12 Speed](12-speed.md) | Half of today's time per clip | `src/innards/pipeline.py`, `src/innards/cache.py`, `benchmarks/speed.py` | CPU time per clip halved, and `--compare` finds the answers identical | Brief ready. Baseline needs a quiet moment, and 03 may replace the slow part |
+| 13 | [13 Safety](13-safety.md) | A phone clip is an untrusted file | `src/innards/clip.py`, `src/innards/cli.py`, tests | Limits on size, length and decode time, each with a test that attacks it. The viewer serves its own folder to this computer only, and shows file text as text | Brief ready |
+| 14 | [14 Real clips](14-real-clips.md) | Nothing has met a real machine yet | `src/innards/intake.py`, its test, `docs/FILMING.md` | A drop folder, phone formats, changing frame rates, clear errors, and a one-page filming guide for a bike and a hand-cranked gearbox | Brief ready, after 13 |
+| 15 | 15 Belts, 16 Planetary sets, 17 Linkages | Real machines have more than spur gears | One at a time, named in each brief | Each has its own benchmark | Briefs to write, after 11 |
+
+## Targets
+
+All measured on synthetic clips until there is a real one.
+
+| Target | Now (synthetic) | How it's measured |
+|---|---|---|
+| True gear train in the top group on 200 new clips, at least 95% | 21 of 24 (88%) | `benchmarks/score.py` on seeds nobody has used |
+| When it says 90%, right 85 to 95% of the time | Not measured. One wrong answer got 91% | Job 06's benchmark |
+| A typical clip in half today's time | About 5.4 s of CPU time per clip, on two clips and a busy laptop. The real baseline needs a quiet moment | `benchmarks/speed.py` |
+| Viewer at 60 fps | Not measured | Job 09 |
+
+**Seeds already used:** 0 to 11 and 100 to 113 for tuning. 1000 to 1019 and 2000 to 2023 for reporting, so they're no longer unseen. Each job reports on its own block, `NN100` to `NN999`: job 06 uses 6100 to 6999. **90000 to 99999 is kept for the final score. Nobody may run it before then.**
+
+## Scorecard
+
+Not scored yet. The first score comes after jobs 01, 04 and 06 land, from an agent that wrote none of the code. The target is 9.
+
+| Category | Before | Now | What holds it back most | Command that proves it |
+|---|---|---|---|---|
+| Speed | | | | |
+| Correctness | | | | |
+| Security | | | | |
+| Reliability | | | | |
+| Code quality | | | | |
+| Usability | | | | |

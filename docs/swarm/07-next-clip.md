@@ -21,5 +21,5 @@ After each clip, tell the person which one to film next. The search for earlier 
 - On at least 300 held-out mechanisms with paired seeds, you report clips needed to reach 90% for every method, and the 95% interval of the difference from the fixed order. Claim a win only if that interval excludes zero.
 - Answers at the stopping point are right as often as they claim.
 - It still behaves when the current belief is confidently wrong. Test that on purpose.
-- Advice takes under 5 seconds.
+- Advice takes under 5 seconds. Scoring 1,000 mechanisms took 16 to 24 seconds in the research's toy, so shorten the list first.
 - You ran at least 20 mechanisms through real synthetic clips, end to end, and say whether the fast model's promise held up.
