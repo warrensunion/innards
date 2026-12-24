@@ -13,6 +13,7 @@ from pathlib import Path
 
 from .clip import Clip
 from .mechanism import Mechanism, Mesh
+from .media import ClipError
 from .pipeline import run
 from .posterior import Posterior
 from .shot import Shot
@@ -36,6 +37,13 @@ def main(argv: list[str] | None = None) -> None:
     view.add_argument("--port", type=int, default=8765)
     view.add_argument("--no-open", action="store_true", help="only serve; don't open a browser")
     args = parser.parse_args(argv)
+    try:
+        _run(args)
+    except ClipError as e:
+        sys.exit(str(e))
+
+
+def _run(args) -> None:
     if args.command == "demo":
         _demo(args)
     elif args.command == "run":
@@ -92,23 +100,47 @@ def report(p: Posterior) -> None:
     print(f"  None of the mechanisms considered: {p.none_of_these:.1%}")
 
 
-class _Handler(SimpleHTTPRequestHandler):
-    extensions_map = {**SimpleHTTPRequestHandler.extensions_map, ".js": "text/javascript", ".wasm": "application/wasm"}
+RUN_FILES = ("twin.json", "twin.xml", "posterior.json", "clip.mp4")
+HEADERS = {
+    "Cache-Control": "no-store",  # the next run is served from the same address
+    # MuJoCo's browser package builds its functions from strings, so the page can't do without unsafe-eval.
+    "Content-Security-Policy": "default-src 'none'; script-src 'self' 'unsafe-eval'; style-src 'self'; "
+    "img-src 'self' data: blob:; media-src 'self'; connect-src 'self'; "
+    "base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    "Cross-Origin-Resource-Policy": "same-origin",
+    "Referrer-Policy": "no-referrer",
+    "X-Content-Type-Options": "nosniff",
+}
 
-    def __init__(self, *args, run_folder: Path, **kwargs):
-        self.run_folder = run_folder
-        super().__init__(*args, directory=str(VIEWER / "dist"), **kwargs)
+
+class _Handler(SimpleHTTPRequestHandler):
+    """Serves the built page, and the few files a run writes. A path is looked up in a list and never built from what
+    was asked for, so no way of writing it can reach another file."""
+
+    extensions_map = {**SimpleHTTPRequestHandler.extensions_map, ".js": "text/javascript", ".wasm": "application/wasm"}
+    timeout = 30
+
+    def __init__(self, *args, run_folder: Path, page: Path, **kwargs):
+        self.files = {f"/run/{name}": run_folder / name for name in RUN_FILES}
+        self.files |= {f"/{f.relative_to(page).as_posix()}": f for f in page.rglob("*") if f.is_file()}
+        self.files["/"] = page / "index.html"
+        super().__init__(*args, **kwargs)
+
+    def send_head(self):
+        # A web page can point its own domain name at 127.0.0.1 and read the answers. Its name gives it away.
+        port = self.server.server_port
+        if self.headers.get("Host") not in (f"127.0.0.1:{port}", f"localhost:{port}"):
+            return self.send_error(403)
+        if self.path.split("?")[0] not in self.files:
+            return self.send_error(404)
+        return super().send_head()
 
     def translate_path(self, path: str) -> str:
-        clean = path.split("?")[0]
-        if clean.startswith("/run/"):
-            name = clean.removeprefix("/run/")
-            # Only the files a run writes, by plain name, so a request can't reach outside the folder.
-            return str(self.run_folder / name) if "/" not in name and "\\" not in name and ".." not in name else ""
-        return super().translate_path(path)
+        return str(self.files[path.split("?")[0]])
 
     def end_headers(self):
-        self.send_header("Cache-Control", "no-store")  # the next run is served from the same address
+        for name, value in HEADERS.items():
+            self.send_header(name, value)
         super().end_headers()
 
     def copyfile(self, source, outputfile):
@@ -119,6 +151,11 @@ class _Handler(SimpleHTTPRequestHandler):
 
     def log_message(self, *_):
         pass
+
+
+def make_server(run_folder: Path, port: int = 8765, page: Path = VIEWER / "dist") -> ThreadingHTTPServer:
+    """Listens on this computer only."""
+    return ThreadingHTTPServer(("127.0.0.1", port), partial(_Handler, run_folder=run_folder.resolve(), page=page))
 
 
 def _newest_run() -> Path:
@@ -136,7 +173,7 @@ def serve(out: Path, port: int = 8765, show: bool = True) -> None:
             subprocess.run([npm, "install", "--no-audit", "--no-fund"], cwd=VIEWER, check=True)
         subprocess.run([npm, "run", "build"], cwd=VIEWER, check=True)
     url = f"http://127.0.0.1:{port}/"
-    with ThreadingHTTPServer(("127.0.0.1", port), partial(_Handler, run_folder=out.resolve())) as server:
+    with make_server(out, port) as server:
         print(f"The twin is at {url} (Ctrl+C to stop)")
         if show:
             webbrowser.open(url)
