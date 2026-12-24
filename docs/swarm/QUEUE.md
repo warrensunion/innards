@@ -12,7 +12,8 @@ Started at 4:25pm on December 24.
 ## Waiting on Warren
 
 - **Weekly plan usage was at 89% when this started, and resets on December 30 at 8am.** All five projects share it. I'm running helpers on cheaper models and keeping jobs small, but the weekly limit may stop everything before the queue is done.
-- **Which phone do you have?** Jobs 13 and 14 need a real clip from it. See the filming list in job 14 once it's written.
+- **Which phone do you have?** Its camera app may filter out the tones this depends on.
+- **Film one machine when you can.** [FILMING.md](../FILMING.md) says how, and takes about 20 minutes. A bike first, then something with hidden gears.
 
 ## Start gate
 

@@ -11,7 +11,8 @@ Get ready for the first real machine. Warren should be able to drop a file in a 
 - What phones really write: MOV and MP4, H.264 and HEVC, HDR, rotated video, changing frame rates, mono, stereo and surround sound, slow motion in both styles, and clips with no sound. Never guess `slow_motion`. Ask, and say how to find out.
 - A step where a person clicks the crank and the output on the first frame.
 - Errors that say what's wrong and what to do about it, without a traceback.
-- `docs/FILMING.md`, one page: a bike drivetrain and a hand-cranked gearbox, step by step. Which clips, how long, how fast, where to hold the phone, which settings to turn off, the clap, the sticker, and how to write down a prediction before opening the machine.
+- `docs/FILMING.md` has a first draft from the lead. Check every setting it names against the phone maker's own help pages, and keep it to one page.
+- A phone sound test: a one-minute WAV of steady tones and clicks at known pitches and levels, and a command that reads the phone's recording of it and says what the camera app did to the sound.
 
 **Done when**
 - One synthetic clip re-encoded into every format above gives the same answer as the original, or a clear reason why not.
