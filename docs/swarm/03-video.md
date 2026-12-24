@@ -17,7 +17,7 @@ Get the angle of every visible part from footage a person would really shoot. Th
 - Say in `warnings` when a part is too blurred, plain, dark or hidden to trust.
 - Read real phone files: rotated video, changing frame rate, dropped frames and `slow_motion`.
 
-Use classical methods. The research found neural trackers cost 0.1 to 0.9 s per frame on a CPU by estimate, and are coarser.
+Use classical methods. The research found no CPU timings for neural point trackers. A rough estimate is 0.1 to 0.9 s per frame, and they are coarser.
 
 Job 01's generator won't exist when you start, so film with the simple one and add tilt, shake, blur and rolling shutter to its frames in your benchmark.
 

@@ -32,7 +32,7 @@ All of this is synthetic: clean clips, filmed straight on, with one or two hidde
 
 "In the top group" means the true gear train is among the ones the program ranks first and says it can't tell apart. "Exact" means its single best guess has every tooth count right. When several trains tie, that guess is luck.
 
-| 24 held-out clips (seeds 2000 to 2023) | Clips | In the top group | Exact |
+| 24 held-out synthetic clips (seeds 2000 to 2023) | Clips | In the top group | Exact |
 |---|---|---|---|
 | One mesh, no shared factor | 2 | 2 | 2 |
 | One mesh, shared factor | 11 | 10 | 10 |
@@ -53,7 +53,7 @@ To rerun it:
 
 It reuses the clips and results already in `data/bench/`. Add `--fresh` to score them again after changing any code.
 
-Shaft angles from video are within 0.1 to 0.3° on clean clips.
+Shaft angles from video are within 0.1 to 0.3° on clean synthetic clips.
 
 ## Not done
 
@@ -65,10 +65,10 @@ Shaft angles from video are within 0.1 to 0.3° on clean clips.
 
 ## Next
 
-1. **The swarm.** Ten jobs in [swarm](swarm/README.md) build the real version of each stage. None has started. To launch them, open the lead session and say "start the swarm".
+1. **The swarm.** Ten jobs in [swarm](swarm/README.md) build the real version of each stage. [QUEUE.md](swarm/QUEUE.md) shows what's running, what's next, and the targets.
 2. **A phone sound test,** about 10 minutes: play known steady tones to the phone and see what the camera app does to them. We need to know which phone it is.
 3. **One recording of a real hand-cranked gearbox,** to learn whether a phone can hear a hidden shaft at all. If it can't, most two-stage machines stay ties. [RESEARCH.md](RESEARCH.md) explains why.
 
-The check of RESEARCH.md's technical sources was stopped before it gave verdicts, so it still needs finishing.
+The technical claims have been checked too, and nothing found breaks the design.
 
 The prior-art check came back clear for a narrower claim than the brief's. The wording is in RESEARCH.md.

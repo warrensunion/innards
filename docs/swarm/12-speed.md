@@ -4,10 +4,10 @@ Run a typical clip in half the time, with the same answers to the last digit.
 
 **Your files:** `src/innards/cache.py`, `src/innards/pipeline.py`, `benchmarks/speed.py`, `tests/test_cache.py`, and the inside of whichever stage the profile blames, once its job has landed.
 
-**Read:** `benchmarks/speed.py`. On two synthetic clips and a busy laptop, tracking took 4.7 of 5.4 seconds of CPU time. The simple tracker decodes the whole video three times.
+**Read:** `benchmarks/speed.py`. The baseline over 8 synthetic clips is 5.8 s of CPU time at p50 and 7.1 s at p95, and tracking is 4.8 s of it. The simple tracker decodes the whole video three times.
 
 **Build**
-- A baseline first, on a quiet moment: at least 8 clips, wall and CPU time, p50 and p95. Commit the numbers before you change anything.
+- Run the benchmark once more on a quiet moment before you change anything, and check it agrees with that baseline.
 - One change at a time, each with the profile that led to it and a `--compare` run after it.
 - A cache for each stage, keyed by what goes in: the media's contents, the settings and the stage's own code. A changed input must never return an old answer. Write to a temporary file and rename it, so a killed run can't leave half an answer behind.
 - A size limit on the cache, with the oldest entries dropped first.

@@ -1,6 +1,6 @@
 # Research
 
-Eight agents each took one question on December 22, 2026, and one more checked the prior art against its sources. A last check, of the technical claims, was stopped before it gave its verdicts. The calculations it had redone by then mostly match the ones here. Its check of the technical sources isn't recorded, so open a source before you rely on it. This page keeps what changes a decision. "Our calculation" means one of the agents simulated or computed it, so it is synthetic. "Not opened" means we only saw a summary.
+Eight agents each took one question on December 22, 2026, and one more checked the prior art against its sources. Then the technical claims were checked too. Of 45 taken from sources, 41 held, 3 held in part and 1 was out of date, though nothing here used it. Of 34 we calculated ourselves, most came out the same the second time. This page is corrected where they didn't. Nothing in either check breaks the design. This page keeps what changes a decision. "Our calculation" means one of the agents simulated or computed it, so it is synthetic. "Not opened" means we only saw a summary.
 
 ## Has someone already done this?
 
@@ -41,18 +41,18 @@ This shapes the whole design.
 
 - Hand-cranked gears make 10 to 450 tooth contacts a second. Each one is a click that rings the case at roughly 0.5 to 5 kHz. In simulation, the strongest raw tone divided by shaft speed never gave the tooth count (0 of 12), and the click envelope measured against crank angle gave it 30 times out of 30.
 - The count comes out wrong in known ways: doubled by two contacts per tooth or a case that rings at twice the tone, halved by alternating teeth, and off by one or two when the angle or the sound's timing is a little off, or when a gear runs well out of true (49 of 60 simulated clips). A 40 ms delay between sound and picture broke 65 to 80% of runs, and searching for the delay fixed all of them. At 5 crank turns a second, only 39 of 60 counts were right (our calculation).
-- [Eccentric gears put sidebands around the tone](https://ik.imagekit.io/agmamedia/gt/issues/0187x/dale.pdf) at both shafts' speeds, and can make the tone itself vanish.
-- [Planetary sets can have no line at the true tooth count](https://comptes-rendus.academie-sciences.fr/mecanique/item/10.1016/j.crme.2017.10.001.pdf). Lines appear only at multiples of the number of planets, which explains why the PHM paper first read 230 teeth for a 228-tooth ring.
+- [Eccentric gears put sidebands around the tone](https://ik.imagekit.io/agmamedia/gt/issues/0187x/dale.pdf) at both shafts' speeds, and in theory can make the tone itself vanish.
+- [Planetary sets can have no line at the true tooth count](https://comptes-rendus.academie-sciences.fr/mecanique/item/10.1016/j.crme.2017.10.001.pdf). With evenly spaced planets, lines appear only at multiples of the number of planets. That would explain why the PHM paper first read 230 teeth for a 228-tooth ring with five planets, though the paper itself blames the sensor's position.
 - We found no recordings or measurements of hand-cranked plastic gears. The tests we opened ran at 500 rpm or more.
 
 ## What phones do
 
-- **Slow motion can silently scale every frequency.** An iPhone keeps real time and flags the clip for slow playback. [Pixel and Samsung slow motion](https://github.com/deckerst/aves/issues/585) is stored stretched, about eight times at 240 fps, and Samsung's tools stretch the sound too. So `clip.json` stores both factors.
+- **Slow motion can silently scale every frequency.** An iPhone keeps real time and flags the clip for slow playback. [Pixel and Samsung slow motion](https://github.com/deckerst/aves/issues/585) is stored stretched, about eight times at 240 fps. [Google's Media3 code](https://raw.githubusercontent.com/androidx/media/main/libraries/transformer/src/main/java/androidx/media3/transformer/SegmentSpeedProvider.java) speeds Samsung's sound back up by the same factor, so the sound is probably stretched too. We haven't checked that on a file. So `clip.json` stores both factors.
 - Compression isn't the threat. AAC at 64 kb/s kept tones within half a decibel up to 12 kHz and 0.8 dB at 15 kHz, and weak tones within 2 dB (our test, with ffmpeg's encoder and not a phone's). Noise suppression and automatic gain are, and we found no measurements of either in the stock camera apps.
 - iPhone: set Record Sound to Mono, and turn off Wind Noise Reduction, Audio Zoom, Auto FPS and Enhanced Stabilization. Android: Open Camera with the Unprocessed audio source.
-- [Phones change frame rate in dim light](https://developer.apple.com/documentation/avfoundation/avcapturedevice/isautovideoframerateenabled), so use each frame's own timestamp.
+- [iPhones can drop to 24 fps in dim light](https://support.apple.com/guide/iphone/change-video-recording-settings-iphc1827d32f/ios) when Auto FPS is on, so use each frame's own timestamp.
 - Rolling shutter takes 3 to 9 ms on recent iPhones and 12 to 32 ms on the Android phones we found.
-- Sound and picture can be more than a frame apart. Clap in view at the start and end of each clip.
+- Don't assume sound and picture line up. We found no measurement for a single phone, but [two GoPros matched by their sound](https://arxiv.org/html/2511.14948) ended up more than a frame apart. Clap in view at the start and end of each clip.
 
 ## Tracking parts on this laptop
 
@@ -66,7 +66,7 @@ This shapes the whole design.
 - With the ratio known to 0.1%, a few one-mesh trains, thousands of two-mesh trains and about 50 million three-mesh trains fit (medians, our calculation). Hearing every tone brings those down to about 1, 3 and 6, though some three-mesh cases keep hundreds.
 - List every candidate and score it, in numpy. On 11 million candidates numpy took 0.5 to 1.4 s and Rust 0.25 to 1.2 s on this busy laptop, so Rust can wait.
 - Don't assume textbook gears. A Navy manual's egg beater runs [32 teeth into 8](https://www.tpub.com/machines/6.htm), below the 17-tooth guideline and sharing a factor.
-- Real salad spinners need more than gears. [One patent](https://patents.google.com/patent/US9839325B2/en) has a ring gear, two idlers, a one-way clutch and a friction drive, so the basket can slip and overrun.
+- Real salad spinners can need more than gears. [One patent](https://patents.google.com/patent/US9839325B2/en) has a ring gear, two idlers, a one-way clutch and a friction drive, so the basket can slip and overrun.
 
 ## Friction, play and MuJoCo
 

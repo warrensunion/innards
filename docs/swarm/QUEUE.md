@@ -6,7 +6,8 @@ Kept by the lead session. At most two jobs run at once. A job starts only with 4
 
 Started at 4:25pm on December 24.
 
-- Nothing has landed yet. The start gate is still open: the check of the technical sources, which I'd stopped on the 23rd, is being finished.
+- **The research check is finished.** 41 of 45 claims from sources held, and nothing breaks the design. The numbers that didn't hold are corrected in [RESEARCH.md](../RESEARCH.md).
+- No job has landed yet.
 
 ## Waiting on Warren
 
@@ -15,9 +16,9 @@ Started at 4:25pm on December 24.
 
 ## Start gate
 
-- [ ] The research checker has finished, and its result is in [RESEARCH.md](../RESEARCH.md)
+- [x] The research checker has finished, and its result is in [RESEARCH.md](../RESEARCH.md)
 - [x] No other session is working in this folder
-- [ ] `main` is clean and pushed
+- [x] `main` is clean and pushed
 
 ## Running
 
@@ -40,7 +41,7 @@ Started at 4:25pm on December 24.
 | 9 | [07 Next clip](07-next-clip.md) | The part nobody else has done | `src/innards/nextclip/`, its test and benchmark | In the job file | After 2 and 3 |
 | 10 | [10 Red team](10-red-team.md), then fix what it finds | Finds what would embarrass the write-up | `tests/test_attacks.py`, `benchmarks/attacks.py` | Every real problem has a failing test, then a passing one | After 1 to 9 |
 | 11 | [11 Benchmark](11-benchmark.md) (milestone 2) | One command that says how good this is | `benchmarks/score.py`, its test, `docs/BENCHMARK.md` | Hundreds of machines over five levels, one command, and a block of seeds nobody has tuned on | Brief ready, after 1 |
-| 12 | [12 Speed](12-speed.md) | Half of today's time per clip | `src/innards/pipeline.py`, `src/innards/cache.py`, `benchmarks/speed.py` | CPU time per clip halved, and `--compare` finds the answers identical | Brief ready. Baseline needs a quiet moment, and 03 may replace the slow part |
+| 12 | [12 Speed](12-speed.md) | Half of today's time per clip | `src/innards/pipeline.py`, `src/innards/cache.py`, `benchmarks/speed.py` | CPU time per clip halved, and `--compare` finds the answers identical | Brief ready, baseline measured. After 03, which may replace the slow part |
 | 13 | [13 Safety](13-safety.md) | A phone clip is an untrusted file | `src/innards/clip.py`, `src/innards/cli.py`, tests | Limits on size, length and decode time, each with a test that attacks it. The viewer serves its own folder to this computer only, and shows file text as text | Brief ready |
 | 14 | [14 Real clips](14-real-clips.md) | Nothing has met a real machine yet | `src/innards/intake.py`, its test, `docs/FILMING.md` | A drop folder, phone formats, changing frame rates, clear errors, and a one-page filming guide for a bike and a hand-cranked gearbox | Brief ready, after 13 |
 | 15 | 15 Belts, 16 Planetary sets, 17 Linkages | Real machines have more than spur gears | One at a time, named in each brief | Each has its own benchmark | Briefs to write, after 11 |
@@ -53,7 +54,7 @@ All measured on synthetic clips until there is a real one.
 |---|---|---|
 | True gear train in the top group on 200 new clips, at least 95% | 21 of 24 (88%) | `benchmarks/score.py` on seeds nobody has used |
 | When it says 90%, right 85 to 95% of the time | Not measured. One wrong answer got 91% | Job 06's benchmark |
-| A typical clip in half today's time | About 5.4 s of CPU time per clip, on two clips and a busy laptop. The real baseline needs a quiet moment | `benchmarks/speed.py` |
+| A typical clip in half today's time | Baseline over 8 clips: 5.8 s of CPU time at p50 and 7.1 s at p95 (8.5 and 10.8 s of waiting). Tracking is over 80% of it. So the goal is 2.9 and 3.6 s of CPU time | `benchmarks/speed.py` |
 | Viewer at 60 fps | Not measured | Job 09 |
 
 **Seeds already used:** 0 to 11 and 100 to 113 for tuning. 1000 to 1019 and 2000 to 2023 for reporting, so they're no longer unseen. Each job reports on its own block, `NN100` to `NN999`: job 06 uses 6100 to 6999. **90000 to 99999 is kept for the final score. Nobody may run it before then.**
