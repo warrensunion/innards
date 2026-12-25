@@ -2,14 +2,17 @@
 
 import importlib
 import json
+import re
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 import pytest
 
 import innards
 import score
+import speed
 from innards import version
 from innards.evidence import Evidence
 from innards.inference import infer
@@ -240,3 +243,48 @@ def test_the_true_train_has_to_be_in_the_likeliest_answer(tmp_path, monkeypatch,
     row = score.score((5, False))
     assert (row["group_right"], row["exact"], row["group_probability"]) == (right, exact, pytest.approx(claim))
     assert (row["group_size"], row["answer"]) == ((4, ((*answer, "external"),)) if answer else (0, ()))
+
+
+def test_code_of_counts_the_package_a_stage_sits_in(package):
+    """Python runs it before the stage, so it can change what the stage does. The stage never names it."""
+    folder, make = package
+    before = code_of(make)
+    (folder / "__init__.py").write_text("SIZE = 2\n")
+    assert code_of(make) != before
+
+
+def test_code_of_changes_when_an_installed_package_is_upgraded(package, monkeypatch):
+    _, make = package
+    before = code_of(make)
+    real = version.installed
+    monkeypatch.setattr(version, "installed", lambda name: "99.0" if name.startswith("opencv") else real(name))
+    assert code_of(make) != before
+
+
+def test_every_package_a_stage_can_use_is_counted():
+    project = tomllib.loads((Path(__file__).parents[1] / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    assert {re.match(r"[\w-]+", d)[0] for d in project["dependencies"]} == set(version.INSTALLED)
+
+
+def timed(answer="a", cpu=1.0):
+    return {"answer": answer, "took": {name: (2 * cpu, cpu) for name in speed.STAGES}}
+
+
+def test_a_speed_check_without_clips_in_common_fails():
+    """It used to print nan and pass, having compared nothing."""
+    _, wrong = speed.against({"1": timed()}, {"2": timed()})
+    assert "no clips in common" in wrong
+
+
+def test_a_speed_check_fails_when_an_answer_changes_or_went_unchecked():
+    assert not speed.against({"1": timed()}, {"1": timed(cpu=2.0)})[1]
+    assert "['1']" in speed.against({"1": timed("b")}, {"1": timed("a")})[1]
+    assert "['2']" in speed.against({"1": timed(), "2": timed()}, {"1": timed()})[1]
+
+
+def test_a_speed_check_reports_the_slow_clips_too():
+    """The target names both. Here a typical clip takes half the time, and the slow one takes just as long."""
+    before = {str(i): timed(cpu=4.0) for i in range(20)}
+    after = {k: timed(cpu=4.0 if int(k) > 17 else 2.0) for k in before}
+    said, _ = speed.against(after, before)
+    assert "p50 0.50" in said and "p95 1.00" in said

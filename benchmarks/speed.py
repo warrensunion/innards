@@ -56,6 +56,21 @@ def run_once(clip: Clip) -> dict:
         return {"took": took, "answer": fingerprint(Path(out))}
 
 
+def against(rows: dict, before: dict) -> tuple[str, str]:
+    """How this run's CPU time compares with a saved one, and what's wrong, if anything."""
+    shared = [s for s in rows if s in before]
+    if not shared:
+        return "", "The two runs have no clips in common, so nothing was compared"
+    cpu = lambda side: np.percentile([sum(side[s]["took"][p][1] for p in STAGES) for s in shared], [50, 95])
+    half, slow = cpu(rows) / cpu(before)
+    wrong = []
+    if changed := [s for s in shared if before[s]["answer"] != rows[s]["answer"]]:
+        wrong.append(f"The answers changed on clips {changed}")
+    if missing := [s for s in rows if s not in before]:
+        wrong.append(f"The saved run doesn't have clips {missing}, so they weren't compared")
+    return f"CPU time over {len(shared)} clips: p50 {half:.2f} times, p95 {slow:.2f} times", ". ".join(wrong)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--clips", type=int, default=8)
@@ -84,12 +99,9 @@ def main() -> None:
         args.save.parent.mkdir(parents=True, exist_ok=True)
         args.save.write_text(json.dumps(rows, indent=1), encoding="utf-8")
     if args.compare:
-        before = json.loads(args.compare.read_text(encoding="utf-8"))
-        changed = [s for s in rows if s in before and before[s]["answer"] != rows[s]["answer"]]
-        shared = [s for s in rows if s in before]
-        total = lambda side: np.median([sum(side[s]["took"][p][1] for p in STAGES) for s in shared])
-        print(f"CPU time against {args.compare.name}: {total(rows) / total(before):.2f} times")
-        sys.exit(f"The answers changed on clips {changed}" if changed else 0)
+        said, wrong = against(rows, json.loads(args.compare.read_text(encoding="utf-8")))
+        print(f"Against {args.compare.name}: {said or 'nothing'}")
+        sys.exit(wrong or 0)
 
 
 if __name__ == "__main__":
