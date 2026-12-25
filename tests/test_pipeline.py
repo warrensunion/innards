@@ -6,10 +6,16 @@ import mujoco
 import numpy as np
 import pytest
 
+from innards import pipeline
+from innards.cli import main
 from innards.clip import Clip
+from innards.evidence import Evidence
+from innards.media import ClipError
 from innards.pipeline import run
+from innards.posterior import Posterior
 from innards.shot import Shot
 from innards.simple.generate import make_clip, one_mesh
+from innards.simple.search import combined_ratio
 
 
 @pytest.mark.slow
@@ -38,3 +44,36 @@ def test_scoring_clips_are_refused(tmp_path):
     (tmp_path / "clip.json").write_text(json.dumps({"object": "box", "use": "score"}))
     with pytest.raises(ValueError, match="kept for scoring"):
         run([Clip.open(tmp_path)], tmp_path / "out")
+
+
+@pytest.fixture
+def nothing_fits(tmp_path, monkeypatch):
+    """A clip whose crank and output are tracked, and a search that finds no gear train for them."""
+    turning = {"name": "crank", "centre": [10, 10], "radius": 5}, {"name": "output", "centre": [30, 10], "radius": 5}
+    (tmp_path / "clip").mkdir()
+    (tmp_path / "clip" / "clip.json").write_text(json.dumps({"object": "box", "action": "crank_steady", "parts": turning}))
+    monkeypatch.setattr(pipeline, "observe", lambda clip: Evidence(clip.folder.name, clip.info.action))
+    monkeypatch.setattr(pipeline.stages, "candidates", lambda evidence: [])
+    monkeypatch.setattr(pipeline.stages, "weigh", lambda candidates, evidence: Posterior((), none_of_these=1.0))
+    return tmp_path
+
+
+def test_no_answer_is_said_plainly(nothing_fits):
+    out = nothing_fits / "run"
+    out.mkdir()
+    (out / "twin.xml").write_text("left by an earlier run")
+    with pytest.raises(ClipError, match="None of the gear trains .* fits"):
+        run([Clip.open(nothing_fits / "clip")], out)
+    assert Posterior.load(out / "posterior.json").none_of_these == 1.0
+    assert not (out / "twin.xml").exists()  # or the viewer would show the last machine as if it were this one
+
+
+def test_no_answer_reaches_the_command_line_without_a_traceback(nothing_fits, monkeypatch):
+    monkeypatch.setattr("sys.argv", ["innards", "run", str(nothing_fits / "clip"), "--out", str(nothing_fits / "run")])
+    with pytest.raises(SystemExit, match="None of the gear trains"):
+        main()
+
+
+def test_a_clip_with_no_steady_turning_says_what_to_film():
+    with pytest.raises(ClipError, match="turning one way"):
+        combined_ratio([Evidence("clip", "coast")])
