@@ -11,6 +11,7 @@ Started at 4:25pm on December 24.
 - **13, limits on clips and the viewer.** The worst file we know of now costs about 100 MB of memory. [Results](results/13-safety.md).
 - **`innards run` says what's wrong with a clip,** where it used to crash, search for minutes or make up an angle.
 - **The same clip twice is refused.** It took one synthetic clip from 90% to 99% without anything new in it.
+- **Clips that contradict each other are refused.** Two clips of different machines, or of a bike in two gears, were averaged, and got 95% and 98% odds on gears that fitted neither (synthetic).
 - **A results folder holds one run only.** A second machine run into the same folder could show the first one's twin.
 - **The benchmark can't score old clips as new ones.** You can delete the 187 MB of older clips in `data/bench/`.
 - **The research check:** 41 of 45 claims from sources held, and nothing breaks the design. The wrong numbers are corrected in [RESEARCH.md](../RESEARCH.md).
@@ -34,7 +35,7 @@ Started at 4:25pm on December 24.
 - **After job 03 merges:** switch `stages.py` to job 01's generator, not before. The simple tracker loses parts when a hand passes in front of them.
 - **After job 02 merges:** delete `_as_gears` and the branch of `_record` that uses it in `generator/clips.py`.
 - **Job 06, after its second round:** switch `stages.py` to `belief` only if it clearly beats the simple version with a tuned "none" prior. Otherwise change that one number in `simple/weigh.py`, after checking it on whole clips.
-- **`simple/track.py`, line 105:** job 06 suggests `drift=np.radians(0.03)`. The ratio's stated error is 18 times too wide (synthetic). Job 03 replaces this file, and its brief already asks for an honest error.
+- **`simple/track.py`, line 105:** job 06 suggests `drift=np.radians(0.03)`. **Don't do it on its own.** The ratio's stated error is 18 times too wide (synthetic), but that is all that keeps play between the gears from ruling out the true answer. Job 05 has to allow for play first, and then job 03's honest error can go in.
 
 ## Start gate
 
