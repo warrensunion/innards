@@ -21,6 +21,8 @@ Started at 4:25pm on December 24.
 - **What a machine can be described as:** belts that slip, cross or have any size, both ways a four-bar goes together, and tones for gears in front of a linkage. Jobs 03, 05 and 08 build on it.
 - **The research check:** 41 of 45 claims from sources held, and nothing breaks the design. The wrong numbers are corrected in [RESEARCH.md](../RESEARCH.md).
 
+- **The speed check can't pass by accident any more.** It said nothing was wrong when it had compared nothing. Job 12 (speed) has its [design](notes/12-speed.md).
+
 **Scores before and after:** no change, because the pipeline still uses the simple version of every stage. It now has a firmer baseline: the true gear train was on top in 171 of 200 whole clips (synthetic), or 169 before the likeliest group became the answer. It got 90 of 92 single pairs right, and 81 of 108 two-stage trains, so those are the gap to 95%. In 14 of the 27 it missed, the second pair could be heard clearly and it still answered with a single pair.
 
 **What failed**
@@ -31,7 +33,7 @@ Started at 4:25pm on December 24.
 
 ## Waiting on Warren
 
-- **May I start jobs while the CPU is busy?** With five projects running, the "CPU not pinned" rule can hold a job up for an hour or more. My suggestion: go by memory alone, 4 GB free, still at most two jobs. Everything would run slower. Until you say so, I'm keeping to the rule.
+- **May I start jobs while the CPU is busy?** With five projects running, the "CPU not pinned" rule has held job 05 back since 1pm on December 25. My suggestion: go by memory alone, 4 GB free, still at most two jobs. Everything would run slower. Until you say so, I'm keeping to the rule.
 - **Do these sound like gears?** Nobody has listened to the made-up sounds yet. There are 14 short files in `data/acoustics/wav/`. Start with `ordinary-machine-quiet-room.wav`, and say what sounds wrong.
 - **Which phone do you have?** Its camera app may filter out the tones this depends on.
 - **Film one machine when you can.** [FILMING.md](../FILMING.md) says how, and takes about 20 minutes. Start with something that has hidden gears. A bike can be filmed too, but innards doesn't know chains until job 05 is done, and would make up hidden gears for it. Not an egg beater: no single camera angle shows both ends.
@@ -57,6 +59,10 @@ Started at 4:25pm on December 24.
 | Job | Where | Files it owns |
 |---|---|---|
 | 04 Audio, started 2:45am | branch `job/04-audio` | `src/innards/audio/`, `tests/test_audio.py`, `benchmarks/audio.py` |
+
+**04, at 2:57pm:** two reviews each found faults that would have spoiled a freeze. The fixes are in at `6204147` and being checked on tuning machines nobody had read. Then the same reviewer reads the change since `882b44f`, it freezes, and it reads its held-out seeds once. None has been read yet.
+
+**05 is next,** with nothing left to prepare. It only needs room on the laptop.
 
 ## Next, in order
 
