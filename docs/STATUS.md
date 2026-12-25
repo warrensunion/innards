@@ -37,6 +37,7 @@ This draws 20 of the new synthetic machines, from easy to nasty: planetary sets,
 - **Clips of every kind of machine** ([job 01](swarm/results/01-generator.md)). They replace the simple ones once job 03 can follow a part behind a hand.
 - **Clear messages for clips it can't use.** It says what's wrong and what to film, where it used to crash or make up an answer. It also refuses to write results into a folder that holds a clip.
 - **Clips it shouldn't combine are refused:** the same video twice, or clips that contradict each other, such as a bike filmed in two gears. Both made it far too sure.
+- **Films that a phone stored on their side, upside down or mirrored** are read the way a player shows them, checked against ffmpeg on small synthetic films. No real phone file has been tried.
 - **Limits on clips and on the viewer** ([job 13](swarm/results/13-safety.md)), because a clip from someone else could be made to attack the program.
 
 ## How good it is
