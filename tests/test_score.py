@@ -1,15 +1,19 @@
 """The benchmark never scores a clip or evidence that older code made."""
 
+import contextlib
 import importlib
 import json
+import re
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 import pytest
 
 import innards
 import score
+import speed
 from innards import version
 from innards.evidence import Evidence
 from innards.inference import infer
@@ -240,3 +244,88 @@ def test_the_true_train_has_to_be_in_the_likeliest_answer(tmp_path, monkeypatch,
     row = score.score((5, False))
     assert (row["group_right"], row["exact"], row["group_probability"]) == (right, exact, pytest.approx(claim))
     assert (row["group_size"], row["answer"]) == ((4, ((*answer, "external"),)) if answer else (0, ()))
+
+
+def test_code_of_counts_the_package_a_stage_sits_in(package):
+    """Python runs it before the stage, so it can change what the stage does. The stage never names it."""
+    folder, make = package
+    before = code_of(make)
+    (folder / "__init__.py").write_text("SIZE = 2\n")
+    assert code_of(make) != before
+
+
+def test_code_of_counts_every_package_above_a_stage(package):
+    folder, _ = package
+    (folder / "deep").mkdir()
+    (folder / "deep" / "__init__.py").write_text("")
+    (folder / "deep" / "stage.py").write_text("def make():\n    return 1\n")
+    importlib.invalidate_caches()
+    make = importlib.import_module("toy.deep.stage").make
+    before = code_of(make)
+    (folder / "__init__.py").write_text("SIZE = 2\n")
+    assert code_of(make) != before
+
+
+def test_code_of_changes_when_an_installed_package_is_upgraded(package, monkeypatch):
+    _, make = package
+    before = code_of(make)
+    monkeypatch.setitem(version.VERSIONS, "opencv-python-headless", "99.0")
+    assert code_of(make) != before
+
+
+def test_an_upgrade_while_the_program_runs_does_not_change_its_label(package, monkeypatch):
+    """The program still runs the version it loaded, and every worktree shares one set of packages."""
+    _, make = package
+    before = code_of(make)
+    monkeypatch.setattr(version, "installed", lambda name: "99.0")
+    assert code_of(make) == before
+
+
+def test_every_package_a_stage_can_use_is_counted():
+    project = tomllib.loads((Path(__file__).parents[1] / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    assert {re.match(r"[\w-]+", d)[0] for d in project["dependencies"]} == set(version.INSTALLED)
+
+
+def timed(answer="a", cpu=1.0):
+    return {"answer": answer, "took": {name: (2 * cpu, cpu) for name in speed.STAGES}}
+
+
+def test_a_speed_check_without_clips_in_common_fails():
+    """It used to print nan and pass, having compared nothing."""
+    _, wrong = speed.against({"1": timed()}, {"2": timed()})
+    assert "no clips in common" in wrong
+
+
+def test_a_speed_check_fails_when_an_answer_changes_or_went_unchecked():
+    assert not speed.against({"1": timed()}, {"1": timed(cpu=2.0)})[1]
+    assert "['1']" in speed.against({"1": timed("b")}, {"1": timed("a")})[1]
+    assert "['2']" in speed.against({"1": timed(), "2": timed()}, {"1": timed()})[1]
+    assert "['2']" in speed.against({"1": timed()}, {"1": timed(), "2": timed("b")})[1]  # saved with more clips
+
+
+def test_a_speed_check_reports_the_slow_clips_too():
+    """The target names both. Here a typical clip takes half the time, and the slow one takes just as long."""
+    before = {str(i): timed(cpu=4.0) for i in range(20)}
+    after = {k: timed(cpu=4.0 if int(k) > 17 else 2.0) for k in before}
+    said, _ = speed.against(after, before)
+    assert "p50 0.50" in said and "p95 1.00" in said
+
+
+def test_the_speed_command_fails_when_an_answer_changed_even_if_it_saves_over_the_old_run(tmp_path, monkeypatch):
+    saved = tmp_path / "run.json"
+    monkeypatch.setattr(speed, "film", lambda seed, make_clip: seed)
+    monkeypatch.setattr(speed.Clip, "open", lambda folder: folder)
+    monkeypatch.setattr(speed, "heavy_job", contextlib.nullcontext)
+
+    def run(answer: str, *args: str):
+        monkeypatch.setattr(speed, "run_once", lambda clip: timed(answer))
+        monkeypatch.setattr(sys, "argv", ["speed.py", "--clips", "2", *args])
+        speed.main()
+
+    run("a", "--save", str(saved))
+    with pytest.raises(SystemExit) as end:
+        run("a", "--compare", str(saved))
+    assert end.value.code == 0
+    with pytest.raises(SystemExit) as end:
+        run("b", "--save", str(saved), "--compare", str(saved))
+    assert "changed" in end.value.code

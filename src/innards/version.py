@@ -5,6 +5,7 @@ from __future__ import annotations
 import ast
 import hashlib
 from collections.abc import Callable
+from importlib.metadata import version as installed
 from importlib.util import find_spec, resolve_name
 from pathlib import Path
 
@@ -12,6 +13,8 @@ import innards
 
 # This module imports every stage, only to say which are in service. Whoever asks names the stages that matter to them.
 NOT_FOLLOWED = {"innards.stages"}
+INSTALLED = ("av", "mujoco", "numpy", "opencv-python-headless", "scipy")
+VERSIONS = {name: installed(name) for name in INSTALLED}  # read once, because an upgrade doesn't change what is loaded
 
 
 class CodeChanged(RuntimeError):
@@ -19,11 +22,13 @@ class CodeChanged(RuntimeError):
 
 
 def code_of(*functions: Callable) -> str:
-    """A short fingerprint of the modules these functions live in and everything those import from the same package.
+    """A short fingerprint of the modules these functions live in, everything those import from the same package, and the
+    versions of the installed packages.
 
-    It doesn't cover installed packages such as OpenCV, or notice an edit that keeps the file's old time.
+    It doesn't notice an edit that keeps the file's old time.
     """
-    digest = hashlib.sha256(repr([(f.__module__, f.__qualname__) for f in functions]).encode())
+    named = [(f.__module__, f.__qualname__) for f in functions], sorted(VERSIONS.items())
+    digest = hashlib.sha256(repr(named).encode())
     for name, source in sorted(modules_of(*functions).items()):
         digest.update(name.encode() + hashlib.sha256(source).digest())
     return digest.hexdigest()[:12]
@@ -44,6 +49,7 @@ def modules_of(*functions: Callable) -> dict[str, bytes]:
         check_unedited(file)
         sources[name] = file.read_bytes().replace(b"\r\n", b"\n")  # Git may change these
         todo += _imports(sources[name], name, spec.parent)
+        todo += [above] if (above := name.rpartition(".")[0]) else []  # Python runs a package's own file before what's in it
     return sources
 
 

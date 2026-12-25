@@ -4,7 +4,7 @@ Run a typical clip in half the time, with the same answers to the last digit.
 
 **Your files:** `src/innards/cache.py`, `src/innards/pipeline.py`, `benchmarks/speed.py`, `tests/test_cache.py`, and the inside of whichever stage the profile blames, once its job has landed.
 
-**Read:** `benchmarks/speed.py`. The baseline over 8 synthetic clips is 5.8 s of CPU time at p50 and 7.1 s at p95, and tracking is 4.8 s of it. The simple tracker decodes the whole video three times.
+**Read:** the design in [notes/12-speed.md](notes/12-speed.md) first, with the lead's decisions at the top. Then `benchmarks/speed.py`. The baseline over 8 synthetic clips is 5.8 s of CPU time at p50 and 7.1 s at p95, and tracking is 4.8 s of it. The simple tracker decodes the whole video three times.
 
 **Build**
 - Run the benchmark once more on a quiet moment before you change anything, and check its times agree with that baseline. Save it under a new name and compare with that one: the twin's file changed on December 25, so the answers in `data/speed-before.json` no longer match.

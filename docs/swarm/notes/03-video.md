@@ -10,6 +10,7 @@ Written before the job by a helper that only read. Treat it as a starting point:
 - **Play:** score the ratio against the slope of the true angles, as section 6 says. Your honest error goes into service only after job 05 allows for play, or it would rule out the true gears.
 - **Parts that stand still:** give the lead the exact changes to `pipeline.py`, `simple/dynamics.py` and the two tests when you land.
 - **Clips:** use job 01's generator. It's on `main`.
+- **What's slow in the simple tracker** (one synthetic clip): half its time goes into finding the centre, and there every strip is cut twice (`simple/track.py:136-137`). Three decodes take a quarter. Taking the mean of three colours as a plain sum and the median with `np.sort` are 5 and 2 times faster and give the same bits. [Job 12's design](12-speed.md) has the list.
 
 Nothing here has been run. Costs are estimates per frame for two parts at 640×400, 3.6 ms in all. **Aim for 4 ms of CPU, not the brief's 8** (section 6).
 
