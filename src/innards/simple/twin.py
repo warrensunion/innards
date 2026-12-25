@@ -14,7 +14,7 @@ SCHEMA = "innards.twin/1"
 
 
 def build(posterior: Posterior, folder: Path, name: str) -> Path:
-    """Build the most likely mechanism. Returns the path of twin.json."""
+    """Build the likeliest mechanism of the likeliest group. Returns the path of twin.json."""
     best = posterior.best
     m = place(best.mechanism)
     folder.mkdir(parents=True, exist_ok=True)

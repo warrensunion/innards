@@ -144,3 +144,5 @@ def test_the_report_says_when_none_of_them_is_the_likeliest_answer(capsys):
     assert capsys.readouterr().out.startswith("Most likely, it's none of the mechanisms considered (70%).")
     report(Posterior((ALONE, *TOGETHER), 0.1))
     assert capsys.readouterr().out.startswith("Hidden gears: crank 20 : 60 output")
+    report(Posterior(tuple(TOGETHER), 0.4))  # likelier than any one of them, but not than all four
+    assert capsys.readouterr().out.startswith("Hidden gears: crank 20 : 60 output")

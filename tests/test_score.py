@@ -214,14 +214,23 @@ def test_changed_video_or_sound_code_measures_again(bench, monkeypatch):
     assert len(seen) == 3
 
 
-@pytest.mark.parametrize("none, right, claim", [(0.1, True, 0.6), (0.65, False, 0.65)])
-def test_the_true_train_has_to_be_in_the_likeliest_answer(tmp_path, monkeypatch, none, right, claim):
+@pytest.mark.parametrize(
+    "teeth, none, right, exact, claim, answer",
+    [
+        ((22, 66), 0.1, True, False, 0.6, (20, 60)),
+        ((20, 60), 0.1, True, True, 0.6, (20, 60)),
+        ((45, 15), 0.1, False, False, 0.6, (20, 60)),
+        ((20, 60), 0.65, False, False, 0.65, None),
+    ],
+)
+def test_the_true_train_has_to_be_in_the_likeliest_answer(tmp_path, monkeypatch, teeth, none, right, exact, claim, answer):
     """Four trains that can't be told apart beat a likelier one on its own, and "none of these" is an answer too."""
-    true = one_mesh(22, 66)
+    true = one_mesh(*teeth)
     (tmp_path / "truth.json").write_text(json.dumps({"mechanism": true.to_json(), "recording": {"noise_db": -20}}))
     together = [Hypothesis(one_mesh(20 + k, 60 + 3 * k), 0.15, 1) for k in range(4)]
     monkeypatch.setattr(score, "film", lambda seed: tmp_path)
     monkeypatch.setattr(score, "measured", lambda folder, fresh: None)
     monkeypatch.setattr(score, "infer", lambda evidence: Posterior((Hypothesis(one_mesh(45, 15), 0.3, 0), *together), none))
     row = score.score((5, False))
-    assert (row["group_right"], row["group_probability"]) == (right, pytest.approx(claim))
+    assert (row["group_right"], row["exact"], row["group_probability"]) == (right, exact, pytest.approx(claim))
+    assert (row["group_size"], row["answer"]) == ((4, ((*answer, "external"),)) if answer else (0, ()))

@@ -71,7 +71,7 @@ It's right about its surest answers and too sure of the next ones. Claims of 95%
 The three misses of the first 24:
 - **2011, the worst one:** it gave 91% to a single 24:36 mesh when the truth was 24:36 followed by 11:11. The odds can't be trusted yet.
 - **2005:** it read 21:21 as 22:22, at 32%.
-- **2008:** wrong, at 2%, so at least it knew.
+- **2008:** wrong, at 33% (2% before December 25, when the answer became the likeliest group instead of the group of the likeliest train).
 
 To rerun it:
 
