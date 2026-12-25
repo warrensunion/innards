@@ -14,7 +14,7 @@ Every number here is synthetic, and none of it says anything about a real machin
 | Ten seconds in under 3 s | median 0.47 s, worst 0.53 s, with a chain, five planets and a clutch | `speed` |
 | Examples to listen to | 14 files in `data/acoustics/wav/` | `wav` |
 
-`delay_s` is left alone, and a test checks that. Unevenness was measured three times: the first two ways mixed neighbouring teeth, so the numbers are from the third, on seeds nobody had looked at (`fields --seed 2720`).
+`delay_s` is left alone, and a test checks that. Unevenness was measured three times: the first two ways mixed neighbouring teeth, so the numbers are from the third, on seeds nobody had looked at (`fields --seed 2720`). At `7e20d21`, all 554 fast tests in the repo and the 8 slow ones of `test_acoustics.py` pass.
 
 One machine's clips share its teeth and case, but not their noise, bumps or first tooth. A review found that the tests missed leaks there. Now a test fails for each of these faults, put in one at a time: `machine_seed` ignored, one machine for all, one background for all clips, one background or one set of bumps for all clips of a machine, every clip starting on the same tooth, the start fixed by the machine, and a stream used twice.
 
@@ -65,7 +65,7 @@ One machine's clips share its teeth and case, but not their noise, bumps or firs
 5. A clap in the room: echo. Ten seconds of nothing: background.
 6. A clutch running on, such as a salad spinner's or a bike's: clicks per turn and how loud they are.
 
-**Changes wanted in shared files.** With these, and nothing else changed, 12 tests of `test_generator.py` about sound, delay, truth and shared random numbers pass, `test_no_two_things_in_a_clip_share_their_random_numbers` among them. The whole file is waiting for the lock. The coordinator has them as a patch, `02-shared.patch`.
+**Changes wanted in shared files.** With these, and nothing else changed, all 130 tests of `test_generator.py` pass, slow ones included, and `test_no_two_things_in_a_clip_share_their_random_numbers` is as it was. The coordinator has them as a patch, `02-shared.patch`.
 - `stages.py`: `from .acoustics import synthesize` in place of `from .simple.sound import synthesize`. `benchmarks/score.py` won't notice, because `simple/generate.py` imports the simple sound itself.
 - `generator/clips.py`: add `from ..acoustics import Voice`, and import only `Linkage, Mechanism` from `..mechanism`. In `_make`, draw the voice once and hand it on:
   ```python
