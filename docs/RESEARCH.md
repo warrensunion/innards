@@ -43,6 +43,7 @@ This shapes the whole design.
 - The count comes out wrong in known ways: doubled by two contacts per tooth or a case that rings at twice the tone, halved by alternating teeth, and off by one or two when the angle or the sound's timing is a little off, or when a gear runs well out of true (49 of 60 simulated clips). A 40 ms delay between sound and picture broke 65 to 80% of runs, and searching for the delay fixed all of them. At 5 crank turns a second, only 39 of 60 counts were right (our calculation).
 - [Eccentric gears put sidebands around the tone](https://ik.imagekit.io/agmamedia/gt/issues/0187x/dale.pdf) at both shafts' speeds, and in theory can make the tone itself vanish.
 - [Planetary sets can have no line at the true tooth count](https://comptes-rendus.academie-sciences.fr/mecanique/item/10.1016/j.crme.2017.10.001.pdf). With evenly spaced planets, lines appear only at multiples of the number of planets. That would explain why the PHM paper first read 230 teeth for a 228-tooth ring with five planets, though the paper itself blames the sensor's position.
+- So the strongest line isn't the ring's tooth count for 72% of the planetary sets that can be built. Allowing for that rule, 96% are down to one answer with the ratio known to 0.1% (our calculation, `benchmarks/limits.py`, for a turned sun and a fixed ring).
 - We found no recordings or measurements of hand-cranked plastic gears. The tests we opened ran at 500 rpm or more.
 
 ## What phones do
