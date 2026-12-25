@@ -71,7 +71,7 @@ def make_clip(
     t, angles = simulate(m, shot.seconds, shot.crank_hz, seed)
     sound = synthesize(m, t, angles, recording, seed + 1)
     times = np.arange(int(shot.seconds * shot.fps)) / shot.fps
-    _write_media(folder / "clip.mp4", m, times, {k: np.interp(times, t, v) for k, v in angles.items()}, sound, shot.fps)
+    _write_media(folder / "clip.mp4", m, times, {k: np.interp(times, t, v) for k, v in angles.items()}, sound, shot.fps, recording.bitrate)
     clip = Clip(folder, ClipInfo(object=name or folder.name, action=shot.action, parts=visible_parts(m), synthetic=True))
     clip.save_info()
     truth = {
@@ -80,7 +80,7 @@ def make_clip(
         "angles": {k: np.interp(times, t, v).tolist() for k, v in angles.items()},
         "shot": asdict(shot),
         "camera": asdict(camera),
-        "recording": asdict(replace(recording, suppression_db=0.0, gain_db=0.0)),  # its sound does neither
+        "recording": asdict(replace(recording, suppression_db=0.0, gain_db=0.0, delay_s=0.0)),  # its sound has none
         "seed": seed,
     }
     (folder / "truth.json").write_text(json.dumps(truth), encoding="utf-8")
@@ -101,14 +101,14 @@ def visible_parts(m: Mechanism) -> tuple[VisiblePart, ...]:
     return tuple(parts)
 
 
-def _write_media(path: Path, m: Mechanism, times, angles, sound: np.ndarray, fps: int) -> None:
+def _write_media(path: Path, m: Mechanism, times, angles, sound: np.ndarray, fps: int, bitrate: int) -> None:
     model = mujoco.MjModel.from_xml_string(to_mjcf(m))
     data = mujoco.MjData(model)
     address = {name: model.joint(name).qposadr[0] for name in angles}
     with av.open(str(path), "w") as f, mujoco.Renderer(model, HEIGHT, WIDTH) as renderer:
         video = f.add_stream("libx264", rate=fps, options={"crf": "23", "preset": "veryfast"})
         video.cctx.width, video.cctx.height, video.cctx.pix_fmt = WIDTH, HEIGHT, "yuv420p"
-        audio = f.add_stream("aac", rate=RATE, layout="mono", bit_rate=128_000)
+        audio = f.add_stream("aac", rate=RATE, layout="mono", bit_rate=bitrate)
         for i in range(len(times)):
             for name, a in address.items():
                 data.qpos[a] = angles[name][i]

@@ -853,6 +853,20 @@ def test_the_truth_lists_only_what_the_sound_really_had():
 def test_the_simple_generator_lists_only_what_its_sound_really_had(tmp_path):
     from innards.simple.generate import make_clip
 
-    make_clip(one_mesh(20, 30), tmp_path, Shot(seconds=0.3), recording=Recording(suppression_db=12, gain_db=6))
+    make_clip(one_mesh(20, 30), tmp_path, Shot(seconds=0.3), recording=Recording(suppression_db=12, gain_db=6, delay_s=0.1))
     used = json.loads((tmp_path / "truth.json").read_text())["recording"]
-    assert (used["suppression_db"], used["gain_db"]) == (0, 0)
+    assert (used["suppression_db"], used["gain_db"], used["delay_s"]) == (0, 0, 0)
+
+
+@pytest.mark.parametrize("machine", [None, 7, 3])
+def test_no_two_things_in_a_clip_share_their_random_numbers(tmp_path, monkeypatch, machine):
+    """The hand's wobble once came from the same draws as the strength of the teeth."""
+    seeds, real = [], np.random.default_rng
+
+    def noted(seed=None):
+        seeds.append((seed.entropy, seed.spawn_key) if isinstance(seed, np.random.SeedSequence) else str(seed))
+        return real(seed)
+
+    monkeypatch.setattr(np.random, "default_rng", noted)
+    clips.make_clip(one_mesh(20, 30), tmp_path, Shot(seconds=0.3), seed=3, machine_seed=machine)
+    assert len(seeds) > 5 and len(set(seeds)) == len(seeds), sorted(map(str, seeds))

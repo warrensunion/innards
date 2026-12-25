@@ -93,7 +93,7 @@ def simulate(m: Mechanism, shot: Shot = Shot(), seed: int = 0, machine_seed: int
     d, play = m.dynamics, total_play(m)
     inertia, viscous, coulomb = _spread(m, names, rate, rng)
     if machine_seed is not None:
-        rng = np.random.default_rng(seed)
+        rng = np.random.default_rng([seed, 1])  # 1, in case the two seeds are the same
     rows = [_Row(c, names, rng) for c in m.couplings]
     n = int(round((shot.seconds + TAIL) / STEP)) + 1
     t = np.arange(n) * STEP

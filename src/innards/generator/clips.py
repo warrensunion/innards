@@ -50,9 +50,8 @@ def _make(
     machine_seed: int | None,
 ) -> Clip:
     folder.mkdir(parents=True, exist_ok=True)
-    streams = [np.random.default_rng(s) for s in np.random.SeedSequence(seed).spawn(5)]
-    if machine_seed is not None:
-        streams[:2] = [np.random.default_rng(s) for s in np.random.SeedSequence(machine_seed).spawn(2)]
+    machine = np.random.SeedSequence(seed if machine_seed is None else machine_seed).spawn(2)
+    streams = [np.random.default_rng(s) for s in [*machine, *np.random.SeedSequence(seed).spawn(5)[2:]]]
     layout = arrange(m, streams[0])
     run = simulate(layout.mechanism, shot, seed, machine_seed)
     look = look or Look.random(streams[1], camera)
