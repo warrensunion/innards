@@ -12,7 +12,7 @@ make_clip ──► clip folder ──► track ──► listen ──► measu
                          viewer                                  advise ──► next Shot
 ```
 
-`pipeline.py` calls every stage through `stages.py`, which says which implementation is in use. Every stage already has a small working version in `src/innards/simple/`. A better version goes into its own folder and replaces the simple one by changing one line in `stages.py`. The simple versions stay, because they are the baseline that has to be beaten.
+`inference.py` turns clips into evidence and odds, and `pipeline.py` does a whole run and writes the files. Both call every stage through `stages.py`, which says which implementation is in use. Every stage already has a small working version in `src/innards/simple/`. A better version goes into its own folder and replaces the simple one by changing one line in `stages.py`. The simple versions stay, because they are the baseline that has to be beaten.
 
 ## Stage functions
 

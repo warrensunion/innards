@@ -10,7 +10,7 @@ from innards import stages
 from innards.evidence import AngleTrack, Evidence, OrderSpectrum
 from innards.mechanism import Mechanism, Mesh, Shaft
 from innards.media import ClipError
-from innards.pipeline import infer
+from innards.inference import infer
 from innards.simple.advise import advise
 from innards.simple.dynamics import measure_dynamics
 from innards.simple.generate import one_mesh, simulate, two_mesh

@@ -5,7 +5,7 @@ from __future__ import annotations
 import filecmp
 import json
 import shutil
-from dataclasses import asdict, replace
+from dataclasses import asdict
 from itertools import combinations
 from pathlib import Path
 
@@ -14,28 +14,9 @@ import numpy as np
 from . import stages
 from .clip import Clip
 from .evidence import Evidence
+from .inference import check_parts, infer, observe
 from .media import LOCKED, ClipError
 from .posterior import Posterior
-
-
-def observe(clip: Clip) -> Evidence:
-    seen = stages.track(clip)
-    if clip.info.weight_kg and clip.info.weight_radius_m:
-        seen = replace(seen, weight=(clip.info.weight_kg, clip.info.weight_radius_m))
-    if seen.action in ("crank_steady", "crank_slow"):  # the ratio comes from these
-        lost = sorted({"crank", "output"} - {t.part for t in seen.tracks})
-        if lost:
-            raise ClipError(
-                f"innards can't see the {' and the '.join(lost)} turn in {clip.folder}. The crank has to go round at least once "
-                "and the output a third of the way, and they have to keep turning for most of the clip. Check that clip.json has "
-                "each part where it is in the first frame, that there's a coloured sticker on it, and that nothing hides it. If "
-                "it turns very slowly, film more turns of the crank."
-            )
-    return stages.measure_dynamics(stages.listen(clip, seen))
-
-
-def infer(evidence: list[Evidence]) -> Posterior:
-    return stages.weigh(stages.candidates(evidence), evidence)
 
 
 def run(clips: list[Clip], out: Path) -> Posterior:
@@ -47,9 +28,7 @@ def run(clips: list[Clip], out: Path) -> Posterior:
             'you don\'t need them for scoring, put "use": "fit" in their clip.json.'
         )
     for c in clips:
-        missing = {"crank", "output"} - {p.name for p in c.info.parts if p.kind == "rotation"}
-        if missing:
-            raise ClipError(f"clip.json in {c.folder} has to say where the crank and the output are. Missing: {', '.join(sorted(missing))}.")
+        check_parts(c)
     _all_different(clips)
     _make_room(out)
     evidence = [observe(c) for c in clips]
