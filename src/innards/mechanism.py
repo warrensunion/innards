@@ -52,7 +52,7 @@ class Mesh:
 
     def __post_init__(self) -> None:
         sizes = self.teeth_a, self.teeth_b
-        if min(sizes) <= 0 or not 0 <= self.slip < 1:
+        if not all(0 < n < float("inf") for n in sizes) or not 0 <= self.slip < 1:
             raise ValueError(f"{self} needs sizes above 0 and a slip from 0 up to 1")
         if self.kind not in _SMOOTH and (self.slip or any(n != int(n) for n in sizes)):
             raise ValueError(f"{self} has teeth, so their numbers are whole and it can't slip")
@@ -97,6 +97,10 @@ class Linkage:
     kind: LinkageKind = "crank_slider"
     phase: float = 0.0  # where the input link points when shaft a reads 0: radians, counterclockwise from +x
     branch: Literal[-1, 1] = -1  # four_bar only: which of the two ways the same four links go together
+
+    def __post_init__(self) -> None:
+        if self.branch not in (-1, 1):
+            raise ValueError(f"branch is -1 or 1, not {self.branch}")
 
 
 @dataclass(frozen=True)

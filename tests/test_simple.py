@@ -144,6 +144,15 @@ def test_odds_that_the_search_worked_out_replace_the_plain_ratio():
     assert weigh([replace(far, log_tracks=3.0)], [replace(e, spectra=())]).none_of_these < 0.01
 
 
+def test_trains_with_the_same_crank_tone_but_other_ratios_are_heard_apart():
+    """The sound was scored once per crank tone, so the first of the two decided for both."""
+    e = steady(one_mesh(61, 60))
+    pair = [Candidate(one_mesh(61, b), -5.0, log_tracks=0.0) for b in (60, 61)]
+    odds = lambda candidates: {h.mechanism: h.probability for h in weigh(candidates, [e]).hypotheses}
+    assert odds(pair) == pytest.approx(odds(pair[::-1]))
+    assert odds(pair)[pair[0].mechanism] > 0.99
+
+
 def test_advice_promises_nothing_for_a_tie_that_no_clip_can_break_yet():
     """weigh gives trains with the same tones the same odds whatever is filmed. Their one difference is the hidden wheel's
     own rhythm, and it doesn't use that."""

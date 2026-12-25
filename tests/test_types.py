@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from innards.evidence import AngleTrack, Evidence, Measured, OrderPeak, OrderSpectrum
-from innards.cli import report
+from innards.cli import describe, report
 from innards.mechanism import GROUND, Clutch, Dynamics, Linkage, Mechanism, Mesh, Planetary, Shaft
 from innards.posterior import Hypothesis, Posterior
 from innards.simple.generate import one_mesh
@@ -75,9 +75,15 @@ def test_a_belt_can_be_crossed_slip_and_have_any_size():
     assert (ratio(), ratio(crossed=True), ratio(slip=0.02)) == pytest.approx((1.5, -1.5, 1.47))
 
 
+def test_a_crossed_belt_is_called_one():
+    belt = lambda **how: describe(Mechanism((CRANK, OUT), (Mesh("crank", "output", 30, 20, "belt", **how),)))
+    assert (belt(), belt(crossed=True)) == ("crank 30 : 20 output (belt)", "crank 30 : 20 output (crossed belt)")
+
+
 @pytest.mark.parametrize("wrong", [
     dict(teeth_a=31.5), dict(teeth_a=0), dict(slip=0.01), dict(crossed=True), dict(kind="friction", crossed=True),
-    dict(kind="belt", slip=1.0), dict(kind="belt", teeth_b=-3),
+    dict(kind="belt", slip=1.0), dict(kind="belt", teeth_b=-3), dict(kind="belt", teeth_a=float("nan")),
+    dict(kind="belt", teeth_b=float("inf")), dict(kind="belt", slip=float("nan")),
 ])
 def test_a_mesh_that_can_not_exist_is_refused(wrong):
     with pytest.raises(ValueError):
@@ -93,8 +99,22 @@ def test_clutch_carries_one_way_only():
 
 def test_undetermined_motion_is_an_error():
     m = Mechanism((CRANK, OUT, MID), (Planetary("output", "s1", "crank", 12, 36),))
-    with pytest.raises(ValueError, match="does not determine"):
-        m.motion(1.0)
+    for ask in (lambda: m.motion(1.0), m.steady, m.mesh_orders):
+        with pytest.raises(ValueError, match="does not determine"):
+            ask()
+
+
+def test_a_four_bar_has_only_two_ways_to_go_together():
+    with pytest.raises(ValueError, match="branch"):
+        Linkage("crank", "output", (0.06, 0.02, 0.055, 0.04), "four_bar", branch=0)
+
+
+def test_a_slide_never_counts_as_turning(tmp_path):
+    t = np.arange(90) / 30
+    slide = AngleTrack("output", t, 40 * np.sin(t), t * 0 + 0.01, direction=0.5)
+    assert slide.turns == 0 < replace(slide, direction=None).turns
+    Evidence("a", "crank_steady", (slide,)).save(tmp_path / "e.json")
+    assert Evidence.load(tmp_path / "e.json").track("output").direction == 0.5
 
 
 def test_mechanism_round_trip():
