@@ -18,7 +18,7 @@ RING = 0.012  # seconds: knocks closer than this run together
 TEETH = np.arange(6, 121)
 CATCH = 0.006  # seconds: a knock this close to a train's place belongs to it,
 WIDEST = 0.15  # as long as that is no more than this share of a tooth
-MOST_FILLED = 0.75  # share of a train's places that have to have a knock
+LEAST_FILLED = 0.6  # share of a train's places that have to have a knock
 
 
 @dataclass(frozen=True)
@@ -84,7 +84,7 @@ def _trains(times: np.ndarray, turns: dict) -> list[Train]:
         out.append(best)
         for name, (t, u) in turns.items():  # a mesh between two visible wheels is a whole number on both
             order = best.teeth * _span(turns[best.reference]) / _span((t, u))
-            if name != best.reference and abs(order - round(order)) < 0.01 * order ** 0.5 and round(order) in TEETH:
+            if name != best.reference and abs(order - round(order)) * _span((t, u)) < 0.15 and round(order) in TEETH:
                 out.append(Train(name, round(order), best.filled, best.chance))
         left = left[~hit]
     return out
@@ -112,7 +112,7 @@ def _best_train(times: np.ndarray, turns: dict) -> tuple[Train | None, np.ndarra
             by_chance = 1 - np.exp(-inside.sum() * 2 * reach / (n * span))
             # Sure when far more places are filled than luck would fill. Counts every place, so more teeth isn't free.
             sure = n * span * _surprise(min(filled, 0.999), min(max(by_chance, 1e-3), 0.999))
-            if filled >= MOST_FILLED and filled > by_chance and sure > max(lead, 12):
+            if filled >= LEAST_FILLED and filled > by_chance and sure > max(lead, 12):
                 best, lead, hits = Train(name, int(n), float(min(filled, 1.0)), float(by_chance)), sure, hit
     return best, hits
 
