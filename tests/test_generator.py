@@ -2,6 +2,7 @@
 
 import json
 from dataclasses import replace
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -437,3 +438,23 @@ def test_cutting_off_empty_margins_changes_nothing(exposure, monkeypatch):
     loose, two = frame()
     assert tight.picture.size < 0.7 * loose.picture.size and one.max() > 150
     assert np.abs(one.astype(int) - two.astype(int)).mean() < 0.02
+
+
+def test_the_benchmark_only_draws_the_seeds_it_is_given(monkeypatch):
+    """Seeds from 90000 up are kept for the final score, so nothing may wander there looking for an easier machine."""
+    import runpy
+
+    from innards.generator import random_case
+
+    benchmark = runpy.run_path(str(Path(__file__).parents[1] / "benchmarks" / "generator.py"))
+    drawn = set()
+
+    def watched(seed, level):
+        assert seed < 24, f"drew seed {seed}"
+        drawn.add(seed)
+        return random_case(seed, level)
+
+    monkeypatch.setitem(benchmark["machine_for"].__globals__, "random_case", watched)
+    for seed in range(24):
+        assert benchmark["steady_ratio"](benchmark["machine_for"](seed))
+    assert drawn == set(range(24))

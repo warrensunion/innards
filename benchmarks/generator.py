@@ -132,13 +132,9 @@ def steady_ratio(m: Mechanism) -> bool:
 
 
 def machine_for(seed: int) -> Mechanism:
-    """A random machine whose ratio never changes, so there is a closed form to compare with."""
-    level = 1 + seed % 4
-    while True:
-        m = random_case(seed, level)[0]
-        if steady_ratio(m):
-            return m
-        seed += 100_000
+    """A random machine whose ratio never changes, so there is a closed form to compare with. If this seed's machine at one
+    level has a clutch or a linkage, take the same seed at a lower level, and never a seed outside the block."""
+    return next(m for level in (1 + seed % 4, 3, 2, 1) if steady_ratio(m := random_case(seed, level)[0]))
 
 
 def check_play(seed: int) -> dict:
