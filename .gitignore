@@ -6,6 +6,8 @@
 # raw clips and generated data
 /data/
 /clips/
+/predictions/*/*
+!/predictions/*/posterior.json
 
 # python
 .venv/

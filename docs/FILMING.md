@@ -1,48 +1,63 @@
 # How to film a machine
 
-This takes about 20 minutes per machine. innards has only been tried on synthetic clips so far, so the first real ones are for finding out what breaks.
+About 20 minutes per machine. innards has only been tried on synthetic clips so far, so the first real ones are for finding out what breaks.
 
-## Set up the phone once
+## Phone
 
-- Record in 1080p at 60 frames a second. No slow motion.
-- **iPhone:** in Settings > Camera, set Record Sound to Mono, and turn off Wind Noise Reduction, Audio Zoom, Auto FPS and Enhanced Stabilization. Skip any that your phone doesn't have.
-- **Android:** use the Open Camera app with the audio source set to Unprocessed. The built-in camera app may remove steady tones as if they were noise.
-- Take off the case if it covers the microphone.
+- 1080p at 60 frames a second, no slow motion, held sideways (landscape). Take off the case if it covers the microphone.
+- **iPhone:** in Settings > Camera, set Record Sound to Mono, and turn off Wind Noise Reduction, Audio Zoom, Auto FPS and Enhanced Stabilization. Skip any your phone doesn't have.
+- **Android:** use the Open Camera app with the audio source set to Unprocessed. The built-in app may remove steady tones as if they were noise.
 
-## Set up the machine
+## Machine
 
-1. Pick a quiet room, with fans off and no music, and lots of light.
-2. Put a sticker on each part that turns, near its edge and off centre. A wheel with identical spokes looks the same after a small turn, and the sticker settles it.
-3. Rest the phone against something solid. Don't hold it. Point it straight at the turning parts, so that round things look round.
-4. Fill the picture with the parts. The closer the phone, the better the sound.
-5. Press and hold on the screen until focus and brightness lock.
+Pick one where the crank and the output turn facing the same way, so that one camera sees both face on. That rules out egg beaters for now.
 
-**Bike:** turn it upside down on its saddle. Film from the side with the chain, with the pedals and the rear hub both in view, from about 70 cm. Pick one gear and don't shift again.
+- **Bike:** upside down on its saddle. Choose a gear first and don't shift again. Film the chain side from about 70 cm, at the height of the hubs, with the pedals and the rear hub in view.
+- **Hand-cranked gearbox:** on a folded towel, so that the table doesn't ring. Film from about 25 cm.
 
-**Hand-cranked gearbox, egg beater or salad spinner:** put it on a folded towel, so that the table doesn't ring. Film from about 25 cm, with the crank and the output both in view. If one camera angle can't show both, film anyway and tell me.
+1. Pick a quiet, bright room, with fans and music off.
+2. Put a **red, green or blue** sticker on each part that turns, off centre. On the bike, that's the chainring and a rear spoke near the hub. White, grey and black stickers don't show up, because innards ignores brightness.
+3. Prop the phone on something solid, pointing straight at the parts. Don't hold it.
+4. Get close, but leave room at one side for a clap that doesn't cover the parts.
+5. Lock focus and exposure. On an iPhone, press and hold until AE/AF Lock appears.
 
-## Film these clips
+## Clips
 
-Start each clip with everything still for 2 seconds, then clap once in view of the camera. Clap again at the end.
+For each one: keep everything still for 2 seconds, clap once in view, do the action, stop, wait until it's still, and clap again.
 
-| Clip | What your hand does | How long |
-|---|---|---|
-| 1. Steady | One turn a second, always the same way | 30 s |
-| 2. Slow | One turn every 3 seconds, the same way | 40 s |
-| 3. Rock | A quarter turn forward and back, slowly. Skip this for the bike, since its wheel doesn't follow backwards | 15 s |
-| 4. Coast | Spin it up, let go, and don't touch it until it stops completely | Until it stops |
-| 5. Test | Like clip 1, but at whatever speed feels natural | 20 s |
+| Clip | What your hand does | How long | `action` |
+|---|---|---|---|
+| steady | One turn a second, always the same way | 30 s | `crank_steady` |
+| slow | One turn every 3 seconds, the same way | 40 s | `crank_slow` |
+| rock | A quarter turn forward and back, slowly. Not for a bike | 15 s | `reverse` |
+| coast | Spin it up, let go, and don't touch it. Not for a bike | Until it stops | `coast` |
+| test | Like steady, at whatever speed feels natural | 20 s | `crank_steady` |
 
-Clip 5 is only for checking the answer. It never gets used to work the answer out.
+The test clip only checks the answer. It never gets used to work the answer out.
 
-## Move the files
+## Files
 
-Copy the original files over a cable. Messaging apps squeeze the sound. On an iPhone, first set Settings > Photos > Transfer to Mac or PC to Keep Originals. Put the files in `clips/` in this repo, with one folder per machine. Git ignores that folder.
+Copy the originals over a cable, because messaging apps squeeze the sound. On an iPhone, first set Settings > Photos > Transfer to Mac or PC to Keep Originals. Each clip gets its own folder, such as `clips/bike/steady/`, holding `clip.mov` or `clip.mp4` and a `clip.json`:
+
+```json
+{"object": "bike", "action": "crank_steady", "parts": [
+  {"name": "crank", "centre": [610, 540], "radius": 180},
+  {"name": "output", "centre": [1350, 520], "radius": 90}]}
+```
+
+The numbers are pixels in the first frame, and being off by a tenth of the radius is fine. Add `"use": "score"` to the test clip. If that's a chore, ask Claude to write these from the first frames.
 
 ## Before you open it or count anything
 
-1. Write down what you filmed: the machine, which gear the bike was in, and anything odd.
-2. Run innards and commit its prediction. The date in Git is the proof that the answer came first.
-3. Then count the teeth, and take a photo with the parts laid out.
+1. Write down the machine, the bike's gear, and anything odd.
+2. Run innards on everything except the test clip:
+   ```powershell
+   .venv\Scripts\innards run clips\bike\steady clips\bike\slow --out predictions\bike
+   ```
+3. Commit the prediction. The date in Git proves the answer came first.
+   ```powershell
+   git add predictions\bike\posterior.json; git commit -m "Predict the bike before counting its teeth"
+   ```
+4. Then count the teeth, and photograph the parts laid out.
 
 If you already know a tooth count, say so. That machine can still help, but it isn't a fair test.

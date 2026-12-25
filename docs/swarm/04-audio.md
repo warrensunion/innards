@@ -11,6 +11,7 @@ Turn sound into evidence about teeth, including teeth on shafts no one can see. 
 - The delay between sound and picture, from the clip itself, with its uncertainty. Crank speed has to vary for this to work, so say when it can't be done.
 - Correction of small angle errors that repeat once per turn, using the sound's own sharpness.
 - The hidden shaft: sidebands around each mesh tone, spaced at that shaft's speed. Test only the spacings that whole tooth counts allow. Work out how many turns of filming it takes.
+  - **Always run a control with perfectly even teeth,** where there is nothing to find. The lead's first test, adding up the level at every multiple of the hidden shaft's speed, looked great and was wrong. The mesh tones are themselves multiples of that speed, and so are the lines they make by beating against each other in the envelope. With the tones removed, over 12 machines (synthetic), it ranked the true hidden gear first out of 73 in 7 with 25% unevenness, 3 with 10%, 3 with 3%, and 2 with none.
 - A second method for slow cranking that finds and counts separate clicks per turn.
 - A level at every order that later stages can trust. It has to mean the same thing in a quiet clip and in a noisy one.
 - `warnings` when the phone seems to have suppressed noise, clipped, or pumped the gain.

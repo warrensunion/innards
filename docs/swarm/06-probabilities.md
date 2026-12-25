@@ -9,7 +9,11 @@ When this says 80%, it has to be right 80% of the time. The simple version gets 
 **Build** `weigh(candidates, evidence) -> Posterior`:
 - A likelihood for the ratio, the tones, the hidden shaft's sidebands, the play, and the direction of rotation, over several clips.
 - Competing explanations of the same tone: half and double the count, two contacts per tooth, alternating teeth, ringing cases. The simple version halved 60 teeth to 30 until it learned that a gear's harmonics fade smoothly, so start from its tests.
-- Confident misses. The simple version's worst one was 24:36 followed by 11:11: it gave 91% to a single 24:36 mesh with an idler. A 1:1 second pair changes no ratio, so the only trace of it is a second, lower tone. Find out why that tone counted for so little, using your own seeds and not benchmark seed 2011.
+- Confident misses. The simple version's worst one was 24:36 followed by 11:11: it gave 91% to a single 24:36 mesh with an idler. The lead reproduced it on made-up machines without video (seeds 600 to 605, synthetic, so not seed 2011). On 32:49 followed by 13:13 it gave 97% to a single 32:49 mesh, and three things cause that:
+  - **The prior favours one mesh by 8 nats,** about 3,600 to 1, because it spreads two-mesh trains evenly over 73^4 tooth counts. It also gives idlers 10%, though the benchmark never makes one. The benchmark makes 1:1 pairs roughly four times as often as even odds would.
+  - **The second tone is faint.** It's lower, so it's quieter: 4 to 13 dB above the floor, where the first few lines of a gear are expected at 25. It moved the score by 0.4 nats.
+  - **Nothing checks for an idler's own rhythm.** An idler turns at its own speed, while a 1:1 pair turns the hidden shaft exactly as fast as the output. That would settle it if it can be heard, which is doubtful. See job 04.
+  - `benchmarks/belief.py` on the branch `job/06-probabilities` makes these machines and prints the split. Start from that branch.
 - Unknown nuisances averaged over and not guessed, such as noise level and a bias that repeats in clips of the same kind.
 - Groups that are right: same group only if no clip so far could separate them.
 - A "none of these" answer that wins when the machine isn't on the list.

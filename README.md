@@ -22,6 +22,8 @@ python -m venv .venv
 
 The demo films a synthetic box with a crank, an output wheel and two hidden gears, works out the tooth counts from the video file alone, and opens the twin in your browser. Drag the crank to turn it.
 
+For your own clips, [docs/FILMING.md](docs/FILMING.md) says how to film a machine and run innards on it. It hasn't been tried on a real one yet.
+
 `innards demo --teeth 48,16,36,12` hides a second pair of gears. Several gear sets then explain the clip equally well, and it says so.
 
 ## Read more
