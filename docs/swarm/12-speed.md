@@ -9,7 +9,7 @@ Run a typical clip in half the time, with the same answers to the last digit.
 **Build**
 - Run the benchmark once more on a quiet moment before you change anything, and check it agrees with that baseline.
 - One change at a time, each with the profile that led to it and a `--compare` run after it.
-- A cache for each stage, keyed by what goes in: the media's contents, the settings and the stage's own code. A changed input must never return an old answer. Write to a temporary file and rename it, so a killed run can't leave half an answer behind.
+- A cache for each stage, keyed by what goes in: the media's contents, the settings and the stage's own code. `code_of` in `src/innards/version.py` gives a fingerprint of the code. A changed input must never return an old answer. Write to a temporary file and rename it, so a killed run can't leave half an answer behind.
 - A size limit on the cache, with the oldest entries dropped first.
 
 **Done when**
