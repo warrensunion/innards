@@ -392,3 +392,29 @@ def test_higher_levels_are_filmed_worse():
         means = [np.mean([getattr(c, name) for c in some]) for some in cameras]
         assert means[0] < means[1] < means[2] or (name != "tilt_deg" and means[0] <= means[1] < means[2])
     assert all(c.shake_px == 0 for c in cameras[0])
+
+
+@pytest.mark.parametrize("exposure", [0.0, 0.016])
+def test_cutting_off_empty_margins_changes_nothing(exposure, monkeypatch):
+    """The same lopsided part, drawn from a tight picture and from one with its margins left on."""
+    from innards.generator import film, look
+
+    def frame():
+        t = np.arange(2001) * 0.0005
+        paint = look.Painter(0.06, 0.0005).bar(-0.01, 0.004, 0.05, 0.02, 0.012, (200, 40, 40)).disc(0.03, -0.03, 0.006, (40, 200, 40))
+        part = film.Flat(paint.done(), 0.0005, film.Path(0.0005, 0 * t, 0 * t, 9 * t), 0.01)
+        ground = film.Flat(np.full((8, 8, 4), (60, 60, 60, 255), np.uint8), 1.0, film.Path(1.0, *np.zeros((3, 2))), -0.02)
+        camera = Camera(tilt_deg=25, readout_s=0.02, exposure_s=exposure)
+        scene = film.Scene([ground], [part], np.ones((400, 640)), grain=0.0)
+        view = film.View.at((0, 0, 0), 0.4, np.radians(25), 1.0)
+        return part, next(film.shoot(scene, view, camera, film.Shake.of(camera, 1.0, np.random.default_rng(0)), np.array([0.3]), 0))
+
+    tight, one = frame()
+
+    def untrimmed(self):
+        self._radius, self._round = max(self.picture.shape[:2]), False
+
+    monkeypatch.setattr(film.Flat, "__post_init__", untrimmed)
+    loose, two = frame()
+    assert tight.picture.size < 0.7 * loose.picture.size and one.max() > 150
+    assert np.abs(one.astype(int) - two.astype(int)).mean() < 0.02

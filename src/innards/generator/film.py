@@ -103,17 +103,34 @@ class Flat:
     scale: float  # metres per texel
     path: Path
     height: float  # along the normal, from the origin
-    offset: float = 0.0  # the picture's middle is this far along the part's own x axis
+    offset: tuple[float, float] = (0.0, 0.0)  # where the picture's middle is on the part, whose own middle is (0, 0)
     origin: np.ndarray = field(default_factory=lambda: np.zeros(3))
     basis: np.ndarray = field(default_factory=lambda: np.eye(3))  # columns: u, v and the normal
     soft: bool = False  # a shadow or a highlight, which blur wouldn't change
     _smears: dict = field(default_factory=dict, repr=False)
 
+    def __post_init__(self) -> None:
+        """Cut off empty margins. A crank's arm fills a fifth of the square it sweeps, and empty pixels cost as much."""
+        seen = self.picture[:, :, 3] > 0
+        across, down = np.flatnonzero(seen.any(axis=0)), np.flatnonzero(seen.any(axis=1))
+        rows, columns = seen.shape
+        if len(across):
+            x0, x1 = max(across[0] - 1, 0), min(across[-1] + 2, columns)
+            y0, y1 = max(down[0] - 1, 0), min(down[-1] + 2, rows)
+            self.picture = np.ascontiguousarray(self.picture[y0:y1, x0:x1])
+            shift = np.array([x0 + x1 - columns, rows - y0 - y1]) / 2 * self.scale
+            self.offset = (self.offset[0] + shift[0], self.offset[1] + shift[1])
+        rows, columns = self.picture.shape[:2]
+        y, x = np.ogrid[:rows, :columns]
+        self._radius = max(rows, columns) / 2 + 1
+        outside = (x - (columns - 1) / 2) ** 2 + (y - (rows - 1) / 2) ** 2 > self._radius**2
+        self._round = not (self.picture[:, :, 3] * outside).any()  # a disc looks the same size whichever way it's turned
+
     def middle(self, t: np.ndarray, turning: bool = True) -> np.ndarray:
         """The picture's middle at some moments, or what it turns about if not turning."""
         x, y, a = self.path.at(t)
-        out = self.offset if turning else 0.0
-        return self._out(x + out * np.cos(a), y + out * np.sin(a))
+        u, v = self.offset if turning else (0.0, 0.0)
+        return self._out(x + u * np.cos(a) - v * np.sin(a), y + u * np.sin(a) + v * np.cos(a))
 
     def _out(self, x: np.ndarray, y: np.ndarray) -> np.ndarray:
         return self.origin + x[..., None] * self.basis[:, 0] + y[..., None] * self.basis[:, 1] + self.height * self.basis[:, 2]
@@ -121,11 +138,11 @@ class Flat:
     def bounds(self, t: np.ndarray) -> tuple[np.ndarray, float]:
         """Points, and a distance from them, that hold the whole picture at these moments."""
         rows, columns = self.picture.shape[:2]
-        if rows == columns:
-            return self.middle(t), rows * self.scale / 2
-        x, y, a = (v[:, None] for v in self.path.at(t))  # long and thin, like an arm
-        u = self.offset + np.array([-1, -1, 1, 1]) * columns * self.scale / 2
-        v = np.array([-1, 1, 1, -1]) * rows * self.scale / 2
+        if self._round:
+            return self.middle(t), self._radius * self.scale
+        x, y, a = (v[:, None] for v in self.path.at(t))
+        u = self.offset[0] + np.array([-1, -1, 1, 1]) * columns * self.scale / 2
+        v = self.offset[1] + np.array([-1, 1, 1, -1]) * rows * self.scale / 2
         return self._out(x + u * np.cos(a) - v * np.sin(a), y + u * np.sin(a) + v * np.cos(a)).reshape(-1, 3), 0.0
 
     def draw(self, canvas: np.ndarray, view: View, box, axes: np.ndarray, t: np.ndarray, exposure: float) -> None:
@@ -147,8 +164,8 @@ class Flat:
         u, v = u0 + far * ray[:, :, 0] - px[:, None], v0 + far * ray[:, :, 1] - py[:, None]
         c, s = np.cos(angle)[:, None], np.sin(angle)[:, None]
         rows, columns = picture.shape[:2]
-        at_x = (c * u + s * v - self.offset) / self.scale + (columns - 1) / 2
-        at_y = (s * u - c * v) / self.scale + (rows - 1) / 2
+        at_x = (c * u + s * v - self.offset[0]) / self.scale + (columns - 1) / 2
+        at_y = (s * u - c * v + self.offset[1]) / self.scale + (rows - 1) / 2
         patch = cv2.remap(picture, _dense(at_x, box), _dense(at_y, box), cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT)
         if exposure > 0:
             moved = self.middle(t[len(t) // 2] + np.array([-0.5, 0.5]) * exposure, turning=False)
@@ -159,7 +176,7 @@ class Flat:
     def _smeared(self, t: float, exposure: float) -> np.ndarray:
         """The picture as it looks when the part turns this fast while the shutter is open."""
         a0, a1 = self.path.at(t + np.array([-0.5, 0.5]) * exposure)[2]
-        reach = (self.offset + max(self.picture.shape[:2]) * self.scale / 2) / self.scale
+        reach = np.hypot(*self.offset) / self.scale + max(self.picture.shape[:2]) / 2
         texels = abs(a1 - a0) * reach
         if texels < 1:
             return self.picture
@@ -170,8 +187,9 @@ class Flat:
 
     def _smear(self, turn: float, reach: float) -> np.ndarray:
         rows, columns = self.picture.shape[:2]
-        away = np.array([self.offset / self.scale, 0.0])
-        pad = int(np.ceil(away[0] * np.sin(min(turn, np.pi) / 2))) + 1
+        away = np.array(self.offset) / self.scale
+        corner = np.hypot(*away) + (0 if self._round else np.hypot(rows, columns) / 2)
+        pad = int(np.ceil(corner * np.sin(min(turn, np.pi) / 2))) + 1
         size = columns + 2 * pad, rows + 2 * pad
         middle, wide = np.array([columns - 1, rows - 1]) / 2, np.array([size[0] - 1, size[1] - 1]) / 2
         total, flip = np.zeros((size[1], size[0], 4), np.float32), np.diag([1.0, -1.0])
@@ -335,7 +353,8 @@ def _still(scene: Scene, view: View) -> np.ndarray:
         c, s = np.cos(angle), np.sin(angle)
         rows, columns = layer.picture.shape[:2]
         plane = np.array([[-n0, 0, far[0] - x], [0, -n0, far[1] - y], [0, 0, 1]])  # ray to the point it hits, times its depth
-        texel = np.array([[c / layer.scale, s / layer.scale, (columns - 1) / 2], [s / layer.scale, -c / layer.scale, (rows - 1) / 2], [0, 0, 1]])
+        across, up = (columns - 1) / 2 - layer.offset[0] / layer.scale, (rows - 1) / 2 + layer.offset[1] / layer.scale
+        texel = np.array([[c / layer.scale, s / layer.scale, across], [s / layer.scale, -c / layer.scale, up], [0, 0, 1]])
         whole = texel @ plane @ layer.basis.T @ view.axes @ ray
         _blend(canvas, cv2.warpPerspective(layer.picture, whole, size, flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP))
     return canvas

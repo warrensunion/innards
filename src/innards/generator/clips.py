@@ -221,8 +221,8 @@ class Stage:
         size, top, colour = 0.16 * r, z + 0.3 * r, looks.PLASTIC[self.look.knob_colour]
         stem, cap = looks.disc(size, self.fine, looks.tint(colour, -0.35)), looks.disc(size, self.fine, colour)
         ends = (0.84 * r, -0.84 * r) if self.look.crank == "pedals" else (0.84 * r,)
-        layers = [Flat(stem, self.fine, way, h, e) for e in ends for h in np.linspace(z, top, 5)[1:-1]]
-        return layers + [Flat(cap, self.fine, way, top, e) for e in ends], top
+        layers = [Flat(stem, self.fine, way, h, (e, 0.0)) for e in ends for h in np.linspace(z, top, 5)[1:-1]]
+        return layers + [Flat(cap, self.fine, way, top, (e, 0.0)) for e in ends], top
 
     def _hand(self, way: Way, out: float, grip: float, height: float, away: float, rng) -> list[Flat]:
         """A hand that goes round with what it holds, without turning, and is gone soon after it lets go."""
@@ -236,7 +236,7 @@ class Stage:
         length = 1.25 * np.hypot(WIDTH, HEIGHT) * self.fine  # enough to leave the picture
         fingers, sleeve, middle = looks.hand(grip, length, self.fine, rng)
         path = Way(STEP, x, y, wrist)
-        return [Flat(sleeve, 3 * self.fine, path, height + 0.004, middle, soft=True), Flat(fingers, self.fine, path, height + 0.004)]
+        return [Flat(sleeve, 3 * self.fine, path, height + 0.004, (middle, 0.0), soft=True), Flat(fingers, self.fine, path, height + 0.004)]
 
     def _away(self, name: str, rng) -> float:
         """Which way an arm comes in from. People keep it off the other part they are filming, more or less."""

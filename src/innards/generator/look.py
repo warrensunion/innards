@@ -225,9 +225,7 @@ def hand(r: float, length: float, scale: float, rng: np.random.Generator) -> tup
     wide = (1.9 if bare else 2.6) * r
     arm = Painter(length / 2, 3 * scale)
     arm.shape([(-length / 2, -wide), (-length / 2, wide), (length / 2, 1.7 * wide), (length / 2, -1.7 * wide)], cloth)
-    picture = arm.done()
-    spare = max(0, picture.shape[0] // 2 - int(1.7 * wide / 3 / scale) - 2)
-    return p.done(), picture[spare : len(picture) - spare], 4.5 * r + length / 2
+    return p.done(), arm.done(), 4.5 * r + length / 2
 
 
 def sheen(r: float, scale: float, strength: float, lamp: float) -> np.ndarray:
