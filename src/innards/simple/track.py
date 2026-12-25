@@ -8,6 +8,8 @@ moved to where the aligned strips agree best.
 
 from __future__ import annotations
 
+from itertools import combinations
+
 import cv2
 import numpy as np
 from scipy.optimize import minimize
@@ -18,20 +20,50 @@ from ..evidence import AngleTrack, Evidence
 BINS = 720  # half a degree each
 KEEP = 120  # angular frequencies used; detail finer than 3 degrees is mostly compression noise
 SAMPLES = 36  # frames used to find the still background and the centre
-# A part counts as followed when one turning picture explains this share of what moves in its ring, and it turns this far.
-# On synthetic clips the angle was within 2 degrees above a share of 0.9, and 5 to 90 degrees off below 0.6. A still part
-# gets at most 0.45, or 0.56 if the phone is nudged exactly halfway, and then it seems to turn a tenth of the way round.
-FOLLOWED, LEAST_TURNS = 0.6, 0.2
+LEAST_TURNS = 0.2  # a still part seems to turn a tenth of the way round if the phone is nudged
+# Two parts turn in step when one angle is a straight line against the other: with at least this r squared, and never
+# further off, as a spread in either part's own degrees, than this. A tracker that misses a whole turn is off by about 90.
+# Over 60 small synthetic clips, right ratios had 0.997 and 58 degrees or better. Still parts had at most 0.96, and lost
+# turns at least 100 degrees.
+IN_STEP, OFF_STEP = 0.99, np.radians(75)
+# Where parts needn't turn in step, one is followed when a single turning picture explains this share of what moves in its
+# ring. Still parts got at most 0.56. It is no proof: a sticker much like what's behind it got 0.4 with the right angle.
+FOLLOWED = 0.6
 
 
 def track(clip: Clip) -> Evidence:
-    tracks, lost = _tracks(clip)
-    warnings = tuple(f"Couldn't see the {name} turn. It may stand still, turn too little, or be hidden." for name in lost)
-    return Evidence(clip.folder.name, clip.info.action, tuple(tracks), warnings=warnings)
+    tracks, agreement = _tracks(clip)
+    good = _followed(clip.info.action, tracks, agreement)
+    warnings = tuple(
+        f"Couldn't see the {t.part} turn. It may stand still, turn too little, or be hidden." for t in tracks if t.part not in good
+    )
+    return Evidence(clip.folder.name, clip.info.action, tuple(t for t in tracks if t.part in good), warnings=warnings)
 
 
-def _tracks(clip: Clip) -> tuple[list[AngleTrack], list[str]]:
-    """The parts that could be followed, and the names of those that couldn't: their angles would be made of noise."""
+def _followed(action: str, tracks: list[AngleTrack], agreement: list[float]) -> set[str]:
+    """The parts whose angle can be believed. For the others it would be made of noise.
+
+    Noise doesn't turn in step with anything, so two parts that do were both followed, however poor the picture. While the
+    crank turns steadily gears keep them in step, so of the parts that aren't, at most the clearest is right.
+    """
+    far = {t.part: (t, a) for t, a in zip(tracks, agreement) if t.turns >= LEAST_TURNS}
+    together = {name for a, b in combinations(far, 2) if _in_step(far[a][0], far[b][0]) for name in (a, b)}
+    clear = sorted((name for name in far if far[name][1] >= FOLLOWED), key=lambda name: far[name][1])
+    if action in ("crank_steady", "crank_slow"):
+        return together or set(clear[-1:])
+    return together | set(clear)
+
+
+def _in_step(a: AngleTrack, b: AngleTrack) -> bool:
+    if np.corrcoef(a.angle, b.angle)[0, 1] ** 2 < IN_STEP:
+        return False
+    slope, start = np.polyfit(a.angle, b.angle, 1)
+    off = np.std(b.angle - slope * a.angle - start)
+    return bool(max(off, off / abs(slope)) <= OFF_STEP)
+
+
+def _tracks(clip: Clip) -> tuple[list[AngleTrack], list[float]]:
+    """The angle of every part, right or not, and how well its picture agreed with itself."""
     parts = [p for p in clip.info.parts if p.kind == "rotation"]
     if not parts:
         return [], []
@@ -45,15 +77,9 @@ def _tracks(clip: Clip) -> tuple[list[AngleTrack], list[str]]:
         times.append(t)
         for m, background, out in zip(maps, still, spectra):
             out.append(_spectrum(image, m, background))
-    tracks, lost = [], []
-    for p, s in zip(parts, spectra):
-        shifts, agreement = _align(np.array(s))
-        track = _finish(p, np.array(times), shifts)
-        if agreement >= FOLLOWED and track.turns >= LEAST_TURNS:
-            tracks.append(track)
-        else:
-            lost.append(p.name)
-    return tracks, lost
+    aligned = [_align(np.array(s)) for s in spectra]
+    tracks = [_finish(p, np.array(times), shifts) for p, (shifts, _) in zip(parts, aligned)]
+    return tracks, [agreement for _, agreement in aligned]
 
 
 def _polar_map(centre, radius: float, rings: int = 24) -> tuple[np.ndarray, np.ndarray]:

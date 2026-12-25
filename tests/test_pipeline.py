@@ -83,15 +83,18 @@ def test_a_clip_with_no_steady_turning_says_what_to_film():
         combined_ratio([Evidence("clip", "coast")])
 
 
-def picture_of(crank, output, label=False, hand=None, nudge=0):
-    """Two wheels with a coloured patch each. A red label can sit still behind the crank, and a hand can pass over it."""
+def picture_of(crank, output, label=False, half=False, hand=None, nudge=0):
+    """Two wheels with a blue patch each. A red label can sit still behind them, or a whole red half with the patch in
+    pink, which is hard to tell from red. A hand can pass over them."""
     image = np.full((160, 240, 3), 200, np.uint8)
     for x, angle in ((60, crank), (180, output)):
         cv2.circle(image, (x + nudge, 80), 40, (150, 140, 120), -1)
         if label:
             cv2.rectangle(image, (x - 30, 50), (x, 62), (230, 20, 20), -1)
+        if half:
+            cv2.ellipse(image, (x, 80), (40, 40), 0, 0, 180, (230, 20, 20), -1)
         tip = (int(x + nudge + 25 * np.cos(angle)), int(80 - 25 * np.sin(angle)))
-        cv2.circle(image, tip, 10, (30, 60, 220), -1)
+        cv2.circle(image, tip, 10, (200, 60, 160) if half else (30, 60, 220), -1)
     if hand is not None:
         cv2.circle(image, (hand, 95), 30, (220, 170, 140), -1)
     return image
@@ -120,6 +123,7 @@ TURNING = np.linspace(0, 6 * np.pi, FRAMES)
 SLOWLY = np.linspace(0, 2 * np.pi / 3, FRAMES)
 ROCKING = np.radians(45) * np.sin(np.linspace(0, 4 * np.pi, FRAMES))
 LABEL = {"label": [True] * FRAMES}
+HALF = {"half": [True] * FRAMES}
 HAND = {"hand": [16 * (i - 7) if 7 < i < 18 else None for i in range(FRAMES)]}
 NUDGE = {"nudge": [4 * (i > 12) for i in range(FRAMES)]}
 
@@ -140,11 +144,64 @@ def test_parts_that_turn_are_followed(tmp_path, output, others):
         assert np.median(np.abs(error - np.median(error))) < np.radians(5)  # made-up angles are further out than this
 
 
-@pytest.mark.parametrize("others", [{}, LABEL, HAND, NUDGE], ids=["plain", "red label behind", "hand crosses", "nudged"])
-def test_parts_that_stand_still_get_no_made_up_angle(tmp_path, others):
-    seen = pipeline.stages.track(film(tmp_path / "clip", "hold_output", STILL, STILL, **others))
+@pytest.mark.parametrize("output", [TURNING, SLOWLY], ids=["turning", "slowly"])
+def test_a_sticker_that_blends_in_still_gives_the_ratio(tmp_path, output):
+    """The angle wobbles by several degrees as pink crosses red, but the two parts plainly turn in step."""
+    from innards.simple.search import WIDTH, measure_ratio
+
+    seen = pipeline.stages.track(film(tmp_path / "clip", "crank_steady", TURNING, output, **HALF))
+    ratio, sigma = measure_ratio(seen.track("crank"), seen.track("output"))
+    assert abs(ratio - output[-1] / TURNING[-1]) < WIDTH * sigma  # so the search still looks at the true gears
+
+
+@pytest.mark.parametrize("action", ["hold_output", "crank_steady"])
+@pytest.mark.parametrize("others", [{}, LABEL, HALF, HAND, NUDGE], ids=["plain", "red label behind", "pink on red", "hand crosses", "nudged"])
+def test_parts_that_stand_still_get_no_made_up_angle(tmp_path, others, action):
+    seen = pipeline.stages.track(film(tmp_path / "clip", action, STILL, STILL, **others))
     assert seen.tracks == ()
     assert "crank" in seen.warnings[0] and "output" in seen.warnings[1]
+
+
+def followed(action, agreement, **angles):
+    from innards.simple.track import _followed
+
+    t = np.arange(200) / 30
+    return _followed(action, [AngleTrack(k, t, v, np.full(200, 0.01)) for k, v in angles.items()], agreement)
+
+
+def test_an_angle_is_trusted_when_it_turns_in_step_with_another():
+    crank = np.linspace(0, 60, 200) + 0.3 * np.sin(np.linspace(0, 60, 200))
+    noise = np.cumsum(np.random.default_rng(0).normal(0, 0.5, 200))
+    slipped = -2 * crank + 2 * np.pi * (np.arange(200) > 90)  # a turn went missing on the way, so the ratio is wrong
+    for action in ("crank_steady", "crank_slow", "reverse"):
+        assert followed(action, [0.3, 0.3], crank=crank, output=-2 * crank) == {"crank", "output"}  # however poor the picture
+        assert followed(action, [0.3, 0.3], crank=crank, output=noise) == set()
+        assert followed(action, [0.98, 0.3], crank=crank, output=noise) == {"crank"}
+    for steady in ("crank_steady", "crank_slow"):  # gears keep the parts in step, so one of these is wrong
+        assert followed(steady, [0.67, 0.99], crank=noise, output=crank) == {"output"}
+        assert followed(steady, [0.84, 0.77], crank=crank, output=slipped) == {"crank"}
+    # The others may differ for a reason: play, a clutch, or an output that is held.
+    assert followed("reverse", [0.98, 0.7], crank=crank, output=noise) == {"crank", "output"}
+    assert followed("crank_steady", [0.98], crank=crank) == {"crank"}
+
+
+def test_an_angle_that_hardly_changes_is_not_trusted():
+    turn = np.linspace(0, 2 * np.pi, 200)
+    assert followed("reverse", [0.98, 0.98], crank=turn, output=0.15 * turn) == {"crank"}
+    assert followed("coast", [0.98, 0.98], crank=0 * turn, output=0 * turn) == set()
+
+
+def test_a_read_only_copy_from_an_older_run_is_replaced(tmp_path, monkeypatch):
+    clip = film(tmp_path / "clip", "crank_steady", TURNING, TURNING)
+    out = tmp_path / "run"
+    out.mkdir()
+    (out / "clip.mp4").write_bytes(b"old")
+    (out / "clip.mp4").chmod(0o444)
+    monkeypatch.setattr("innards.cli.run", lambda clips, out: None)
+    monkeypatch.setattr("innards.cli.report", lambda posterior: None)
+    monkeypatch.setattr("sys.argv", ["innards", "run", str(clip.folder), "--out", str(out)])
+    main()
+    assert (out / "clip.mp4").read_bytes() == clip.media.read_bytes()
 
 
 @pytest.mark.parametrize("action, crank, output, lost", [("crank_steady", STILL, STILL, "crank and the output"), ("crank_slow", TURNING, STILL, "output")])

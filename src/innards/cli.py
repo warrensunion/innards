@@ -69,8 +69,10 @@ def _run(args) -> None:
         _demo(args)
     elif args.command == "run":
         report(run([Clip.open(c) for c in args.clips], args.out))
-        # Not copy2: a read-only clip would leave a read-only copy, and the next run couldn't replace it.
-        shutil.copyfile(Clip.open(args.clips[0]).media, args.out / "clip.mp4")
+        copy = args.out / "clip.mp4"
+        if copy.exists():
+            copy.chmod(0o666)  # an older version left a read-only copy of a read-only clip
+        shutil.copyfile(Clip.open(args.clips[0]).media, copy)
     else:
         serve(args.out or _newest_run(), args.port, not args.no_open)
 
