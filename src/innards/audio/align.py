@@ -29,6 +29,7 @@ FASTEST = 600  # cycles per second looked at in the coarse search, but always up
 TRUST = 0.02  # how much a unit of gathered power counts: the noise around a line rises and falls with the line itself
 STARTS = (-0.012, -0.004, 0.004, 0.012)  # seconds either side of the best of the coarse search
 WAVES = (1, 2)  # the error may repeat once and twice per turn
+UNEXPLAINED = np.radians(0.02)  # mismatch of sound and angle left after the best fit, typical of tuning clips, fast and slow
 
 
 @dataclass(frozen=True)
@@ -89,6 +90,13 @@ class _Reference:
         speed = (np.interp(middle - delay + far, track.t, track.angle) - np.interp(middle - delay - far, track.t, track.angle)) / (2 * far)
         # The sound at `middle` was made when the shaft stood at angle(middle - delay) + wobble.
         self.effect = np.column_stack([-speed, _waves(angle)]) * np.sign(track.angle[-1] - track.angle[0])
+        # A hand that speeds up once or twice every turn makes a delay look like an angle error. Only the rest of its changes,
+        # in radians per second, tell the two apart.
+        weight = np.sqrt(np.hanning(len(middle) + 2)[1:-1])[:, None]
+        same = np.column_stack([np.ones(len(middle)), self.effect[:, 1:]]) * weight
+        rest = self.effect[:, :1] * weight
+        rest = rest - same @ np.linalg.lstsq(same, rest, rcond=None)[0]
+        self.telling = float(np.sqrt((rest**2).sum() / (weight**2).sum()))
 
     def gathered(self, change: np.ndarray) -> tuple[float, np.ndarray]:
         """Power in the lines over noise after changing the delay and wobble, and its slope."""
@@ -127,6 +135,7 @@ def align(bands: Bands, tracks: list[AngleTrack]) -> Aligned:
         change, spread = _climb(heard, wobble, delay, starts)
         delay += change[0]
         wobble = {t.part: wobble[t.part] + change[1 + 2 * len(WAVES) * i :][: 2 * len(WAVES)] for i, t in enumerate(tracks)}
+    spread = float(np.hypot(spread, UNEXPLAINED / (max(h.telling for h in heard) + 1e-9)))
     elsewhere = total[np.abs(grid - grid[total.argmax()]) > 0.02].max()
     return Aligned(delay, spread, wobble, float(elsewhere / total.max()), float(total.max()))
 

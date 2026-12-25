@@ -91,10 +91,9 @@ def test_a_crank_turned_forward_and_back_is_still_heard(missed):
     assert abs(e.audio_delay.value - 0.03) < 0.005
 
 
-@pytest.mark.xfail(reason="found on 25 December, and the limit is still being measured", strict=True)
-def test_no_delay_is_told_when_the_fit_may_have_traded_it_for_an_angle_error():
-    """A hand that speeds up once a turn makes a delay look like an error that repeats once a turn. Here the fit took 2 degrees
-    of that, ten times what the tracker makes, and the delay came out 7 ms wrong."""
+def test_no_delay_is_told_when_it_could_as_well_be_an_angle_error():
+    """A hand that speeds up once a turn makes a delay look like an angle error that repeats once a turn. Here it does little
+    else, and the output repeats with the crank. The delay came out 7 ms wrong, with a stated error of 2."""
     s = bench.filmed(603, None)
     still = replace(s.clip, tape=replace(s.clip.tape, start=s.clip.tape.start - s.recording.delay_s))
     delay = hear(still, s.evidence).evidence.audio_delay
