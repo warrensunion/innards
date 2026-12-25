@@ -77,8 +77,8 @@ def quick(tmp_path, monkeypatch):
     monkeypatch.setattr(pipeline.stages, "fit_dynamics", lambda posterior, evidence: posterior)
     clips = {name: folder_with(tmp_path / name, name.encode()) for name in answers}
 
-    def go(name, out="run"):
-        run([clips[name]], tmp_path / out)
+    def go(*names, out="run"):
+        run([clips[name] for name in names], tmp_path / out)
         return contents(tmp_path / out)
 
     return go
@@ -89,7 +89,7 @@ def contents(folder):
 
 
 def test_a_second_run_leaves_nothing_of_the_first(quick):
-    clean = quick("bike", "clean")
+    clean = quick("bike", out="clean")
     assert clean.keys() == {"evidence-bike.json", "posterior.json", "clip.mp4", "twin.xml", "twin.json"}
     assert quick("drill") != clean
     assert quick("bike") == clean
@@ -97,8 +97,24 @@ def test_a_second_run_leaves_nothing_of_the_first(quick):
 
 def test_files_that_are_not_from_a_run_stay(quick, tmp_path):
     (tmp_path / "run").mkdir()
-    (tmp_path / "run" / "evidence-photos.json").write_bytes(b"mine")
-    assert quick("bike") == {**quick("bike", "clean"), "evidence-photos.json": b"mine"}
+    (tmp_path / "run" / "evidence-photos.json").write_bytes(b'{"photos": 3}')
+    for _ in range(2):  # the second time, the folder already holds a run
+        assert quick("bike") == {**quick("bike", out="clean"), "evidence-photos.json": b'{"photos": 3}'}
+
+
+def test_a_clip_that_arrives_while_the_others_are_measured_stays(quick, tmp_path, monkeypatch):
+    def slowly(clip):
+        (tmp_path / "run" / "clip.mp4").write_bytes(b"mine")
+        return Evidence(clip.folder.name, "crank_steady")
+
+    monkeypatch.setattr(pipeline, "observe", slowly)
+    with pytest.raises(ClipError, match="folder of their own"):
+        quick("bike")
+    assert contents(tmp_path / "run") == {"clip.mp4": b"mine"}
+
+
+def test_the_first_clip_is_the_one_the_viewer_plays(quick):
+    assert quick("drill", "bike")["clip.mp4"] == b"drill"
 
 
 def test_a_run_that_fails_leaves_the_last_one_whole(quick, tmp_path, monkeypatch):
@@ -113,38 +129,47 @@ def test_a_run_that_fails_leaves_the_last_one_whole(quick, tmp_path, monkeypatch
     assert contents(tmp_path / "run") == before
 
 
-@pytest.mark.parametrize("last", ["posterior.json", "evidence-bike.json", "clip.mp4", "twin.xml", "twin.json"])
+@pytest.mark.parametrize("last", ["posterior.json", "evidence-bike.json", "clip.mp4", "twin.xml", "twin.json.part"])
+@pytest.mark.parametrize("written", [0, 0.5, 1])
 @pytest.mark.parametrize("used_before", [True, False])
-def test_a_run_stopped_while_writing_shows_no_twin_and_can_be_run_again(quick, tmp_path, monkeypatch, used_before, last):
-    """Or the viewer would show the last machine's twin beside this one's clip."""
-    clean = quick("bike", "clean")
+def test_a_run_stopped_while_writing_shows_no_twin_and_can_be_run_again(quick, tmp_path, monkeypatch, used_before, written, last):
+    """Or the viewer would show the last machine's twin beside this one's clip, or a twin with its end missing."""
     if used_before:
         quick("drill")
-    write, copy = Path.write_text, shutil.copyfile
+    write_text, copyfile = Path.write_text, shutil.copyfile
 
-    def stop_at(path):
-        if Path(path).name == last:
-            raise KeyboardInterrupt
+    def write(path, text, **kwargs):
+        if path.name != last:
+            return write_text(path, text, **kwargs)
+        write_text(path, text[: int(written * len(text))], **kwargs)
+        raise KeyboardInterrupt
+
+    def copy(source, path):
+        if path.name != last:
+            return copyfile(source, path)
+        film = source.read_bytes()
+        path.write_bytes(film[: int(written * len(film))])
+        raise KeyboardInterrupt
 
     with monkeypatch.context() as m:
-        m.setattr(Path, "write_text", lambda path, *args, **kwargs: (stop_at(path), write(path, *args, **kwargs)))
-        m.setattr(shutil, "copyfile", lambda source, path: (stop_at(path), copy(source, path)))
+        m.setattr(Path, "write_text", write)
+        m.setattr(shutil, "copyfile", copy)
         with pytest.raises(KeyboardInterrupt):
             quick("bike")
     assert not (tmp_path / "run" / "twin.json").exists()
-    assert quick("bike") == clean
+    assert quick("drill") == quick("drill", out="clean")
 
 
 def test_a_run_can_be_done_again_while_the_viewer_plays_its_clip(quick, tmp_path):
     quick("drill")
     with (tmp_path / "run" / "clip.mp4").open("rb"):
-        assert quick("bike") == quick("bike", "clean")
+        assert quick("bike") == quick("bike", out="clean")
 
 
 def test_a_read_only_copy_from_an_older_run_is_replaced(quick, tmp_path):
     quick("drill")
     (tmp_path / "run" / "clip.mp4").chmod(0o444)
-    assert quick("bike") == quick("bike", "clean")
+    assert quick("bike") == quick("bike", out="clean")
 
 
 def test_a_read_only_clip_can_be_run_twice(quick, tmp_path):

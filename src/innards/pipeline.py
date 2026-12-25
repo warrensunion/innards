@@ -54,7 +54,7 @@ def run(clips: list[Clip], out: Path) -> Posterior:
     try:
         _write(out, clips, evidence, posterior)
     except OSError as e:
-        raise ClipError(f"The results can't be written in {out}: {e.strerror or e}. Put that right, or give --out another name.") from e
+        raise ClipError(f"The results can't be written in {out}. Put this right, or give --out another name: {e}") from e
     if not posterior.hypotheses:
         raise ClipError(
             "None of the gear trains innards knows fits what it saw and heard. Check that clip.json has the crank and the "
@@ -67,12 +67,16 @@ def run(clips: list[Clip], out: Path) -> Posterior:
 def _write(out: Path, clips: list[Clip], evidence: list[Evidence], posterior: Posterior) -> None:
     """Replace an earlier run's files with this one's. The old twin goes first and the new one comes last, so a run that is
     stopped halfway never leaves a twin beside another machine's clip."""
+    _make_room(out)  # again, because somebody may have put a clip there in the minutes since
     odds, video = out / "posterior.json", out / "clip.mp4"
     for old in ("twin.json", "twin.xml"):
         (out / old).unlink(missing_ok=True)
     if odds.exists():
         for old in out.glob("evidence-*.json"):
-            old.unlink()
+            with old.open(encoding="utf-8", errors="replace") as f:
+                ours = f.read(9) in ("", '{"clip": ')  # empty when a run was stopped just as it made the file
+            if ours:
+                old.unlink()
     posterior.save(odds)  # before the rest, because it marks the folder as a run's and not somebody's clip
     for e in evidence:
         e.save(out / f"evidence-{e.clip}.json")
