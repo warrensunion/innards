@@ -29,7 +29,7 @@ HARMONICS = 4
 LEAST_TURNS = 2.5  # a pattern has to come round a few times to be a pattern
 # How uneven a hidden wheel is compared with the visible ones: a lognormal spread around the same.
 SPREAD = 0.5
-UNHEARD = 0.3  # chance that a hidden wheel leaves no trace even so
+UNHEARD = 0.3  # chance that the wheels on a hidden shaft leave no trace even so
 SHARES = (0.0, 0.003, 0.01, 0.03, 0.1, 0.3, 1.0, 3.0)  # sizes of a pattern tried, against the noise
 BEATS = 5  # cycles per knock up to which another tone's harmonics leak in strongly, and rise and fall with the hand
 DRIFT = 1  # slow changes allowed in each of those. Left in, they sit beside the beat and look like whichever wheel is near
@@ -47,9 +47,18 @@ class Rhythm:
     reference: str  # the visible shaft whose wheel is in the mesh
     teeth: int  # on that wheel, so the order of the tone
     partner: np.ndarray  # tooth counts tried for the other wheel
-    log_odds: np.ndarray  # that the other wheel has this many, against hearing no other wheel at all
+    log_odds: np.ndarray  # that it has this many, if its teeth are uneven enough to hear, against teeth too even. See together
     unevenness: float  # of the visible wheel, as a share of a knock's strength
     noise: float  # what no turning explains, the same way
+
+
+def together(*log_odds: np.ndarray) -> np.ndarray:
+    """Log odds of the wheels on one hidden shaft, from what each of their meshes says, against hearing neither.
+
+    Always go through this, for one mesh too, and never add meshes up without it. Wheels on one shaft are made the same way, so
+    either both are uneven enough to hear or neither is. Silence is then one piece of evidence. Counted once for each wheel, it
+    broke ties without any sound of a hidden wheel, because the smallest pair in a tie can't be ruled out."""
+    return np.logaddexp(np.log(UNHEARD), np.log(1 - UNHEARD) + sum(log_odds))
 
 
 def strengths(bands: Bands, t: np.ndarray, turns: np.ndarray, teeth: int, speed: float) -> tuple[np.ndarray, np.ndarray]:
@@ -141,7 +150,7 @@ def rhythm(knock: np.ndarray, shafts: list[tuple[np.ndarray, int | None]], other
         gain = 1 + size[:, None] * weight
         fit = 0.5 * (size[:, None] * score**2 / gain).sum(axis=1) - 0.5 * np.log(gain).sum(axis=1)
         top = fit.max()
-        odds[i] = np.logaddexp(np.log(1 - UNHEARD) + top + np.log(prior @ np.exp(fit - top)), np.log(UNHEARD))
+        odds[i] = top + np.log(prior @ np.exp(fit - top))
     return odds, float(np.sqrt(sizes[0]) * scale), float(np.sqrt(noise) * scale)
 
 

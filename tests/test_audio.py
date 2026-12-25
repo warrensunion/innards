@@ -247,6 +247,14 @@ def _short_of_memory(job):
     return {"tries": len(tries)}
 
 
+def test_silence_alone_never_breaks_a_tie():
+    """Visible wheels 25% uneven, hidden ones perfect. The smallest pair in a tie can't be heard and can't be ruled out, and
+    every other pair is ruled out by both meshes. That's one fact, that the hidden teeth are even, and not two."""
+    row = bench.hidden((509, 48, -0.25, -20.0))
+    assert row["tied"] > 1 and all(m["heard"] for m in row["meshes"])
+    assert row["lead"] > -bench.TOLD_APART
+
+
 @pytest.mark.parametrize("on", [True, False])
 def test_two_known_patterns_that_multiply_do_not_pass_for_a_hidden_wheel(on, monkeypatch):
     """33 uneven teeth and meshes that knock together every 22 knocks: the product repeats every 66."""

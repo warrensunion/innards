@@ -36,6 +36,7 @@ from score import BENCH, film, random_mechanism
 from scipy.signal import istft, lfilter, stft
 
 from innards.audio import Heard, hear
+from innards.audio.hidden import together
 from innards.clip import Clip, ClipInfo, Sound
 from innards.evidence import AngleTrack, Evidence, OrderSpectrum
 from innards.heavy import heavy_job
@@ -301,12 +302,12 @@ def _wheels(s: Scene, h, plain: tuple[OrderSpectrum, ...] | None = None) -> dict
         if level is not None:
             row["simple_rank"] = ranks(level, np.arange(8, 81), true)
         if r is not None:
-            own = float(r.log_odds[r.partner == true][0])
-            wrong = r.log_odds[r.partner != true]
-            row |= {"rank": ranks(r.log_odds, r.partner, true), "odds": own, "wrong_odds": wrong.tolist()}
+            odds = together(r.log_odds)
+            row |= {"rank": ranks(odds, r.partner, true), "odds": float(odds[r.partner == true][0]), "wrong_odds": odds[r.partner != true].tolist()}
             for k in total:
                 total[k] += float(r.log_odds[r.partner == k[i]][0])
         rows.append(row)
+    total = {k: float(together(v)) for k, v in total.items()}
     b, c = s.mechanism.couplings[0].teeth_b, s.mechanism.couplings[1].teeth_a
     out = {"meshes": rows, "tied": len(total)}
     if Belief and len(total) > 1 and h.evidence.spectra:
@@ -334,7 +335,7 @@ def hidden(job: tuple[int, float, float, float]) -> dict:
     h = listened(s)
     out = {"seed": seed, "turns": turns, "unevenness": unevenness, "noise": noise}
     if seed < 0:
-        return out | {"odds": [r.log_odds.tolist() for r in h.rhythms[:1]]}
+        return out | {"odds": [together(r.log_odds).tolist() for r in h.rhythms[:1]]}
     return out | _wheels(s, h, simple.listen(s.clip, s.evidence).spectra)
 
 
