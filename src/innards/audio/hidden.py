@@ -14,7 +14,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import numpy as np
-from scipy.linalg import cho_factor, cho_solve, eigh
+from scipy.linalg import eigh, solve_triangular, toeplitz
+from scipy.sparse import csr_array, diags_array
 
 from .bands import Bands
 
@@ -42,14 +43,22 @@ class Rhythm:
 def strengths(bands: Bands, t: np.ndarray, turns: np.ndarray, teeth: int, speed: float) -> tuple[np.ndarray, np.ndarray]:
     """Strength of every knock, 1 on average, and the turns of the shaft at each. t, turns: when the shaft was where."""
     first, last = np.ceil(np.interp(bands.t[0], t, turns) * teeth), np.floor(np.interp(bands.t[-1], t, turns) * teeth)
-    count = int(last - first)
-    place = (first + (np.arange(count * SAMPLES) + 0.5) / SAMPLES) / teeth
-    when = np.interp(place, turns, t)
+    count = int(last - first) - 1
     most = min(HARMONICS, max(1, int(0.4 / np.median(np.diff(bands.t)) / (speed * teeth))))
-    wave = np.exp(-2j * np.pi * np.outer(np.arange(SAMPLES), np.arange(1, most + 1)) / SAMPLES)
+    around = np.arange(-SAMPLES, SAMPLES)
+    # Two teeth wide, fading to nothing where the neighbours knock. A sharp cut would turn the other mesh's knocks into
+    # steps, which repeat with the hidden shaft and look like uneven teeth.
+    wave = np.exp(-2j * np.pi * np.outer(around, np.arange(1, most + 1)) / SAMPLES) * (0.5 + 0.5 * np.cos(np.pi * around / SAMPLES))[:, None]
+    grid = np.interp((first + np.arange((count + 2) * SAMPLES) / SAMPLES) / teeth, turns, t)
+    rows = np.array([np.interp(grid, bands.t, signal) for signal in bands.signals[1:]])
+    folded = rows[:, : (count + 1) * SAMPLES].reshape(len(rows), count + 1, SAMPLES).mean(axis=1)
+    lead = np.fft.fft(folded, axis=1)[:, 1]
+    lead = (lead * np.abs(lead) / rows.var(axis=1)).sum()
+    shift = int(round(-np.angle(lead) / (2 * np.pi) * SAMPLES)) % SAMPLES  # where in the tooth the knock is loudest
     looks = []
-    for signal in bands.signals[1:]:
-        c = np.interp(when, bands.t, signal).reshape(count, SAMPLES) @ wave
+    for row in rows:
+        near = np.lib.stride_tricks.sliding_window_view(row, 2 * SAMPLES)[shift :: SAMPLES][:count]
+        c = near @ wave
         middle = c.mean(axis=0)
         looks.append((c * np.conj(middle)).real / np.abs(middle) ** 2)
     looks = np.concatenate(looks, axis=1)
@@ -61,58 +70,95 @@ def strengths(bands: Bands, t: np.ndarray, turns: np.ndarray, teeth: int, speed:
     cover += np.diag(0.05 * np.diag(cover) + 1e-9)
     weight = np.linalg.solve(cover, np.ones(len(cover)))
     weight /= weight.sum()
-    return looks @ weight, (first + np.arange(count) + 0.5) / teeth
+    return looks @ weight, (first + 1 + shift / SAMPLES + np.arange(count)) / teeth
 
 
-def rhythm(knock, own, other, beside: list[np.ndarray], reference: str, teeth: int) -> Rhythm | None:
-    """knock: strength of each. own, other: turns of the mesh's visible shaft and of the other visible shaft at each.
-    beside: phase in cycles, at each knock, of other tones that could leak in."""
-    steady = _steady(own, other, beside)
-    keep = np.ones(len(knock), bool)
-    for _ in range(3):  # bumps on the case aren't teeth
-        fit = np.linalg.lstsq(steady[keep], knock[keep], rcond=None)[0]
-        rest = knock - steady @ fit
-        keep = np.abs(rest) < 4 * 1.4826 * np.median(np.abs(rest[keep]))
-    q, _ = np.linalg.qr(steady[keep])
-    clear = lambda x: x - q @ (q.T @ x)
-    y = clear(knock[keep])
-    if len(y) < 60:
+def rhythm(knock: np.ndarray, shafts: list[tuple[np.ndarray, int | None]], beside: list[np.ndarray]):
+    """Log odds of every partner, the visible wheel's unevenness, and the noise. None if there are too few knocks.
+
+    knock: strength of each. shafts: turns of each visible shaft at each knock, and how many teeth its wheel has if it is
+    in this mesh. beside: cycles, at each knock, of other tones that could leak in.
+    """
+    if len(knock) < 60:
         return None
-    number = np.floor(own * teeth).astype(int)[keep]
-    seen = clear(_places(number, teeth))
-    knocks_per_turn = abs((own[-1] - own[0]) / (other[-1] - other[0])) * teeth
-    far = clear(_waves(other[keep], min(int(knocks_per_turn / 2), 60)))
-    scale = float(np.std(y))
-    y = y / scale
-    v, o, n = _variances(y, seen, far)
-    base = _Background(np.column_stack([seen * np.sqrt(v), far * np.sqrt(o)]), n)
-    odds = np.full(len(PARTNERS), 0.0)
-    sizes = np.exp(SPREAD * np.linspace(-2, 2, 9))
-    prior = np.exp(-0.5 * np.linspace(-2, 2, 9) ** 2)
-    prior /= prior.sum()
-    pull = base.solve(y)
-    for i, teeth_there in enumerate(PARTNERS):
-        if len(number) and (number[-1] - number[0]) < LEAST_TURNS * teeth_there:
+    steady = _steady([turns for turns, _ in shafts], beside, len(knock) // 5)
+    knock = _without_bumps(knock, steady)
+    near, far = [], []
+    for turns, teeth in shafts:
+        if teeth:
+            near.append(_places(np.arange(len(knock)), teeth))
+        else:
+            per_turn = len(knock) / abs(turns[-1] - turns[0])
+            far.append(_waves(turns, int(np.clip(per_turn / 2, 1, 60))))
+    near, far = np.column_stack(near), np.column_stack(far) if far else np.zeros((len(knock), 0))
+    scale = float(np.std(knock))
+    y, white = knock / scale, None
+    for _ in range(2):  # first as if the noise were new at every knock, then with what that leaves
+        q = _basis(steady if white is None else white @ steady)
+        clear = lambda x: (x if white is None else white @ x) - q @ (q.T @ (x if white is None else white @ x))
+        y1, near1, far1 = clear(y), clear(near), clear(far)
+        v, o, noise = _variances(y1, near1, far1)
+        # Undoing the background is the same as taking away its share along a few directions.
+        patterns = np.column_stack([near1 * np.sqrt(v), far1 * np.sqrt(o)])
+        inner = np.linalg.cholesky(noise * np.eye(patterns.shape[1]) + patterns.T @ patterns)
+        along = np.column_stack([q, solve_triangular(inner, patterns.T, lower=True).T])
+        pull = (y1 - along @ (along.T @ y1)) / noise
+        if white is None:
+            white = _whitener(pull)
+    odds = np.zeros(len(PARTNERS))
+    steps = np.linspace(-2, 2, 9)
+    prior = np.exp(-0.5 * steps**2) / np.exp(-0.5 * steps**2).sum()
+    size = v * np.exp(2 * SPREAD * steps)
+    for i, teeth in enumerate(PARTNERS):
+        if len(knock) < LEAST_TURNS * teeth:
             continue
-        z = clear(_places(number, teeth_there))
-        lam, vec = eigh(z.T @ base.solve(z))
-        lam, score = np.maximum(lam, 0), vec.T @ (z.T @ pull)
-        size = v * sizes**2
-        gain = 1 + size[:, None] * lam[None, :]
-        fit = 0.5 * (size[:, None] * score[None, :] ** 2 / gain).sum(axis=1) - 0.5 * np.log(gain).sum(axis=1)
+        number = np.arange(len(knock))
+        place = csr_array((np.ones(len(number)), (number % teeth, number)), (teeth, len(number))) @ white.T
+        shared = place @ along
+        weight, turn = eigh(((place @ place.T).toarray() - shared @ shared.T) / noise)
+        weight, score = np.maximum(weight, 0), turn.T @ (place @ pull)
+        gain = 1 + size[:, None] * weight
+        fit = 0.5 * (size[:, None] * score**2 / gain).sum(axis=1) - 0.5 * np.log(gain).sum(axis=1)
         top = fit.max()
         odds[i] = np.logaddexp(np.log(1 - UNHEARD) + top + np.log(prior @ np.exp(fit - top)), np.log(UNHEARD))
-    return Rhythm(reference, teeth, PARTNERS, odds, float(np.sqrt(v) * scale), float(np.sqrt(n) * scale))
+    return odds, float(np.sqrt(v) * scale), float(np.sqrt(noise) * scale)
 
 
-def _steady(own: np.ndarray, other: np.ndarray, beside: list[np.ndarray]) -> np.ndarray:
-    """What would be there if every tooth were perfect: slow changes, the hand's own rhythm, and the other mesh."""
-    x = np.linspace(0, np.pi, len(own))
-    turns = abs(own[-1] - own[0])
+def _without_bumps(knock: np.ndarray, steady: np.ndarray) -> np.ndarray:
+    """Bumps on the case aren't teeth, so whatever stands far out is put back in line."""
+    keep = np.ones(len(knock), bool)
+    for _ in range(3):
+        expected = steady @ np.linalg.lstsq(steady[keep], knock[keep], rcond=1e-8)[0]
+        rest = np.abs(knock - expected)
+        keep = rest < 4 * 1.4826 * np.median(rest[keep])
+    return np.where(keep, knock, expected)
+
+
+def _whitener(rest: np.ndarray, order: int = 4) -> csr_array:
+    """Takes away what each knock's noise shares with the few before it, because neighbours overlap and echo."""
+    n = len(rest)
+    alike = np.array([rest[: n - k] @ rest[k:] for k in range(order + 1)]) / (rest @ rest)
+    past = np.linalg.solve(toeplitz(alike[:-1]) + 1e-3 * np.eye(order), alike[1:])
+    return csr_array(diags_array([np.ones(n), *(np.full(n - k, -past[k - 1]) for k in range(1, order + 1))], offsets=range(0, -order - 1, -1)))
+
+
+def _steady(shafts: list[np.ndarray], beside: list[np.ndarray], most: int) -> np.ndarray:
+    """What would be there if every tooth were perfect: slow changes, the hand's own rhythm, and the other meshes, which
+    get a little louder and quieter as the hand does."""
+    x = np.linspace(0, np.pi, len(shafts[0]))
+    turns = max(abs(s[-1] - s[0]) for s in shafts[:1])
     columns = [np.cos(k * x) for k in range(1 + max(2, int(turns / 2)))]
-    for phase in [own, 2 * own, other, 2 * other, *beside]:
+    phases = [k * s for s in shafts for k in (1, 2)] + beside
+    phases += [b + sign * s for b in beside for s in shafts for sign in (-1, 1)]
+    for phase in phases[: max(0, most - len(columns)) // 2]:
         columns += [np.cos(2 * np.pi * phase), np.sin(2 * np.pi * phase)]
     return np.array(columns).T
+
+
+def _basis(x: np.ndarray) -> np.ndarray:
+    """Orthonormal columns that span x's, without the ones that repeat others."""
+    u, size, _ = np.linalg.svd(x, full_matrices=False)
+    return u[:, size > 1e-6 * size[0]]
 
 
 def _places(number: np.ndarray, teeth: int) -> np.ndarray:
@@ -124,17 +170,6 @@ def _waves(turns: np.ndarray, most: int) -> np.ndarray:
     k = np.arange(1, most + 1)
     angle = 2 * np.pi * turns[:, None] * k
     return np.column_stack([np.cos(angle), np.sin(angle)]) / np.sqrt(max(most, 1))
-
-
-class _Background:
-    """Covariance of the strengths without the hidden wheel: a few patterns plus noise that is new at every knock."""
-
-    def __init__(self, patterns: np.ndarray, noise: float):
-        self.patterns, self.noise = patterns, noise
-        self.inner = cho_factor(noise * np.eye(patterns.shape[1]) + patterns.T @ patterns)
-
-    def solve(self, x: np.ndarray) -> np.ndarray:
-        return (x - self.patterns @ cho_solve(self.inner, self.patterns.T @ x)) / self.noise
 
 
 def _variances(y: np.ndarray, seen: np.ndarray, far: np.ndarray) -> tuple[float, float, float]:
