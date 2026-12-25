@@ -1,11 +1,51 @@
 # 04 Audio
 
-**Not frozen.** The first freeze, `74d36c6`, was withdrawn before any held-out seed was read: a review found that the hidden wheel's background left out half of some harmonics, which made false wheels. This page will hold the results. Every number is synthetic.
+**DRAFT. Not frozen, and no held-out seed has been read.** The code is at `882b44f`, waiting for a review and one open fix. Every number is synthetic and comes from tuning seeds. The held-out numbers will replace them.
 
-Held-out seeds, each to be read once, after the next freeze: `whole` 4100 to 4159, `fast` 4160 to 4219, `hidden` 4220 to 4239, `slow` 4300 to 4339, `spoiled` 4340 to 4369, `levels` 4370 to 4389. 4400 to 4999 stay unread.
+An earlier freeze, `74d36c6`, was withdrawn before it had read any seed. A review found that the hidden wheel's background left out half of some harmonics, which made false wheels.
 
-What tuning seeds led me to expect at the first freeze, to be redone at the next:
-- Every mesh right in about 95% of clips (38 of 40), which is the target itself, so it could land on either side. The simple version got 19 of 40, and 39 of 40 when told the delay.
-- The delay always reported, and within 2 ms.
-- At 5 turns a second, about 90% of clips (27 of 30).
-- With 12 turns filmed, 4 in 10 ties broken by the hidden shaft's rhythm at 25% or 10% unevenness, and none at 3%.
+**What works:** `PYTHONPATH=src python benchmarks/audio.py whole --seed 600 --clips 30`, filmed clips with the sound shifted by up to 60 ms
+
+| 30 fresh filmed clips | new | simple | simple, told the delay |
+|---|---|---|---|
+| Every mesh right | 27 | 15 | 27 |
+| Meshes right, of 43 | 40 | 25 | 40 |
+| Half / double / off by one / another number | 0 / 1 / 0 / 2 | 1 / 1 / 13 / 3 | 1 / 1 / 0 / 1 |
+
+- Nearly all of the gain is from finding the delay: reported in 29 of 30, worst error 1.2 ms.
+- At 5 crank turns a second, every mesh was right in 22 of 24 clips (seeds 140 to 163).
+
+**Ties broken by the hidden shaft's rhythm,** rightly / wrongly, of 20 fresh machines (520 to 539) in each cell. "Before" is the code and scoring at `6d87039`.
+
+| | 12 turns, before | now | 24 turns, before | now | 48 turns, before | now |
+|---|---|---|---|---|---|---|
+| **Control:** only the visible wheels uneven | 2 / 2 | 1 / 0 | 2 / 3 | 0 / 0 | 2 / 6 | 0 / 0 |
+| **Control:** perfectly even teeth | 0 / 0 | 0 / 0 | 0 / 2 | 0 / 0 | 1 / 0 | 1 / 0 |
+| All wheels 25% uneven | 8 / 1 | 7 / 0 | 11 / 0 | 9 / 0 | 11 / 0 | 10 / 0 |
+| 10% uneven | 7 / 2 | 7 / 1 | 8 / 1 | 8 / 0 | 8 / 1 | 8 / 0 |
+| 3% uneven | 1 / 0 | 1 / 0 | 2 / 0 | 2 / 0 | 4 / 0 | 4 / 0 |
+
+- **Two causes, neither in the sound.** The smallest pair in a tie can't be ruled out, because its pattern can't be told from the two meshes knocking together. Every other pair lost 1.2 for being silent, once in each mesh, and that alone passed for 10 to 1. Two wheels on one shaft are made the same way, so it's one fact. And the scoring compared the best pair with the true one alone, when up to 23 pairs fit the same tones. It now has to beat all the others together.
+- **More turns help only a little.** About half of all ties stay unbroken at any length.
+- With no hidden shaft, 1 of 40 clips named a wheel at 20 to 1, about what 20 to 1 allows.
+
+**What doesn't work, or isn't known**
+- **Open:** with no shift applied, one delay of 30 was 7.1 ms wrong (clip 603). The fit traded it for a 2 degree angle error. I plan to report no delay when the fit needs an error that large.
+- Time for 10 seconds of sound was 3.9 s by the clock (median), over the target of 3. One clip took about 1.4 s of processor time per 10 s, so a busy laptop may be the reason. The benchmark now records both.
+- After an abrupt stop, the delay was 4 ms off with a stated error of 1.2 ms.
+- The level of empty orders drifts by 2 dB from 6 to 150 turns.
+- `fast` skips machines whose output turns more than 3 times per crank turn, 13% of them.
+- Counting separate clicks was worse than order spectra at every speed, so nothing uses it.
+- The two hidden wheels are assumed to be equally uneven. If only one is, the tie stays unbroken.
+- Not tested: real recordings, and what this adds to job 06's own hidden-shaft lines since these fixes.
+- Tried and dropped: letting each beat drift in proportion to its size, and taking out the other mesh's leak by its measured strengths.
+- Most tests were written after the code. Many quick checks ran without the lock and add up to well over two minutes.
+
+**Changes wanted in shared files**
+- `stages.py`: `from .audio import listen` in place of `from .simple.listen import listen`.
+- `evidence.py`: a class `Rhythm` with `reference: str`, `teeth: int`, `partner: np.ndarray` and `log_odds: np.ndarray`; `rhythms: tuple[Rhythm, ...] = ()` on `Evidence`; and in `load`, `raw["rhythms"] = tuple(Rhythm(**arrays(r, ("partner", "log_odds"))) for r in raw.get("rhythms", ()))`. Tried on a copy: it saves and loads, old files too, and `tests/test_types.py` passes. Then `listen` fills it.
+- Whoever reads `rhythms` must combine the meshes with `innards.audio.together`, never by adding, and only choose between pairs that the tones allow.
+- `simple/listen.py`, `_floor`: `mode="reflect"` in place of `"nearest"`. A quiet patch at the top edge can make its neighbours look 40 dB loud.
+- Limit BLAS to one thread in the pipeline. The default makes listening two to three times slower.
+
+**Held-out plan,** each seed read once after the freeze: `whole` 4100 to 4159, `fast` 4160 to 4219, `hidden` 4220 to 4239, `slow` 4300 to 4339, `spoiled` 4340 to 4369, `levels` 4370 to 4389. 4400 to 4999 stay unread.

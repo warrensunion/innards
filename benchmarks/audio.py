@@ -279,9 +279,9 @@ def whole(seed: int, crank_hz: float | None = None) -> dict:
     s = filmed(seed, crank_hz)
     out = {"seed": seed, "noise": s.recording.noise_db, "delay": s.recording.delay_s, "meshes": len(s.mechanism.couplings)}
     plain = simple.listen(s.clip, s.evidence)
-    start = time.perf_counter()
+    start, busy = time.perf_counter(), time.process_time()
     h = listened(s)
-    out["took"] = time.perf_counter() - start
+    out["took"], out["busy"] = time.perf_counter() - start, time.process_time() - busy
     out["seconds"] = len(s.clip.tape.samples) / RATE
     out |= {"simple": tones(s, plain.spectra), "new": tones(s, h.evidence.spectra)}
     out["said"] = (h.evidence.audio_delay.value, h.evidence.audio_delay.sigma) if h.evidence.audio_delay else None
@@ -479,8 +479,9 @@ def show_whole(rows: list[dict]) -> None:
         if len(error):
             print(f"delay{' with no shift' if name == 'said_still' else '':14s} reported in {len(error)} of {len(rows)}: median error {np.median(np.abs(error)):.1f} ms, "
                   f"worst {np.abs(error).max():.1f}, over 5 ms {np.sum(np.abs(error) > 5)}, over 2 sigma {np.sum(np.abs(error) > 2 * spread)}")  # fmt: skip
-    took = np.array([10 * r["took"] / r["seconds"] for r in rows if "took" in r])
-    print(f"seconds for each 10 s of sound: median {np.median(took):.1f}, worst {took.max():.1f}; warnings about the phone in {sum(bool(r['warnings']) for r in rows)} clips")
+    took, busy = (np.array([10 * r[k] / r["seconds"] for r in rows if k in r]) for k in ("took", "busy"))
+    print(f"seconds for each 10 s of sound: median {np.median(took):.1f}, worst {took.max():.1f}, and of processor time {np.median(busy):.1f} and {busy.max():.1f}, "
+          f"because other programs share the laptop; warnings about the phone in {sum(bool(r['warnings']) for r in rows)} clips")  # fmt: skip
     two = [r["wheels"] for r in rows if "wheels" in r]
     show_wheels("hidden wheels, tones leave a choice", [w for w in two if w["tied"] > 1])
     show_wheels("hidden wheels, tones settle it", [w for w in two if w["tied"] == 1])
