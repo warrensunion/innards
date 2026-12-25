@@ -18,45 +18,42 @@ from ..evidence import AngleTrack, Evidence
 BINS = 720  # half a degree each
 KEEP = 120  # angular frequencies used; detail finer than 3 degrees is mostly compression noise
 SAMPLES = 36  # frames used to find the still background and the centre
-# A part stands still when its ring strays from its usual look by less than this share of all there is to see. Synthetic
-# clips: at most 0.06 standing still, at least 0.70 turning. A part that rocks by up to about 3 degrees counts as still.
-STILL = 0.25
+# A part counts as followed when one turning picture explains this share of what moves in its ring, and it turns this far.
+# On synthetic clips the angle was within 2 degrees above a share of 0.9, and 5 to 90 degrees off below 0.6. A still part
+# gets at most 0.45, or 0.56 if the phone is nudged exactly halfway, and then it seems to turn a tenth of the way round.
+FOLLOWED, LEAST_TURNS = 0.6, 0.2
 
 
 def track(clip: Clip) -> Evidence:
-    return Evidence(clip.folder.name, clip.info.action, tuple(_tracks(clip)))
+    tracks, lost = _tracks(clip)
+    warnings = tuple(f"Couldn't see the {name} turn. It may stand still, turn too little, or be hidden." for name in lost)
+    return Evidence(clip.folder.name, clip.info.action, tuple(tracks), warnings=warnings)
 
 
-def _tracks(clip: Clip) -> list[AngleTrack]:
+def _tracks(clip: Clip) -> tuple[list[AngleTrack], list[str]]:
+    """The parts that could be followed, and the names of those that couldn't: their angles would be made of noise."""
     parts = [p for p in clip.info.parts if p.kind == "rotation"]
     if not parts:
-        return []
+        return [], []
     count = sum(1 for _ in clip.frames(gray=True))
     some = [image for i, (_, image) in enumerate(clip.frames()) if i % max(1, count // SAMPLES) == 0]
-    still_ones = {p.name for p in parts if _stands_still(p, some)}  # or their noise would be read as turning
-    parts = [p if p.name in still_ones else _recentre(p, some) for p in parts]
+    parts = [_recentre(p, some) for p in parts]
     maps = [_polar_map(p.centre, p.radius) for p in parts]
-    backgrounds = [_background(some, m) for m in maps]
+    still = [_background(some, m) for m in maps]
     times, spectra = [], [[] for _ in parts]
     for t, image in clip.frames():
         times.append(t)
-        for p, m, background, out in zip(parts, maps, backgrounds, spectra):
-            if p.name not in still_ones:
-                out.append(_spectrum(image, m, background))
-    t = np.array(times)
-    return [_at_rest(p, t) if p.name in still_ones else _finish(p, t, _align(np.array(s))[0]) for p, s in zip(parts, spectra)]
-
-
-def _stands_still(p: VisiblePart, images: list[np.ndarray]) -> bool:
-    m = _polar_map(p.centre, p.radius)
-    usual = _background(images, m)
-    rms = lambda a: float(np.sqrt(np.mean(a**2)))
-    moving, there = rms(np.array([_strip(i, m) - usual for i in images])), rms(usual - usual.mean(axis=1, keepdims=True))
-    return moving <= STILL * (moving + there)
-
-
-def _at_rest(p: VisiblePart, t: np.ndarray) -> AngleTrack:
-    return AngleTrack(p.name, t, np.zeros(len(t)), np.full(len(t), 1e-4), drift=float(np.radians(3)))
+        for m, background, out in zip(maps, still, spectra):
+            out.append(_spectrum(image, m, background))
+    tracks, lost = [], []
+    for p, s in zip(parts, spectra):
+        shifts, agreement = _align(np.array(s))
+        track = _finish(p, np.array(times), shifts)
+        if agreement >= FOLLOWED and track.turns >= LEAST_TURNS:
+            tracks.append(track)
+        else:
+            lost.append(p.name)
+    return tracks, lost
 
 
 def _polar_map(centre, radius: float, rings: int = 24) -> tuple[np.ndarray, np.ndarray]:
@@ -90,8 +87,8 @@ def _align(spectra: np.ndarray, rounds: int = 3) -> tuple[np.ndarray, float]:
         shifts = np.array([_peak(c) for c in np.fft.irfft(match, BINS, axis=1)])
         # A strip shifted by s bins has its k-th coefficient turned by exp(-2 pi i k s / BINS). Undo that and average.
         reference = np.einsum("frkc,fk->rkc", spectra, np.exp(turn * shifts[:, None])) / len(spectra)
-    agreement = np.sum(np.abs(reference) ** 2) / np.mean(np.sum(np.abs(spectra) ** 2, axis=(1, 2, 3)))
-    return shifts, float(agreement)
+    everything = np.mean(np.sum(np.abs(spectra) ** 2, axis=(1, 2, 3)))
+    return shifts, float(np.sum(np.abs(reference) ** 2) / everything) if everything else 0.0
 
 
 def _peak(correlation: np.ndarray) -> float:

@@ -14,7 +14,7 @@ Get ready for the first real machine. Warren should be able to drop a file in a 
 - `docs/FILMING.md` has a first draft from the lead. Check every setting it names against the phone maker's own help pages, and keep it to one page.
 - A phone sound test: a one-minute WAV of steady tones and clicks at known pitches and levels, and a command that reads the phone's recording of it and says what the camera app did to the sound.
 
-**Already handled by the lead** (tests in `tests/test_pipeline.py`): clips kept for scoring, clips where nothing turns, a coast that never slows down, too few turns to narrow the gears down, `--out` set to a clip's own folder or to a file, and impossible `--teeth`.
+**Already handled by the lead** (tests in `tests/test_pipeline.py`): clips kept for scoring, clips where nothing turns, a coast that never slows down, too few turns to narrow the gears down, sound at 8 kHz, a read-only clip, `--out` set to a folder that holds a clip or can't be made, and impossible `--teeth`, `--seed` or `--port`.
 
 **Still open:** two clips from folders with the same name, such as `a/clip` and `b/clip`, write the same `evidence-clip.json`, so the second replaces the first. The drop folder has to give every clip its own name, and `innards run` should refuse two that match.
 

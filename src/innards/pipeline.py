@@ -10,29 +10,18 @@ from .evidence import Evidence
 from .media import ClipError
 from .posterior import Posterior
 
-LEAST_TURNS = 0.01  # the least the output turns while the crank goes round once, in the slowest train searched for
-MUST_TURN = {
-    "crank_steady": ("crank", "output"),
-    "crank_slow": ("crank", "output"),
-    "reverse": ("crank", "output"),
-    "coast": ("crank",),
-}
-
 
 def observe(clip: Clip) -> Evidence:
     seen = stages.track(clip)
-    _check_it_turns(clip, seen)
-    return stages.measure_dynamics(stages.listen(clip, seen))
-
-
-def _check_it_turns(clip: Clip, seen: Evidence) -> None:
-    for name in MUST_TURN.get(seen.action, ()):
-        if any(t.part == name and t.turns < LEAST_TURNS for t in seen.tracks):
+    if seen.action in ("crank_steady", "crank_slow"):  # the ratio comes from these
+        lost = sorted({"crank", "output"} - {t.part for t in seen.tracks})
+        if lost:
             raise ClipError(
-                f"The {name} doesn't turn in {clip.folder}, as far as innards can see. Check that clip.json has it where it "
-                "is in the first frame, that it has a coloured sticker, and that nothing hides it. If it only turns very "
-                "slowly, film more turns of the crank."
+                f"innards can't see the {' and the '.join(lost)} turn in {clip.folder}. It has to turn at least a third of the way round, and "
+                "keep turning for most of the clip. Check that clip.json has the part where it is in the first frame, that "
+                "there's a coloured sticker on it, and that nothing hides it. If it turns very slowly, film more turns of the crank."
             )
+    return stages.measure_dynamics(stages.listen(clip, seen))
 
 
 def infer(evidence: list[Evidence]) -> Posterior:
@@ -51,14 +40,12 @@ def run(clips: list[Clip], out: Path) -> Posterior:
         missing = {"crank", "output"} - {p.name for p in c.info.parts if p.kind == "rotation"}
         if missing:
             raise ClipError(f"clip.json in {c.folder} has to say where the crank and the output are. Missing: {', '.join(sorted(missing))}.")
-    if any(out.resolve() == c.folder.resolve() for c in clips):
-        raise ClipError(f"The results need a folder of their own, and {out} holds the clip. Give --out another name.")
-    if out.exists() and not out.is_dir():
-        raise ClipError(f"The results need a folder, and {out} is a file. Give --out another name.")
-    out.mkdir(parents=True, exist_ok=True)
+    _make_room(out)
     evidence = [observe(c) for c in clips]
     for e in evidence:
         e.save(out / f"evidence-{e.clip}.json")
+        for warning in e.warnings:
+            print(f"Note on {e.clip}: {warning}")
     posterior = stages.fit_dynamics(infer(evidence), evidence)
     posterior.save(out / "posterior.json")
     if not posterior.hypotheses:
@@ -71,3 +58,14 @@ def run(clips: list[Clip], out: Path) -> Posterior:
         )
     stages.build(posterior, out, clips[0].info.object)
     return posterior
+
+
+def _make_room(out: Path) -> None:
+    """Make the folder for the results, unless that could write over somebody's own clip."""
+    a_run = (out / "posterior.json").exists()
+    if (out / "clip.json").exists() or (out / "clip.mp4").exists() and not a_run:
+        raise ClipError(f"The results need a folder of their own, and {out} holds a clip. Give --out another name.")
+    try:
+        out.mkdir(parents=True, exist_ok=True)
+    except OSError as e:
+        raise ClipError(f"The results can't go in {out}, because that folder can't be made. Give --out another name.") from e

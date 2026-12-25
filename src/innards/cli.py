@@ -27,20 +27,29 @@ def main(argv: list[str] | None = None) -> None:
     commands = parser.add_subparsers(dest="command", required=True)
     demo = commands.add_parser("demo", help="make a synthetic clip, work out what is inside, and show the twin")
     demo.add_argument("--teeth", type=_teeth, default="45,15", help="crank,output or crank,hidden,hidden,output")
-    demo.add_argument("--seed", type=int, default=0)
+    demo.add_argument("--seed", type=_whole(0, 2**32 - 1), default=0)
     demo.add_argument("--no-view", action="store_true", help="stop after printing the answer")
     real = commands.add_parser("run", help="work out what is inside from one object's clip folders")
     real.add_argument("clips", nargs="+", type=Path)
     real.add_argument("--out", type=Path, required=True)
     view = commands.add_parser("view", help="open a finished run in the viewer")
     view.add_argument("out", type=Path, nargs="?", help="the newest run if left out")
-    view.add_argument("--port", type=int, default=8765)
+    view.add_argument("--port", type=_whole(1, 65535), default=8765)
     view.add_argument("--no-open", action="store_true", help="only serve; don't open a browser")
     args = parser.parse_args(argv)
     try:
         _run(args)
     except ClipError as e:
         sys.exit(str(e))
+
+
+def _whole(low: int, high: int):
+    def read(text: str) -> int:
+        if not text.isdecimal() or not low <= int(text) <= high:
+            raise argparse.ArgumentTypeError(f"it needs a whole number from {low} to {high}")
+        return int(text)
+
+    return read
 
 
 def _teeth(text: str) -> list[int]:
@@ -60,7 +69,8 @@ def _run(args) -> None:
         _demo(args)
     elif args.command == "run":
         report(run([Clip.open(c) for c in args.clips], args.out))
-        shutil.copy2(Clip.open(args.clips[0]).media, args.out / "clip.mp4")
+        # Not copy2: a read-only clip would leave a read-only copy, and the next run couldn't replace it.
+        shutil.copyfile(Clip.open(args.clips[0]).media, args.out / "clip.mp4")
     else:
         serve(args.out or _newest_run(), args.port, not args.no_open)
 
@@ -78,7 +88,7 @@ def _demo(args) -> None:
     print("Working out what is inside, from clip.mp4 alone")
     out = ROOT / "data" / name / "run"
     posterior = run([clip], out)
-    shutil.copy2(clip.media, out / "clip.mp4")
+    shutil.copyfile(clip.media, out / "clip.mp4")
     report(posterior)
     print(f"True answer: {describe(truth)}")
     if not args.no_view:
