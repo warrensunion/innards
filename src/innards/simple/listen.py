@@ -23,6 +23,8 @@ ENVELOPE_RATE = 6000
 
 
 def listen(clip: Clip, evidence: Evidence) -> Evidence:
+    if evidence.action == "reverse":
+        return evidence  # its tones start over at every stroke, so they'd say less than they seem to
     turning = [t for t in evidence.tracks if t.turns >= 2]
     if not turning:
         return replace(evidence, warnings=(*evidence.warnings, "No part turned twice, so the sound wasn't used."))
