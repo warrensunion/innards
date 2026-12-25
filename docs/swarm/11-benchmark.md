@@ -4,7 +4,7 @@ One command that says how good innards is, on hundreds of machines from easy to 
 
 **Your files:** `benchmarks/score.py`, `tests/test_score.py`, `docs/BENCHMARK.md`. The lead hands `score.py` over for this job.
 
-**Read:** `benchmarks/score.py`, job 01's results page, and the section on honest odds in `docs/RESEARCH.md`.
+**Read:** the design in [notes/11-benchmark.md](notes/11-benchmark.md) first, with the lead's decisions at the top. Then `benchmarks/score.py`, job 01's results page, and the section on honest odds in `docs/RESEARCH.md`.
 
 **Build**
 - Five levels from job 01's `random_case`, plus today's distribution as level 0, so old numbers can still be compared.
