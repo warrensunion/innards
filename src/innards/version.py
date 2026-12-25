@@ -14,6 +14,7 @@ import innards
 # This module imports every stage, only to say which are in service. Whoever asks names the stages that matter to them.
 NOT_FOLLOWED = {"innards.stages"}
 INSTALLED = ("av", "mujoco", "numpy", "opencv-python-headless", "scipy")
+VERSIONS = {name: installed(name) for name in INSTALLED}  # read once, because an upgrade doesn't change what is loaded
 
 
 class CodeChanged(RuntimeError):
@@ -26,7 +27,7 @@ def code_of(*functions: Callable) -> str:
 
     It doesn't notice an edit that keeps the file's old time.
     """
-    named = [(f.__module__, f.__qualname__) for f in functions], [(name, installed(name)) for name in INSTALLED]
+    named = [(f.__module__, f.__qualname__) for f in functions], sorted(VERSIONS.items())
     digest = hashlib.sha256(repr(named).encode())
     for name, source in sorted(modules_of(*functions).items()):
         digest.update(name.encode() + hashlib.sha256(source).digest())
@@ -48,7 +49,7 @@ def modules_of(*functions: Callable) -> dict[str, bytes]:
         check_unedited(file)
         sources[name] = file.read_bytes().replace(b"\r\n", b"\n")  # Git may change these
         todo += _imports(sources[name], name, spec.parent)
-        todo += [spec.parent] if spec.parent else []  # Python runs a package's own file before anything in it
+        todo += [above] if (above := name.rpartition(".")[0]) else []  # Python runs a package's own file before what's in it
     return sources
 
 

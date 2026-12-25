@@ -66,8 +66,8 @@ def against(rows: dict, before: dict) -> tuple[str, str]:
     wrong = []
     if changed := [s for s in shared if before[s]["answer"] != rows[s]["answer"]]:
         wrong.append(f"The answers changed on clips {changed}")
-    if missing := [s for s in rows if s not in before]:
-        wrong.append(f"The saved run doesn't have clips {missing}, so they weren't compared")
+    if missing := sorted(rows.keys() ^ before.keys(), key=int):
+        wrong.append(f"Only one of the two runs has clips {missing}, so they weren't compared")
     return f"CPU time over {len(shared)} clips: p50 {half:.2f} times, p95 {slow:.2f} times", ". ".join(wrong)
 
 
@@ -78,6 +78,7 @@ def main() -> None:
     parser.add_argument("--save", type=Path)
     parser.add_argument("--compare", type=Path)
     args = parser.parse_args()
+    before = json.loads(args.compare.read_text(encoding="utf-8")) if args.compare else {}  # --save may write to the same file
     seeds = range(args.seed, args.seed + args.clips)
     # Always the simple generator, whichever one is in service, so before and after are timed on the same clips.
     clips = {s: Clip.open(film(s, make_clip)) for s in seeds}
@@ -99,7 +100,7 @@ def main() -> None:
         args.save.parent.mkdir(parents=True, exist_ok=True)
         args.save.write_text(json.dumps(rows, indent=1), encoding="utf-8")
     if args.compare:
-        said, wrong = against(rows, json.loads(args.compare.read_text(encoding="utf-8")))
+        said, wrong = against(rows, before)
         print(f"Against {args.compare.name}: {said or 'nothing'}")
         sys.exit(wrong or 0)
 

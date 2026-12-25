@@ -1,5 +1,6 @@
 """The benchmark never scores a clip or evidence that older code made."""
 
+import contextlib
 import importlib
 import json
 import re
@@ -253,12 +254,31 @@ def test_code_of_counts_the_package_a_stage_sits_in(package):
     assert code_of(make) != before
 
 
+def test_code_of_counts_every_package_above_a_stage(package):
+    folder, _ = package
+    (folder / "deep").mkdir()
+    (folder / "deep" / "__init__.py").write_text("")
+    (folder / "deep" / "stage.py").write_text("def make():\n    return 1\n")
+    importlib.invalidate_caches()
+    make = importlib.import_module("toy.deep.stage").make
+    before = code_of(make)
+    (folder / "__init__.py").write_text("SIZE = 2\n")
+    assert code_of(make) != before
+
+
 def test_code_of_changes_when_an_installed_package_is_upgraded(package, monkeypatch):
     _, make = package
     before = code_of(make)
-    real = version.installed
-    monkeypatch.setattr(version, "installed", lambda name: "99.0" if name.startswith("opencv") else real(name))
+    monkeypatch.setitem(version.VERSIONS, "opencv-python-headless", "99.0")
     assert code_of(make) != before
+
+
+def test_an_upgrade_while_the_program_runs_does_not_change_its_label(package, monkeypatch):
+    """The program still runs the version it loaded, and every worktree shares one set of packages."""
+    _, make = package
+    before = code_of(make)
+    monkeypatch.setattr(version, "installed", lambda name: "99.0")
+    assert code_of(make) == before
 
 
 def test_every_package_a_stage_can_use_is_counted():
@@ -280,6 +300,7 @@ def test_a_speed_check_fails_when_an_answer_changes_or_went_unchecked():
     assert not speed.against({"1": timed()}, {"1": timed(cpu=2.0)})[1]
     assert "['1']" in speed.against({"1": timed("b")}, {"1": timed("a")})[1]
     assert "['2']" in speed.against({"1": timed(), "2": timed()}, {"1": timed()})[1]
+    assert "['2']" in speed.against({"1": timed()}, {"1": timed(), "2": timed("b")})[1]  # saved with more clips
 
 
 def test_a_speed_check_reports_the_slow_clips_too():
@@ -288,3 +309,23 @@ def test_a_speed_check_reports_the_slow_clips_too():
     after = {k: timed(cpu=4.0 if int(k) > 17 else 2.0) for k in before}
     said, _ = speed.against(after, before)
     assert "p50 0.50" in said and "p95 1.00" in said
+
+
+def test_the_speed_command_fails_when_an_answer_changed_even_if_it_saves_over_the_old_run(tmp_path, monkeypatch):
+    saved = tmp_path / "run.json"
+    monkeypatch.setattr(speed, "film", lambda seed, make_clip: seed)
+    monkeypatch.setattr(speed.Clip, "open", lambda folder: folder)
+    monkeypatch.setattr(speed, "heavy_job", contextlib.nullcontext)
+
+    def run(answer: str, *args: str):
+        monkeypatch.setattr(speed, "run_once", lambda clip: timed(answer))
+        monkeypatch.setattr(sys, "argv", ["speed.py", "--clips", "2", *args])
+        speed.main()
+
+    run("a", "--save", str(saved))
+    with pytest.raises(SystemExit) as end:
+        run("a", "--compare", str(saved))
+    assert end.value.code == 0
+    with pytest.raises(SystemExit) as end:
+        run("b", "--save", str(saved), "--compare", str(saved))
+    assert "changed" in end.value.code
