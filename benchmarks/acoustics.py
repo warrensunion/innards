@@ -33,6 +33,7 @@ from score import random_mechanism
 from innards import stages
 from innards.acoustics import RATE, Voice, synthesize, through_aac
 from innards.acoustics.phone import encode_aac
+from innards.acoustics.synth import alone
 from innards.clip import Clip, Sound
 from innards.generator.cases import random_case
 from innards.evidence import Evidence
@@ -230,11 +231,12 @@ def measured_gain(most_db: float, seed: int) -> float:
 
 
 def measured_unevenness(unevenness: float, seed: int) -> float:
-    """How much the knocks of 45 teeth differ, each averaged over all 16 teeth it meets."""
+    """How much the knocks of 45 teeth differ, each averaged over all 16 teeth it meets. Taken before the phone, whose
+    limiter flattens the hardest knocks of a machine this slow."""
     m = wheels(45, 16)
     t, x = cranked(32, 0.5)
     voice = replace(Voice.plain(seed), hum_db=-200, spacing=0.0)
-    sound = np.abs(synthesize(m, t, m.motion(x), replace(DRY, unevenness=unevenness), seed, voice=voice))
+    sound = np.abs(alone(m, t, m.motion(x), replace(DRY, unevenness=unevenness), voice, seed, seed, 32 * RATE)[0])
     each = sound[: len(sound) // (45 * 16) * 45 * 16].reshape(16, 45, -1).max(axis=2).mean(axis=0)
     return float(each.std(ddof=1) / each.mean())
 
