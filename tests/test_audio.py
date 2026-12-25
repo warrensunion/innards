@@ -140,7 +140,7 @@ def test_the_floor_holds_at_both_ends():
     assert floor(power, orders)[-1] > 0.1
 
 
-@pytest.mark.parametrize("kind, word", [("clipped, 1% of samples", "clipped"), ("suppressed by up to 10 dB", "suppressed"), ("gain cut 12 dB by bangs", "gain")])
+@pytest.mark.parametrize("kind, word", [("clipped, 1% of samples", "clipped"), ("suppressed by up to 10 dB", "suppressed"), ("gain cut 12 dB by bangs", "its gain")])
 def test_a_spoiled_recording_is_noticed(kind, word):
     s = bench.quick(4)
     said = lambda name: complaints(Sound(bench.through_aac(bench.SPOILERS[name](s.clip.tape.samples)), RATE, 0.0))

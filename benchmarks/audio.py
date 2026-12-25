@@ -352,7 +352,7 @@ def spoiled(job: tuple[int, str, str]) -> dict:
     shot = Shot("crank_slow", seconds=15, crank_hz=0.33) if action == "crank_slow" else None
     s = quick(seed, shot, spoil=lambda x: through_aac(SPOILERS[kind](x)))
     said = " ".join(complaints(s.clip.tape))
-    return {"kind": kind, "action": action, "said": [w for w in ("clipped", "suppressed", "gain") if w in said]}
+    return {"kind": kind, "action": action, "said": [w for w in ("clipped", "suppressed", "its gain") if w in said]}
 
 
 def levels(job: tuple[int, float]) -> dict:
@@ -457,7 +457,7 @@ def main() -> None:
         for k in SPOILERS:
             for a in ("crank_steady", "crank_slow"):
                 some = [r["said"] for r in rows if (r["kind"], r["action"]) == (k, a)]
-                print(f"{k:28s} {a:13s}" + "".join(f"{w} {sum(w in s for s in some)}, " for w in ("clipped", "suppressed", "gain")) + f"of {len(some)}")
+                print(f"{k:28s} {a:13s}" + "".join(f"{w} {sum(w in s for s in some)}, " for w in ("clipped", "suppressed", "its gain")) + f"of {len(some)}")
     else:
         rows = run(levels, [(s, n) for n in (-25.0, -10.0, 0.0) for s in seeds], args.workers, args.save)
         for name in ("simple", "new"):
