@@ -6,6 +6,8 @@ import numpy as np
 from scipy.fft import next_fast_len, rfft, rfftfreq
 from scipy.ndimage import percentile_filter
 
+from ..evidence import AngleTrack
+
 MAX_ORDER = 420
 
 
@@ -17,6 +19,11 @@ def even_angles(t: np.ndarray, angle: np.ndarray, per_turn: float, heard: np.nda
     when = np.interp(even, turns, t)
     inside = (when >= heard[0]) & (when <= heard[-1])
     return even[inside], when[inside]
+
+
+def top_hz(track: AngleTrack, top: float) -> float:
+    """How fast the highest order goes by. A little over, because the hand's speed varies."""
+    return 1.1 * top * track.turns / (track.t[-1] - track.t[0])
 
 
 def power_over_floor(signals: np.ndarray, t: np.ndarray, when: np.ndarray, per_turn: float, pad: int = 1, top: float = MAX_ORDER):

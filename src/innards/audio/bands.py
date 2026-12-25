@@ -6,7 +6,7 @@ and which carry the room differs from clip to clip, so every band is kept and la
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 from scipy.signal import butter, resample_poly, sosfiltfilt
@@ -22,6 +22,13 @@ class Bands:
     t: np.ndarray  # clip time of each column
     signals: np.ndarray  # one row for the sound itself below half of RATE, then one per band
     names: tuple[tuple[float, float], ...]
+
+    def below(self, hz: float) -> Bands:
+        """Without anything faster than this. Sampled by angle, it would fold back and look like something slower."""
+        rate = 1 / (self.t[1] - self.t[0])
+        if hz > 0.45 * rate:
+            return self
+        return replace(self, signals=sosfiltfilt(butter(8, hz, fs=rate, output="sos"), self.signals, axis=1))
 
 
 def split(sound: Sound) -> Bands:

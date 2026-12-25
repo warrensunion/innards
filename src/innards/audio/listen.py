@@ -13,11 +13,13 @@ from .align import LONGEST, SLOWEST, Aligned, align
 from .bands import Bands, split
 from .clicks import Clicks, count, knocks
 from .hidden import PARTNERS, Rhythm, rhythm, strengths
-from .orders import MAX_ORDER, even_angles, power_over_floor
+from .orders import MAX_ORDER, even_angles, power_over_floor, top_hz
 from .recording import complaints
 from .tones import find_tones
 
 SILENT = 1e-4  # a phone's quietest noise moves more than this
+ENOUGH = 120  # seconds used of a long clip. Ten minutes would need gigabytes
+MOST_KNOCKS = 8000  # of one mesh, for the same reason: these take 250 MB. The hidden shaft has had its say long before
 PAD = 4  # so a line can't fall between two bins
 # A knock is loudest a little after the teeth meet, by an amount that depends on the case.
 RING, RING_SPREAD = 0.0008, 0.0012  # seconds, from tuning machines
@@ -42,7 +44,7 @@ def hear(clip: Clip, evidence: Evidence) -> Heard:
     if not turning:
         return Heard(replace(evidence, warnings=(*evidence.warnings, "No part turned twice, so the sound wasn't used.")))
     sound = clip.sound()
-    turning = [t for t in turning if _turns_heard(t, sound) >= 2]
+    turning, sound = _one_way(turning, sound)
     if not turning or np.ptp(sound.samples) < SILENT:
         return Heard(replace(evidence, warnings=(*evidence.warnings, "The sound is silent or misses the turning, so it wasn't used.")))
     bands = split(sound)
@@ -59,10 +61,27 @@ def hear(clip: Clip, evidence: Evidence) -> Heard:
     return Heard(heard, rhythms, clicks, aligned)
 
 
-def _turns_heard(track: AngleTrack, sound: Sound) -> float:
-    """Turns covered by the sound whatever the delay turns out to be."""
-    ends = sound.start + LONGEST, sound.start + len(sound.samples) / sound.rate - LONGEST
-    return float(np.ptp(track.at(np.array(ends))) / (2 * np.pi)) if ends[1] > ends[0] else 0.0
+def _one_way(tracks: list[AngleTrack], sound: Sound) -> tuple[list[AngleTrack], Sound]:
+    """The longest stretch turned one way with sound to go with it, whatever the delay turns out to be. When the turning
+    reverses, lost motion shifts where the teeth meet, so the tones of two stretches don't join up."""
+    first = max(tracks, key=lambda t: t.turns)
+    end = sound.start + len(sound.samples) / sound.rate
+    heard = np.flatnonzero((first.t >= sound.start + LONGEST) & (first.t <= end - LONGEST))
+    if not len(heard):
+        return [], sound
+    ends = heard[np.sort([first.angle[heard].argmin(), first.angle[heard].argmax()])]
+    since, until = first.t[ends]
+    until = min(until, since + ENOUGH)
+    # Where only the sound's own ends cut the stretch short, a delay may have left it a little more.
+    early = since - 2 * LONGEST * (ends[0] == heard[0])
+    late = until + 2 * LONGEST * (until == first.t[heard[-1]])
+    out = []
+    for t in tracks:
+        keep = (t.t >= early) & (t.t <= late)
+        if np.ptp(t.at(np.array([since, until]))) >= 2 * 2 * np.pi:
+            out.append(replace(t, t=t.t[keep], angle=t.angle[keep], sigma=t.sigma[keep]))
+    a, b = (int(np.clip((x - sound.start) * sound.rate, 0, len(sound.samples))) for x in (early - LONGEST, late + LONGEST))
+    return out, replace(sound, samples=sound.samples[a:b], start=sound.start + a / sound.rate)
 
 
 def _turns(t: np.ndarray, angle: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -87,6 +106,7 @@ def _rhythms(bands: Bands, spectra, turns: dict[str, tuple[np.ndarray, np.ndarra
         name, teeth = next(iter(tone.teeth.items()))
         t, u = turns[name]
         knock, own = strengths(bands, t, u, teeth, span[name] / (t[-1] - t[0]))
+        knock, own = knock[:MOST_KNOCKS], own[:MOST_KNOCKS]
         when = np.interp(own, u, t)
         shafts = [(np.interp(when, *turns[n]), tone.teeth.get(n)) for n in turns]
         found = rhythm(knock, shafts, [o.order / tone.order for o in tones if o is not tone])
@@ -97,6 +117,7 @@ def _rhythms(bands: Bands, spectra, turns: dict[str, tuple[np.ndarray, np.ndarra
 
 def order_spectrum(bands: Bands, track: AngleTrack, aligned: Aligned) -> OrderSpectrum:
     per_turn = 2.5 * MAX_ORDER
+    bands = bands.below(top_hz(track, MAX_ORDER))
     even, when = even_angles(*aligned.angle(track), per_turn, bands.t)
     orders, over = power_over_floor(bands.signals, bands.t, when, per_turn, PAD)
     level_db = 10 * np.log10(np.tensordot(_weights(over, orders), over, 1) + 1e-12)

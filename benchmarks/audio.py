@@ -20,7 +20,8 @@ import json
 import os
 import shutil
 import time
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, as_completed
+from concurrent.futures.process import BrokenProcessPool
 from dataclasses import dataclass, replace
 from fractions import Fraction
 from functools import partial
@@ -34,7 +35,7 @@ import numpy as np
 from score import BENCH, film, random_mechanism
 from scipy.signal import istft, lfilter, stft
 
-from innards.audio import hear
+from innards.audio import Heard, hear
 from innards.clip import Clip, ClipInfo, Sound
 from innards.evidence import AngleTrack, Evidence, OrderSpectrum
 from innards.heavy import heavy_job
@@ -204,12 +205,15 @@ def banged(x: np.ndarray, cut_db: float = 0.0) -> np.ndarray:
 
 
 def tones(s: Scene, spectra: tuple[OrderSpectrum, ...]) -> list[dict]:
-    """For each mesh: which of its real order, half, double and one tooth more or less explains the lines best. The
-    judge is the simple weigher's, so neither listener is marked by its own rules."""
+    """For each mesh: whether its real order explains the lines best, or half of it, double, one tooth more or less, or any
+    other number of teeth a visible wheel could have. The judge is the simple weigher's, so neither listener is marked by
+    its own rules. The other mesh is given when any other number is tried, or the louder mesh would win for both."""
     m, ratio = s.mechanism, abs(s.mechanism.speeds()["output"])
-    judge = LineScore(list(spectra), ratio)
-    value = lambda order: judge([{"crank": order, "output": order / ratio}])
     real = [order for _, order in m.mesh_orders()]
+    if not spectra:
+        return [{"order": order, "answer": "nothing"} for order in real]
+    judge = LineScore(list(spectra), ratio)
+    value = lambda *orders: judge([{"crank": order, "output": order / ratio} for order in orders])
     near = lambda a: any(abs(a - b) < 1e-6 * b for b in real)  # the other mesh really does sound there
     rows = []
     for c, order in zip(m.couplings, real):
@@ -217,7 +221,10 @@ def tones(s: Scene, spectra: tuple[OrderSpectrum, ...]) -> list[dict]:
         others = {"half": [order / 2], "double": [2 * order], "off by one": [order + d * x for x in one for d in (-1, 1)]}
         scores = {k: max((value(o) for o in v if not near(o)), default=-np.inf) for k, v in others.items()}
         best = max(scores, key=scores.get)
-        rows.append({"order": order, "answer": "right" if value(order) > scores[best] else best})
+        rest = [o for o in real if o != order]
+        any_ = max(value(n * x, *rest) for n in range(8, 101) for x in (1.0, ratio) if not near(n * x))
+        answer = best if scores[best] >= value(order) else "another number" if any_ >= value(order, *rest) else "right"
+        rows.append({"order": order, "answer": answer})
     return rows
 
 
@@ -269,13 +276,13 @@ def whole(seed: int, crank_hz: float | None = None) -> dict:
     out = {"seed": seed, "noise": s.recording.noise_db, "delay": s.recording.delay_s, "meshes": len(s.mechanism.couplings)}
     plain = simple.listen(s.clip, s.evidence)
     start = time.perf_counter()
-    h = hear(s.clip, s.evidence)
+    h = listened(s)
     out["took"] = time.perf_counter() - start
     out["seconds"] = len(s.clip.tape.samples) / RATE
     out |= {"simple": tones(s, plain.spectra), "new": tones(s, h.evidence.spectra)}
     out["said"] = (h.evidence.audio_delay.value, h.evidence.audio_delay.sigma) if h.evidence.audio_delay else None
     still = replace(s.clip, tape=replace(s.clip.tape, start=s.clip.tape.start - s.recording.delay_s))
-    e = hear(still, s.evidence).evidence
+    e = listened(replace(s, clip=still)).evidence
     out["said_still"] = (e.audio_delay.value, e.audio_delay.sigma) if e.audio_delay else None
     out |= {"simple_still": tones(s, simple.listen(still, s.evidence).spectra)}
     out["warnings"] = [w for w in h.evidence.warnings if "delay" not in w]
@@ -301,7 +308,7 @@ def _wheels(s: Scene, h, plain: tuple[OrderSpectrum, ...] | None = None) -> dict
         rows.append(row)
     b, c = s.mechanism.couplings[0].teeth_b, s.mechanism.couplings[1].teeth_a
     out = {"meshes": rows, "tied": len(total)}
-    if Belief and len(total) > 1:
+    if Belief and len(total) > 1 and h.evidence.spectra:
         a, d = s.mechanism.couplings[0].teeth_a, s.mechanism.couplings[1].teeth_b
         looks = [look_of(two_mesh(a, *k, d)) for k in total]
         _, lines = Belief([h.evidence.spectra], abs(s.mechanism.speeds()["output"])).listed(looks, np.zeros(len(looks)), (0.7, 0.5))
@@ -323,7 +330,7 @@ def hidden(job: tuple[int, float, float, float]) -> dict:
     m = machine_with(rng, lambda m: len(m.couplings) == 1 if seed < 0 else len(m.couplings) == 2 and len(tie(m)) > 1)
     speed = usual_speed(m)
     s = quick(abs(seed), Shot(seconds=turns / speed, crank_hz=speed), m, unevenness=OnlyVisible(-unevenness) if unevenness < 0 else unevenness, noise_db=noise)
-    h = hear(s.clip, s.evidence)
+    h = listened(s)
     out = {"seed": seed, "turns": turns, "unevenness": unevenness, "noise": noise}
     if seed < 0:
         return out | {"odds": [r.log_odds.tolist() for r in h.rhythms[:1]]}
@@ -332,7 +339,7 @@ def hidden(job: tuple[int, float, float, float]) -> dict:
 
 def slow(seed: int) -> dict:
     s = quick(seed, Shot("crank_slow", seconds=20, crank_hz=0.33))
-    h = hear(s.clip, s.evidence)
+    h = listened(s)
     ratio = abs(s.mechanism.speeds()["output"])
     real = {("crank", round(o, 3)) for _, o in s.mechanism.mesh_orders()} | {("output", round(o / ratio, 3)) for _, o in s.mechanism.mesh_orders()}
     said = {(t.reference, float(t.teeth)) for c in h.clicks for t in c.trains}
@@ -371,7 +378,7 @@ def levels(job: tuple[int, float]) -> dict:
     ratio = abs(s.mechanism.speeds()["output"])
     real = [o for _, o in s.mechanism.mesh_orders()]
     out = {"noise": noise}
-    for name, spectra in {"simple": simple.listen(s.clip, s.evidence).spectra, "new": hear(s.clip, s.evidence).evidence.spectra}.items():
+    for name, spectra in {"simple": simple.listen(s.clip, s.evidence).spectra, "new": listened(s).evidence.spectra}.items():
         p = min(spectra, key=lambda p: p.resolution)
         unit = 1.0 if p.reference == "crank" else ratio
         empty = p.orders > 5
@@ -382,21 +389,55 @@ def levels(job: tuple[int, float]) -> dict:
     return out
 
 
-# Printing
+# Running and printing
 
 
-def run(work, jobs: list, workers: int, save: str | None) -> list:
-    with heavy_job(), ProcessPoolExecutor(workers) as pool:
-        rows = list(pool.map(work, jobs))
-    if save:
-        path = BENCH.parent / "audio" / f"{save}.json"
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(rows), encoding="utf-8")
+NOTHING = [{"order": 0.0, "answer": "nothing"}]
+MISSED = {  # what a job that crashed counts as
+    "whole": lambda seed: {"seed": seed, "delay": 0.0, "meshes": 1, "simple": NOTHING, "new": NOTHING, "simple_still": NOTHING,
+                           "said": None, "said_still": None, "warnings": []},
+    "hidden": lambda job: {"seed": job[0], "turns": job[1], "unevenness": job[2], "noise": job[3], "odds": [], "tied": 2, "lead": 0.0,
+                           "meshes": [{"heard": False}] * 2},
+    "slow": lambda seed: {"seed": seed, "rate": 0.0, "found": 0, "false": 0, "tones": NOTHING},
+    "spoiled": lambda job: {"kind": job[2], "action": job[1], "said": []},
+    "levels": lambda job: {"noise": job[1], "simple": None, "new": None},
+}  # fmt: skip
+
+
+def run(work, jobs: list, workers: int, save: str | None, missed) -> list[dict]:
+    """Rows in the order of the jobs. Each is saved as soon as it's done, because a held-out seed can only be read once."""
+    rows, left, alone = [{} for _ in jobs], dict(enumerate(jobs)), False
+    path = BENCH.parent / "audio" / f"{save}.jsonl"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with heavy_job(), open(path if save else os.devnull, "w", encoding="utf-8") as file:
+        while left:
+            with ProcessPoolExecutor(1 if alone else workers) as pool:
+                waiting = {pool.submit(work, job): i for i, job in (list(left.items())[:1] if alone else left.items())}
+                for done in as_completed(waiting):
+                    i = waiting[done]
+                    try:
+                        rows[i] = done.result()
+                    except Exception as e:
+                        if isinstance(e, BrokenProcessPool) and not alone:
+                            continue  # one job killed its worker and took the others down. Each gets another go by itself
+                        rows[i] = missed(jobs[i]) | {"crashed": repr(e)}
+                        print(f"CRASHED {jobs[i]}: {e!r}", flush=True)
+                    print(json.dumps({"job": left.pop(i), "row": rows[i]}), file=file, flush=True)
+            alone = True
     return rows
 
 
+def listened(s: Scene) -> Heard:
+    """What the audio stage hears. If it crashes it has heard nothing, which every score counts as a miss."""
+    try:
+        return hear(s.clip, s.evidence)
+    except Exception as e:
+        print(f"CRASHED listening to {s.evidence.clip}: {e!r}", flush=True)
+        return Heard(s.evidence)
+
+
 def show_whole(rows: list[dict]) -> None:
-    kinds = ("right", "half", "double", "off by one")
+    kinds = ("right", "half", "double", "off by one", "another number", "nothing")
     for name, label in (("new", "new"), ("simple", "simple"), ("simple_still", "simple, told the delay")):
         all_ = [t["answer"] for r in rows for t in r[name]]
         every = sum(all(t["answer"] == "right" for t in r[name]) for r in rows)
@@ -407,7 +448,7 @@ def show_whole(rows: list[dict]) -> None:
         if len(error):
             print(f"delay{' with no shift' if name == 'said_still' else '':14s} reported in {len(error)} of {len(rows)}: median error {np.median(np.abs(error)):.1f} ms, "
                   f"worst {np.abs(error).max():.1f}, over 5 ms {np.sum(np.abs(error) > 5)}, over 2 sigma {np.sum(np.abs(error) > 2 * spread)}")  # fmt: skip
-    took = np.array([10 * r["took"] / r["seconds"] for r in rows])
+    took = np.array([10 * r["took"] / r["seconds"] for r in rows if "took" in r])
     print(f"seconds for each 10 s of sound: median {np.median(took):.1f}, worst {took.max():.1f}; warnings about the phone in {sum(bool(r['warnings']) for r in rows)} clips")
     two = [r["wheels"] for r in rows if "wheels" in r]
     show_wheels("hidden wheels, tones leave a choice", [w for w in two if w["tied"] > 1])
@@ -438,16 +479,16 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--clips", type=int, default=20)
     parser.add_argument("--workers", type=int, default=2)
-    parser.add_argument("--save", help="also keep every row in data/audio/<name>.json")
+    parser.add_argument("--save", help="also keep every row, as it finishes, in data/audio/<name>.jsonl")
     args = parser.parse_args()
     seeds = range(args.seed, args.seed + args.clips)
     print(f"{args.what}, seeds {seeds[0]} to {seeds[-1]}, synthetic")
     if args.what in ("whole", "fast"):
-        show_whole(run(partial(whole, crank_hz=5.0 if args.what == "fast" else None), list(seeds), args.workers, args.save))
+        show_whole(run(partial(whole, crank_hz=5.0 if args.what == "fast" else None), list(seeds), args.workers, args.save, MISSED["whole"]))
     elif args.what == "hidden":
         sweep = [(t, u, n) for t in (6, 12, 24, 48) for u in (0.25, 0.1, 0.03, 0.0) for n in (-20.0, 0.0)]
         sweep += [(t, -0.25, -20.0) for t in (12, 48)]
-        rows = run(hidden, [(s, *x) for x in sweep for s in seeds] + [(-s, t, u, -20.0) for t in (12, 48) for u in (0.25, 0.0) for s in seeds], args.workers, args.save)
+        rows = run(hidden, [(s, *x) for x in sweep for s in seeds] + [(-s, t, u, -20.0) for t in (12, 48) for u in (0.25, 0.0) for s in seeds], args.workers, args.save, MISSED["hidden"])
         for x in sweep:
             some = [r for r in rows if r["seed"] >= 0 and (r["turns"], r["unevenness"], r["noise"]) == x]
             show_wheels(f"{x[0]:2d} turns, {abs(x[1]):4.0%} uneven{', visible wheels only' * (x[1] < 0)}, noise {x[2]:3.0f} dB", some)
@@ -456,7 +497,7 @@ def main() -> None:
                 odds = [o for r in rows if r["seed"] < 0 and (r["turns"], r["unevenness"]) == (t, u) for o in r["odds"]]
                 print(f"no hidden shaft, {t} turns, {u:.0%} uneven: some wheel at 20 to 1 in {sum(max(o) > SURE for o in odds)} of {len(odds)}")
     elif args.what == "slow":
-        rows = run(slow, list(seeds), args.workers, args.save)
+        rows = run(slow, list(seeds), args.workers, args.save, MISSED["slow"])
         for low, high in ((0, 15), (15, 25), (25, 40), (40, 1e9)):
             some = [r for r in rows if low <= r["rate"] < high]
             if some:
@@ -464,13 +505,13 @@ def main() -> None:
                 print(f"{low} to {high:g} clicks a second, {len(some)} clips: visible wheels counted right {sum(r['found'] for r in some)} of {2 * len(some)}, "
                       f"wrong counts {sum(r['false'] for r in some)}; from order spectra {answers.count('right')} of {len(answers)} meshes right")  # fmt: skip
     elif args.what == "spoiled":
-        rows = run(spoiled, [(s, a, k) for k in SPOILERS for a in ("crank_steady", "crank_slow") for s in seeds], args.workers, args.save)
+        rows = run(spoiled, [(s, a, k) for k in SPOILERS for a in ("crank_steady", "crank_slow") for s in seeds], args.workers, args.save, MISSED["spoiled"])
         for k in SPOILERS:
             for a in ("crank_steady", "crank_slow"):
                 some = [r["said"] for r in rows if (r["kind"], r["action"]) == (k, a)]
                 print(f"{k:28s} {a:13s}" + "".join(f"{w} {sum(w in s for s in some)}, " for w in ("clipped", "suppressed", "its gain")) + f"of {len(some)}")
     else:
-        rows = run(levels, [(s, n) for n in (-25.0, -10.0, 0.0) for s in seeds], args.workers, args.save)
+        rows = run(levels, [(s, n) for n in (-25.0, -10.0, 0.0) for s in seeds], args.workers, args.save, MISSED["levels"])
         for name in ("simple", "new"):
             for n in (-25.0, -10.0, 0.0):
                 x = np.array([r[name] for r in rows if r["noise"] == n and r[name]])

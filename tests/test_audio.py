@@ -1,5 +1,8 @@
 """The audio stage on simulated machines whose answer is known. All synthetic."""
 
+import json
+import os
+from contextlib import nullcontext
 from dataclasses import replace
 
 import audio as bench
@@ -7,9 +10,10 @@ import numpy as np
 import pytest
 
 from innards.audio import hear, listen
-from innards.audio.align import align
-from innards.audio.bands import split
+from innards.audio.align import Aligned, align
+from innards.audio.bands import Bands, split
 from innards.audio.hidden import rhythm
+from innards.audio.listen import _one_way, order_spectrum
 from innards.audio.orders import floor
 from innards.audio.recording import complaints
 from innards.clip import ClipInfo, Sound
@@ -45,11 +49,13 @@ def test_a_delay_no_longer_hides_the_tones():
     assert fixed.level_at(45) > late.level_at(45) + 6
 
 
-def _steady_hand(constant: bool, silent: bool = False):
-    """A machine turned at exactly one speed, or with the drift and rhythm of a hand."""
+def _steady_hand(constant: bool, silent: bool = False, back: bool = False):
+    """A machine turned at exactly one speed, or with the drift and rhythm of a hand, and perhaps back again halfway."""
     m, seconds = place(one_mesh(45, 15)), 8.0
     t = np.arange(int(seconds * 500)) / 500
     crank = 2 * np.pi * (1.5 * t + (0 if constant else 0.02 * np.sin(2 * np.pi * 1.5 * t) + 0.05 * np.sin(2 * np.pi * 0.3 * t)))
+    if back:
+        crank = np.minimum(crank, 2 * crank[len(crank) // 2] - crank)
     angles = {"crank": crank, "output": -3 * crank}
     samples = synthesize(m, t, angles, bench.Recording(noise_db=-15.0, delay_s=0.03), 1)
     if silent:
@@ -72,6 +78,24 @@ def test_no_delay_is_reported_when_the_speed_never_changes():
     assert any("delay" in w for w in e.warnings)
     assert next(p for p in e.spectra if p.reference == "crank").level_at(45) > 20  # and it isn't needed
     assert listen(*_steady_hand(constant=False)).audio_delay is not None
+
+
+@pytest.mark.parametrize("missed", [0.0, 3.8])
+def test_a_crank_turned_forward_and_back_is_still_heard(missed):
+    """It ends where it began, and the sound may have only one of the two halves."""
+    clip, e = _steady_hand(constant=False, back=True)
+    clip = replace(clip, tape=replace(clip.tape, samples=clip.tape.samples[int(missed * RATE) :], start=clip.tape.start + missed))
+    e = listen(clip, e)
+    assert next(p for p in e.spectra if p.reference == "crank").level_at(45) > 20
+    assert abs(e.audio_delay.value - 0.03) < 0.005
+
+
+def test_noise_alone_is_never_close_to_giving_a_delay():
+    clip, e = _steady_hand(constant=False, silent=True)
+    for seed in range(4):
+        noise = np.random.default_rng(seed).normal(0, 0.1, len(clip.tape.samples)).astype(np.float32)
+        a = align(split(Sound(noise, RATE, 0.03)), list(e.tracks))
+        assert not a.sure and a.power < 250
 
 
 def test_noise_alone_gives_no_delay_and_no_wheels():
@@ -123,6 +147,7 @@ def test_uneven_visible_wheels_are_not_blamed_on_a_hidden_one():
     """Here 27 knocks of the second mesh are two turns of the crank, so the crank's own teeth once looked like 27 hidden ones."""
     s = bench.filmed(106, None)
     h = hear(s.clip, s.evidence)
+    assert {("crank", 33), ("output", 9)} <= {(r.reference, r.teeth) for r in h.rhythms}
     assert bench._wheels(s, h)["lead"] > -bench.TOLD_APART
 
 
@@ -158,6 +183,46 @@ def test_an_empty_order_looks_the_same_in_a_quiet_and_a_noisy_clip():
     rows = [bench.levels((35, noise))["new"] for noise in (-25.0, 0.0)]
     assert abs(rows[0][0] - rows[1][0]) < 1.0
     assert max(r[1] for r in rows) < 0.02
+
+
+def test_what_is_too_fast_to_be_teeth_does_not_fold_into_the_spectrum():
+    """At a turn a second the spectrum has 1050 samples a second, so a 900 Hz flutter would look like 150 teeth."""
+    t = np.arange(8 * 6000) / 6000
+    rows = 1 + 0.1 * np.random.default_rng(0).standard_normal((2, len(t))) + 0.1 * np.cos(2 * np.pi * 900 * t)
+    crank = AngleTrack("crank", t[::100], 2 * np.pi * t[::100], np.full(len(t[::100]), 0.001))
+    p = order_spectrum(Bands(t, rows, ()), crank, Aligned(0.0, 0.001, {"crank": np.zeros(4)}, 0.0, 0.0))
+    assert p.level_at(150) < 12
+
+
+def test_a_very_long_clip_uses_only_what_it_needs():
+    """Ten minutes would need several gigabytes, and two minutes already say everything."""
+    t = np.arange(600 * 60) / 60
+    tracks = [AngleTrack(name, t, k * 2 * np.pi * 1.5 * t, np.full(len(t), 0.001)) for name, k in (("crank", 1), ("output", -2))]
+    kept, sound = _one_way(tracks, Sound(np.zeros(600 * 100, np.float32), 100, 0.0))
+    assert 100 < kept[0].t[-1] - kept[0].t[0] < 130
+    assert 100 < len(sound.samples) / sound.rate < 130
+    assert kept[1].turns == pytest.approx(2 * kept[0].turns)
+
+
+def _breaks_on_seven(seed):
+    if seed == 7:
+        raise ValueError("no")
+    if seed == 9:
+        os._exit(1)  # as when Windows runs out of memory
+    return {"seed": seed}
+
+
+def test_a_crash_in_the_benchmark_costs_one_row_and_counts_as_a_miss(tmp_path, monkeypatch):
+    monkeypatch.setattr(bench, "BENCH", tmp_path / "bench")
+    monkeypatch.setattr(bench, "heavy_job", nullcontext)
+    rows = bench.run(_breaks_on_seven, [9, 6, 7, 8], 1, "x", bench.MISSED["whole"])
+    assert ["crashed" in r for r in rows] == [True, False, True, False]
+    assert [r["seed"] for r in rows] == [9, 6, 7, 8] and rows[2]["new"][0]["answer"] == "nothing"
+    saved = [json.loads(line) for line in (tmp_path / "audio" / "x.jsonl").read_text().splitlines()]
+    assert sorted(r["job"] for r in saved) == [6, 7, 8, 9]
+    monkeypatch.setattr(bench, "hear", lambda *a: 1 / 0)
+    s = bench.quick(4)
+    assert {t["answer"] for t in bench.tones(s, bench.listened(s).evidence.spectra)} == {"nothing"}
 
 
 def test_the_floor_holds_at_both_ends():

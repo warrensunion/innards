@@ -15,7 +15,7 @@ from scipy.optimize import minimize
 
 from ..evidence import AngleTrack
 from .bands import Bands
-from .orders import even_angles, power_over_floor
+from .orders import MAX_ORDER, even_angles, power_over_floor, top_hz
 
 LONGEST = 0.1  # seconds of delay searched either way
 USUAL_DELAY = 0.05  # one standard deviation, before listening
@@ -99,23 +99,31 @@ class _Reference:
         return float((np.abs(total) ** 2).sum()), 2 * (np.conj(total)[..., None] * slope).real.sum(axis=(0, 1))
 
 
-def sharpness(bands: Bands, track: AngleTrack, delay: float, wobble: np.ndarray, least: float = 25.0) -> float:
+def sharpness(bands: Bands, track: AngleTrack, delay: float, wobble: np.ndarray) -> float:
     """Power over noise in every bin that stands out."""
     angle = track.angle + _waves(track.angle) @ wobble
-    top = float(np.clip(FASTEST * (track.t[-1] - track.t[0]) / track.turns, 100, 250))
+    top = _coarse_top(track)
     per_turn = 2.4 * top
     even, when = even_angles(track.t + delay, angle, per_turn, bands.t)
     orders, over = power_over_floor(bands.signals, bands.t, when, per_turn, top=top)
+    # Noise adds up to 2 for each band, give or take 2, and its strongest bin among thousands reaches about this.
+    least = 2 * len(over) + 10 * np.sqrt(len(over))
     return float(np.maximum(over[:, orders > SLOWEST].sum(axis=0) - least, 0).sum())
+
+
+def _coarse_top(track: AngleTrack) -> float:
+    return float(np.clip(FASTEST * (track.t[-1] - track.t[0]) / track.turns, 100, 250))
 
 
 def align(bands: Bands, tracks: list[AngleTrack]) -> Aligned:
     wobble = _agree(tracks)
+    coarse = {t.part: bands.below(top_hz(t, _coarse_top(t))) for t in tracks}
+    fine = {t.part: bands.below(top_hz(t, MAX_ORDER)) for t in tracks}
     grid = np.arange(-LONGEST, LONGEST + 1e-9, _step(tracks))
-    total = np.sum([[sharpness(bands, t, d, wobble[t.part]) for d in grid] for t in tracks], axis=0)
+    total = np.sum([[sharpness(coarse[t.part], t, d, wobble[t.part]) for d in grid] for t in tracks], axis=0)
     delay = float(grid[total.argmax()])
     for starts in (STARTS, (0.0,)):  # the second time, the lines are picked from a spectrum that is already sharp
-        heard = [_Reference(bands, replace(t, angle=t.angle + _waves(t.angle) @ wobble[t.part]), delay) for t in tracks]
+        heard = [_Reference(fine[t.part], replace(t, angle=t.angle + _waves(t.angle) @ wobble[t.part]), delay) for t in tracks]
         change, spread = _climb(heard, wobble, delay, starts)
         delay += change[0]
         wobble = {t.part: wobble[t.part] + change[1 + 2 * len(WAVES) * i :][: 2 * len(WAVES)] for i, t in enumerate(tracks)}
