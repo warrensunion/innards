@@ -4,11 +4,11 @@ List every machine that could explain the clips, without missing the true one. T
 
 **Your files:** `src/innards/search/`, `tests/test_search.py`, `benchmarks/search.py`.
 
-**Read:** the sections on mechanism search and what can be identified in `docs/RESEARCH.md`.
+**Read:** the design in [notes/05-search.md](notes/05-search.md) first, with the lead's decisions at the top. Then the sections on mechanism search and what can be identified in `docs/RESEARCH.md`.
 
 **Build** `candidates(evidence) -> list[Candidate]`:
 - Templates for one to three meshes, with idlers, internal, crown (both ways round, `crown` and `crown_reversed`) and worm gears, chains, belts and friction wheels, single planetary sets, one-way clutches, crank-sliders and four-bars.
-- Search over families, not raw tooth counts. Scaling every tooth count on a hidden shaft changes nothing that can be seen or heard, so find the family first and then list the scales whole numbers allow.
+- Search over families, not raw tooth counts. Scaling every tooth count on a hidden shaft changes no ratio and no main tone, only how fast that shaft turns, so find the family first and then list the scales whole numbers allow.
 - Prune in this order: direction of rotation, ratio, tones, then whether it fits in the case. Ratio alone leaves about 4,000 two-mesh trains and tens of millions with three meshes, so the third mesh needs the tones.
 - Survive missing and extra tones. A real recording will lose one.
 - Survive play. When the gap between two teeth closes partway through a clip, the output falls behind and the ratio comes out wrong by up to about 1.5 times that angle over the whole turn. The simple search ignores this: with 45:15 over 11 turns of the crank, 5° was fine and 10° ruled the true pair out (synthetic). It only copes with 5° because its stated error is far too wide, and job 03 will make that error honest. Over 2,000 random machines from job 01's generator, play at the output was 26° at most, and under 10° for 95% of each level.

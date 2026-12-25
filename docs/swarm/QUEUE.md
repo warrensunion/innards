@@ -13,6 +13,7 @@ Started at 4:25pm on December 24.
 - **The same clip twice is refused.** It took one synthetic clip from 90% to 99% without anything new in it.
 - **Clips that contradict each other are refused.** Two clips of different machines, or of a bike in two gears, were averaged, and got 95% and 98% odds on gears that fitted neither (synthetic).
 - **A results folder holds one run only.** A second machine run into the same folder could show the first one's twin.
+- **A film that the phone stored on its side is read upright.** Before, a click on the crank would have pointed somewhere else and the clip would have been refused.
 - **The benchmark can't score old clips as new ones.** You can delete the 187 MB of older clips in `data/bench/`.
 - **The research check:** 41 of 45 claims from sources held, and nothing breaks the design. The wrong numbers are corrected in [RESEARCH.md](../RESEARCH.md).
 
@@ -32,6 +33,7 @@ Started at 4:25pm on December 24.
 
 ## For the lead
 
+- **After job 05 merges:** make `simple/weigh.py` use its odds of a ratio, or job 03's honest errors would rule out the true gears.
 - **After job 03 merges:** switch `stages.py` to job 01's generator, not before. The simple tracker loses parts when a hand passes in front of them.
 - **After job 02 merges:** delete `_as_gears` and the branch of `_record` that uses it in `generator/clips.py`.
 - **Job 06, third round:** after 02 and 03 are in service. Its brief says how. Keep `simple/weigh.py` as it is until then, including its "none of these" number: refitting that took whole clips from 85 to 71 of 100 (synthetic).
@@ -48,6 +50,7 @@ Started at 4:25pm on December 24.
 | Job | Where | Files it owns |
 |---|---|---|
 | 04 Audio, started 2:45am | branch `job/04-audio` | `src/innards/audio/`, `tests/test_audio.py`, `benchmarks/audio.py` |
+| 02 Sound, started 7:52am | branch `job/02-sound` | `src/innards/acoustics/`, `tests/test_acoustics.py`, `benchmarks/acoustics.py` |
 
 ## Next, in order
 
@@ -56,9 +59,9 @@ Started at 4:25pm on December 24.
 | 1 | ~~[01 Generator](01-generator.md)~~ | Every score rests on these clips | `src/innards/generator/`, its test and benchmark | In the job file | **Done**, [results](results/01-generator.md) |
 | 2 | [06 Probabilities](06-probabilities.md) | Trust. Clip 2011 got 91% odds on a wrong answer | `src/innards/belief/`, its test and benchmark | In the job file | Two rounds done, **not merged**, [results](results/06-probabilities.md). Third round after 02 and 03 |
 | 3 | [04 Audio](04-audio.md) | Only the hidden shaft's own rhythm breaks most ties | `src/innards/audio/`, its test and benchmark | In the job file | **Running** |
-| 4 | [02 Sound](02-sound.md) | Kind synthetic sound would make every score meaningless | `src/innards/acoustics/`, its test and benchmark | In the job file | Ready |
-| 5 | [03 Video](03-video.md) | Real clips are tilted and shaky. Also most of the running time | `src/innards/video/`, its test and benchmark | In the job file | Ready |
-| 6 | [05 Search](05-search.md) | Finds only four layouts today | `src/innards/search/`, its test and benchmark | In the job file | Ready |
+| 4 | [02 Sound](02-sound.md) | Kind synthetic sound would make every score meaningless | `src/innards/acoustics/`, its test and benchmark | In the job file | **Running** |
+| 5 | [03 Video](03-video.md) | Real clips are tilted and shaky. Also most of the running time | `src/innards/video/`, its test and benchmark | In the job file | Ready, with a [design](notes/03-video.md) |
+| 6 | [05 Search](05-search.md) | Finds only four layouts today | `src/innards/search/`, its test and benchmark | In the job file | Ready, with a [design](notes/05-search.md). Its play allowance goes in before 03's tracker |
 | 7 | [08 Twin](08-twin.md) | The twin gets the ratio right and little else | `src/innards/twin/`, its test and benchmark | In the job file | Ready |
 | 8 | [09 Viewer](09-viewer.md) | What people see first | `viewer/` | In the job file, at 60 fps | Ready |
 | 9 | [07 Next clip](07-next-clip.md) | The part nobody else has done | `src/innards/nextclip/`, its test and benchmark | In the job file | After 2 and 3 |
