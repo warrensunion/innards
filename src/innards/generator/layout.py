@@ -18,6 +18,7 @@ from ..mechanism import GROUND, Clutch, Linkage, Mechanism, Mesh, Planetary
 FRONT = -1  # the slot of the case's front wall
 CLEARANCE = 0.0008  # metres between things that must not touch
 TRIES = 400
+MARGIN = 0.002, 0.022  # metres between the gears and each side of the case. A fixed one would give the module away
 BICYCLE = 0.0035  # a chain with a module above this is a bicycle's
 
 
@@ -276,8 +277,8 @@ def _apart(a: Solid, b: Solid) -> float:
 
 def _outside(m: Mechanism, solids, meshing, fits: bool, axes: dict, rng) -> Layout:
     inside = [s for s in solids if not s.leaves]
-    lo = np.min([np.minimum(s.start, s.end) - s.radius for s in inside], axis=0) - 0.003
-    hi = np.max([np.maximum(s.start, s.end) + s.radius for s in inside], axis=0) + 0.003
+    lo = np.min([np.minimum(s.start, s.end) - s.radius for s in inside], axis=0) - rng.uniform(*MARGIN, 2)
+    hi = np.max([np.maximum(s.start, s.end) + s.radius for s in inside], axis=0) + rng.uniform(*MARGIN, 2)
     centre, half = (lo + hi) / 2, (hi - lo) / 2
     seen = [s for s in m.shafts if s.visible]
     crank = m.shaft(m.input)
@@ -311,5 +312,5 @@ def _outside(m: Mechanism, solids, meshing, fits: bool, axes: dict, rng) -> Layo
         half = np.full(2, max(half[0], max(np.linalg.norm(e - centre) + s.radius for s in inside for e in (s.start, s.end)) + 0.002))
     slots = max(s.slot for s in solids) + 2
     lying = max((float(np.hypot(*(s.end - s.start))) / 2 for s in inside if s.slot % 2 and s.gear), default=0.0)
-    depth = 0.004 + 0.0045 * slots + 2 * lying
+    depth = 0.004 + 0.0045 * slots + 2 * lying + rng.uniform(0, 0.02)
     return Layout(m, outside, centre, half, round_, depth, bicycle, solids, meshing, fits)

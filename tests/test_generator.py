@@ -530,3 +530,26 @@ def test_a_coast_gives_back_the_friction_that_is_written_down(kind):
         speeds = {k: np.abs(np.diff(run.angles[k][free])) for k in run.angles}
         if kind != "no clutch":
             assert speeds["output"][2000] > speeds["s1"][2000]  # the bowl really is running on by itself
+
+
+def test_the_case_does_not_give_away_the_gears():
+    """With one fixed margin, the outline left a third of the gear pairs that the ratio and the shaft distance allow."""
+    import runpy
+
+    from innards.generator import random_case
+    from innards.generator.layout import arrange
+
+    pairs_left = runpy.run_path(str(Path(__file__).parents[1] / "benchmarks" / "generator.py"))["pairs_left"]
+    without, having = np.array([pairs_left(seed) for seed in range(100)]).T
+    assert having.mean() > 0.8 * without.mean()
+    margins, depths = [], {}
+    for seed in range(60):
+        lay = arrange(random_case(seed, 2)[0], np.random.default_rng(seed))
+        inside = [s for s in lay.solids if not s.leaves]
+        low = np.min([np.minimum(s.start, s.end) - s.radius for s in inside], axis=0) - (lay.case_centre - lay.case_half)
+        high = lay.case_centre + lay.case_half - np.max([np.maximum(s.start, s.end) + s.radius for s in inside], axis=0)
+        margins.append([*low, *high])
+        depths.setdefault(max(s.slot for s in lay.solids), []).append(lay.depth)
+    assert np.min(margins) > 0.001 and np.median(np.ptp(margins, axis=1)) > 0.005
+    assert np.abs(np.corrcoef(np.array(margins).T) - np.eye(4)).max() < 0.4  # each side has its own
+    assert min(np.ptp(d) for d in depths.values()) > 0.005

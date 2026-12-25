@@ -5,6 +5,7 @@
     python benchmarks/generator.py play --seed 1100        lost motion and coasting against sums done by hand
     python benchmarks/generator.py simple --seed 1100      how far the simple version strays on one and two meshes
     python benchmarks/generator.py speed --seed 1100       seconds per 8-second clip
+    python benchmarks/generator.py leaks --seed 1100       what the case and the weight give away about the insides
 """
 
 from __future__ import annotations
@@ -24,6 +25,7 @@ import numpy as np
 
 from innards.clip import Clip
 from innards.generator import make_clip, random_case
+from innards.generator.layout import MARGIN, arrange
 from innards.generator.simulate import simulate
 from innards.heavy import heavy_job
 from innards.mechanism import Clutch, Linkage, Mechanism, Mesh, Planetary
@@ -191,6 +193,34 @@ def play(seeds: range, workers: int) -> None:
     print("All synthetic")
 
 
+def pairs_left(seed: int) -> tuple[int, int]:
+    """How many pairs of gears a one-mesh machine could hold, from what can be seen: the ratio and the distance between
+    the shafts, without and then with the outline of the case. The one looking knows how the margins are drawn."""
+    m = random_case(seed, 1)[0]
+    layout, c = arrange(m, np.random.default_rng(seed)), m.couplings[0]
+    at = {n: np.array(m.shaft(n).position) for n in (c.a, c.b)}
+    apart, blur = float(np.hypot(*(at[c.a] - at[c.b]))), 0.0003  # metres; about half a pixel
+    without = having = 0
+    for a in range(8, 81):
+        for b in range(8, 81):
+            if abs(a / b / (c.teeth_a / c.teeth_b) - 1) > 0.001:
+                continue
+            module = 2 * apart / (a + b)
+            without += 1
+            low = np.min([at[c.a] - module * (a / 2 + 1), at[c.b] - module * (b / 2 + 1)], axis=0)
+            high = np.max([at[c.a] + module * (a / 2 + 1), at[c.b] + module * (b / 2 + 1)], axis=0)
+            margins = np.concatenate([low - (layout.case_centre - layout.case_half), layout.case_centre + layout.case_half - high])
+            having += bool(np.all((margins > MARGIN[0] - blur) & (margins < MARGIN[1] + blur)))
+    return without, having
+
+
+def leaks(seeds: range, workers: int) -> None:
+    without, having = np.array(spread(pairs_left, seeds, workers)).T
+    print(f"Pairs of gears that fit what can be seen, over {len(seeds)} one-mesh machines (synthetic):")
+    print(f"  from the ratio and the distance between the shafts: {without.mean():.1f} on average (the control)")
+    print(f"  with the outline of the case as well: {having.mean():.1f}")
+
+
 def spread(job, seeds: range, workers: int) -> list:
     if workers == 1:
         return [job(s) for s in seeds]
@@ -225,20 +255,21 @@ def speed(seeds: range) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("what", choices=("sheet", "motion", "play", "simple", "speed"))
+    parser.add_argument("what", choices=("sheet", "motion", "play", "simple", "speed", "leaks"))
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--count", type=int, help="how many cases (20 for sheet, 10 for speed, 200 for the others)")
     parser.add_argument("--workers", type=int, default=2)
     args = parser.parse_args()
     count = args.count or {"sheet": 20, "speed": 10}.get(args.what, 200)
     seeds = range(args.seed, args.seed + count)
-    with heavy_job() if count > 15 or args.what == "speed" else nullcontext():
+    light = args.what == "leaks" or count <= 15 and args.what != "speed"
+    with nullcontext() if light else heavy_job():
         if args.what == "sheet":
             sheet(args.seed, count)
         elif args.what == "speed":
             speed(seeds)
         else:
-            {"motion": motion, "play": play, "simple": simple}[args.what](seeds, args.workers)
+            {"motion": motion, "play": play, "simple": simple, "leaks": leaks}[args.what](seeds, args.workers)
 
 
 if __name__ == "__main__":
