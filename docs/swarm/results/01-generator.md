@@ -1,6 +1,6 @@
 # 01 Generator
 
-Every number here is synthetic. **Not final:** the runs on seeds from 1300 are waiting for the heavy-job lock. The generator was frozen at `04a1deb` after a review (`147dc32` only changes tests and the contact sheet), tuned on seeds below 1000, and is to be reported once on seeds from 1300. An earlier version ran on seeds 1100 to 1299. The review then changed the simulator, so those numbers are void and aren't shown. Commands need `PYTHONPATH=src` and the project's `.venv`.
+Every number here is synthetic. The generator was tuned on seeds below 1000 and frozen at `04a1deb` after a review; later commits only change tests, the contact sheet and this page. The runs below were made once, on seeds from 1300, at `be56b7f`. An earlier version ran on seeds 1100 to 1299. The review then changed the simulator, so those numbers are void and aren't shown. Commands need `PYTHONPATH=src` and the project's `.venv`.
 
 **What works**
 - `random_case(seed, level)` draws machines at five levels, and `make_clip` films all six actions with a hand, play, friction and every `Camera` field. `python benchmarks/generator.py sheet` draws 20 of them.
@@ -10,16 +10,16 @@ Every number here is synthetic. **Not final:** the runs on seeds from 1300 are w
 
 | Check, after `benchmarks/generator.py` | Target | This version | Simple version |
 |---|---|---|---|
-| `motion --seed 1300`: worst distance from `motion()`, no play, 200 cases | 0.1° | (to come) | can't make most of them |
-| `simple --seed 1300`: the same for 200 machines with one or two meshes, turned steadily | 0.1° | (to come) | (to come) |
-| `play --seed 1300`: lost motion on reversal against the play set | 2% | (to come) | not checked |
-| `play --seed 1300`: coasting against the formula | 1% | (to come) | can't coast |
+| `motion --seed 1300`: worst distance from `motion()`, no play, 200 cases | 0.1° | worst 0.026°, at level 5. Under 1e-10° at levels 1 to 4 | can't make most of them |
+| `simple --seed 1300`: the same for 200 machines with one or two meshes, turned steadily | 0.1° | worst 3e-12° | median 0.31°, worst 23°, over 0.1° in 144 of 200 |
+| `play --seed 1300`: lost motion on reversal against the play set | 2% | worst 0.00%, 199 machines with 0.05 to 14.1° of play | not checked |
+| `play --seed 1300`: coasting against the formula | 1% | worst 0.16%, 200 machines, 33 with a clutch | can't coast |
 | A point on a part tilted up to 40° (tests, `-k tilted`) | 0.5 px | under 0.5 px | no tilt |
-| `speed --seed 1300`: 8 seconds at 640×400 and 60 fps, one process | 25 s | (to come) | not timed |
+| `speed --seed 1300`: 8 seconds at 640×400 and 60 fps, one process | 25 s | median 6.6 s, worst 8.5 s, 10 clips, two from each level | not timed |
 
-Controls: (to come)
+Controls: with no play set, the lost motion found is at most 6e-14°. With no friction, the speed changes by at most 0.007% while coasting, and a formula that leaves friction out misses the real coasts by at least 137%.
 
-(to come)
+**One count is lower than it should be.** On these 200 cases a shaft is hidden in 40 of 40 machines at level 3, 30 of 40 at level 4 and 38 of 40 at level 5. That's 90% together, but level 4's 75% is under the 80% the review asked for, and under the 88% on tuning seeds. It could be chance or the crown pairs added since.
 
 **What the review found, now fixed.** Each has a test that failed first.
 - Crown gears turned the output backwards from what the layout would do. `crown` and `crown_reversed` are now laid out on the right sides and drawn equally often.
