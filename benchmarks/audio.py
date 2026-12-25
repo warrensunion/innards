@@ -34,6 +34,7 @@ import av
 import numpy as np
 from score import BENCH, film, random_mechanism
 from scipy.signal import istft, lfilter, stft
+from scipy.special import logsumexp
 
 from innards.audio import Heard, hear
 from innards.audio.hidden import together
@@ -316,11 +317,15 @@ def _wheels(s: Scene, h, plain: tuple[OrderSpectrum, ...] | None = None) -> dict
         looks = [look_of(two_mesh(a, *k, d)) for k in total]
         _, lines = Belief([h.evidence.spectra], abs(s.mechanism.speeds()["output"])).listed(looks, np.zeros(len(looks)), (0.7, 0.5))
         out["belief_lead"] = _lead(dict(zip(total, lines.tolist())), (b, c))
-    return out | {"lead": _lead(total, (b, c))}
+    return out | {"lead": _lead(total, (b, c)), "pairs": [[int(x) for x in k] + [v] for k, v in total.items()], "true": [int(b), int(c)]}
 
 
 def _lead(score: dict, true: tuple[int, int]) -> float:
-    return score[true] - max((v for k, v in score.items() if k != true), default=-np.inf)
+    """Log odds of the best pair against all others together, below 0 if it's the wrong one, and 0 if it's less likely than
+    not. Against the true pair alone, one of 20 others would often lead by luck."""
+    best = max(score, key=score.get)
+    lead = score[best] - logsumexp([v for k, v in score.items() if k != best]) if len(score) > 1 else np.inf
+    return float(max(lead, 0.0) * (1 if best == true else -1))
 
 
 def hidden(job: tuple[int, float, float, float]) -> dict:

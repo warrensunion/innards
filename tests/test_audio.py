@@ -247,6 +247,16 @@ def _short_of_memory(job):
     return {"tries": len(tries)}
 
 
+def test_a_tie_is_broken_only_against_all_other_pairs_together():
+    """With 20 other pairs, the luckiest often beats the true one by a little."""
+    many = {(k, k): 0.0 for k in range(20)}
+    assert abs(bench._lead(many | {(5, 5): 3.0}, (0, 0))) < bench.TOLD_APART
+    assert abs(bench._lead(many | {(5, 5): 3.0}, (5, 5))) < bench.TOLD_APART
+    assert bench._lead(many | {(5, 5): 6.0}, (5, 5)) == pytest.approx(6 - np.log(19))
+    assert bench._lead(many | {(5, 5): 6.0}, (0, 0)) == pytest.approx(np.log(19) - 6)
+    assert bench._lead(many, (5, 5)) == 0
+
+
 def test_silence_alone_never_breaks_a_tie():
     """Visible wheels 25% uneven, hidden ones perfect. The smallest pair in a tie can't be heard and can't be ruled out, and
     every other pair is ruled out by both meshes. That's one fact, that the hidden teeth are even, and not two."""
