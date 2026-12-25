@@ -820,16 +820,39 @@ def test_one_machine_sounds_the_same_in_every_clip():
     assert abs(np.corrcoef(first, _knocks(1, 8))[0, 1]) < 0.7
 
 
-def test_the_sound_is_told_which_machine_it_is(monkeypatch):
+def test_one_machine_has_the_same_case_in_every_clip():
+    from innards.simple.sound import synthesize
+
+    t = np.arange(0, 2.0005, 1 / 2000)
+    turn = 2 * np.pi * t + 0.1
+    even = Recording(noise_db=-80, echo_s=0, unevenness=0, knocks_per_s=0)  # even teeth, so only the case is left
+
+    def tone(seed, machine_seed):
+        sound = synthesize(one_mesh(20, 20), t, {"crank": turn, "output": -turn}, even, seed, machine_seed)
+        return np.log(np.abs(np.fft.rfft(sound)[600:14_000]).reshape(-1, 200).mean(1))  # 300 Hz to 7 kHz
+
+    first = tone(1, 7)
+    assert np.corrcoef(first, tone(2, 7))[0, 1] > 0.98
+    assert np.corrcoef(first, tone(1, 8))[0, 1] < 0.95
+
+
+def test_the_sound_is_told_which_machine_it_is(monkeypatch, tmp_path):
     asked = []
-    monkeypatch.setattr(stages, "synthesize", lambda m, t, angles, rec, seed, machine_seed=None: asked.append((seed, machine_seed)) or np.zeros(96_000))
+    monkeypatch.setattr(stages, "synthesize", lambda m, t, angles, rec, seed, machine_seed=None: asked.append((seed, machine_seed)) or np.zeros(96_000, np.float32))
     for seed, machine in ((1, 7), (2, 7), (3, None)):
-        run = simulate(one_mesh(20, 30), Shot(seconds=0.3), seed, machine)
-        clips._record(run, 0.3, Recording(), seed, machine)
-    assert asked == [(2, 7), (3, 7), (4, None)]
+        clips.make_clip(one_mesh(20, 30), tmp_path / f"{seed}", Shot(seconds=0.3), seed=seed, machine_seed=machine)
+    assert asked == [(2, 7), (3, 7), (4, 3)]  # truth.json lists seed 3 as the machine, so filming it again must match
 
 
 def test_the_truth_lists_only_what_the_sound_really_had():
     run = simulate(one_mesh(20, 30), Shot(seconds=0.3), 1)
-    _, used = clips._record(run, 0.3, Recording(suppression_db=12, gain_db=6), 1, None)
+    _, used = clips._record(run, 0.3, Recording(suppression_db=12, gain_db=6), 1)
     assert (used.suppression_db, used.gain_db) == (0, 0)  # the simple sound does neither
+
+
+def test_the_simple_generator_lists_only_what_its_sound_really_had(tmp_path):
+    from innards.simple.generate import make_clip
+
+    make_clip(one_mesh(20, 30), tmp_path, Shot(seconds=0.3), recording=Recording(suppression_db=12, gain_db=6))
+    used = json.loads((tmp_path / "truth.json").read_text())["recording"]
+    assert (used["suppression_db"], used["gain_db"]) == (0, 0)

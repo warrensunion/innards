@@ -59,7 +59,7 @@ def _make(
     stage = Stage(layout, run, look, camera, streams[2])
     shake = Shake.of(camera, shot.seconds, streams[3])
     times = frame_times(camera, shot, streams[4])
-    sound, recording = _record(run, shot.seconds, recording, seed, machine_seed)
+    sound, recording = _record(run, shot.seconds, recording, seed, seed if machine_seed is None else machine_seed)
     _write(folder / "clip.mp4", shoot(stage.scene, stage.view, camera, shake, times, seed), times, shot.fps, camera.crf, sound, recording.bitrate)
     parts = stage.parts(shake)
     kg, radius = run.weight or (None, None)
@@ -307,7 +307,7 @@ def looked_up(readout_s: float, rng: np.random.Generator) -> float | None:
     return 0.0 if readout_s == 0 else 0.006 if readout_s < 0.0105 else 0.02
 
 
-def _record(run: Run, seconds: float, recording: Recording, seed: int, machine_seed: int | None = None) -> tuple[np.ndarray, Recording]:
+def _record(run: Run, seconds: float, recording: Recording, seed: int, machine_seed: int = 0) -> tuple[np.ndarray, Recording]:
     """The sound, and the settings that really went into it.
 
     A delay is made here: the sound covers more time than the picture, and the clip is cut out of it. Moving a sound of

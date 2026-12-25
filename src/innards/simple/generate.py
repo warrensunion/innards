@@ -6,7 +6,7 @@ Only steady cranking, filmed straight on from a tripod. Recording settings apply
 from __future__ import annotations
 
 import json
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from fractions import Fraction
 from pathlib import Path
 
@@ -80,7 +80,7 @@ def make_clip(
         "angles": {k: np.interp(times, t, v).tolist() for k, v in angles.items()},
         "shot": asdict(shot),
         "camera": asdict(camera),
-        "recording": asdict(recording),
+        "recording": asdict(replace(recording, suppression_db=0.0, gain_db=0.0)),  # its sound does neither
         "seed": seed,
     }
     (folder / "truth.json").write_text(json.dumps(truth), encoding="utf-8")
