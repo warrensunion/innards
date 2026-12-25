@@ -4,6 +4,7 @@
     python benchmarks/acoustics.py fields      every Recording field, measured back from the sound
     python benchmarks/acoustics.py speed       how long ten seconds of sound take
     python benchmarks/acoustics.py traps       how often the simple pipeline is right with each trap and each fault
+    python benchmarks/acoustics.py table       the last trap run again, without running it
     python benchmarks/acoustics.py wav         examples to listen to, in data/acoustics/
 
 All numbers are synthetic. Tune on seeds 2100 to 2699. The defaults are the seeds kept for reporting.
@@ -363,27 +364,37 @@ def verdict(m: Mechanism, posterior) -> dict:
 
 
 def run_traps(seed: int, count: int, workers: int) -> None:
-    out = DATA / "acoustics" / f"traps-{seed}-{count}.json"
     with heavy_job(), ProcessPoolExecutor(workers) as pool:
         started = time.perf_counter()
         rows = []
         for done in pool.map(judge, range(seed, seed + count)):
             rows += done
             print(f"{len(rows)} rows after {time.perf_counter() - started:.0f} s", flush=True)
-    out.write_text(json.dumps(rows, indent=1), encoding="utf-8")
+    _saved(seed, count).write_text(json.dumps(rows, indent=1), encoding="utf-8")
     print_traps(rows)
 
 
+def _saved(seed: int, count: int) -> Path:
+    return DATA / "acoustics" / f"traps-{seed}-{count}.json"
+
+
 def print_traps(rows: list[dict]) -> None:
+    """`right` is the true train in the top group. `crank` only asks for the crank gear's teeth in the best answer."""
     names = list(dict.fromkeys(r["row"] for r in rows))
+    one = [r["seed"] for r in rows if r["row"] == "nothing" and len(r["true"]) == 1]
     base = {r["seed"]: r["right"] for r in rows if r["row"] == "nothing"}
-    print(f"\n{'fault':42s} right  lost gained  sure  doubled halved   ({len(base)} machines, synthetic)")
+    print(f"\n{'fault':42s} right  1 mesh 2 mesh  lost gained  sure  crank doubled halved   ({len(base)} machines, synthetic)")
     for name in names:
         some = [r for r in rows if r["row"] == name]
         lost = sum(base[r["seed"]] and not r["right"] for r in some)
         gained = sum(r["right"] and not base[r["seed"]] for r in some)
         near = lambda k: sum(bool(r["scale"]) and any(abs(s - k) < 0.01 for s in r["scale"]) for r in some)
-        print(f"{name:42s} {sum(r['right'] for r in some):3d}/{len(some)} {lost:4d} {gained:4d}   {np.mean([r['sure'] for r in some]):4.0%} {near(2):6d} {near(0.5):6d}")
+        few, many = ([r["right"] for r in some if (r["seed"] in one) == single] for single in (True, False))
+        crank = sum(bool(r["answer"]) and r["answer"][0][0] == r["true"][0][0] for r in some)
+        print(
+            f"{name:42s} {sum(few + many):2d}/{len(some)} {sum(few):3d}/{len(few):<3d}{sum(many):3d}/{len(many):<3d} {lost:4d} {gained:4d}"
+            f"   {np.mean([r['sure'] for r in some]):4.0%} {crank:5d} {near(2):6d} {near(0.5):6d}"
+        )
     trains = [machine(s)[0] for s in base]
     doubles = sum(all(2 * n <= 80 for c in m.couplings for n in (c.teeth_a, c.teeth_b)) for m in trains)
     halves = sum(all(n % 2 == 0 and n >= 16 for c in m.couplings for n in (c.teeth_a, c.teeth_b)) for m in trains)
@@ -432,18 +443,20 @@ def run_wav(seed: int) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("what", choices=("orders", "fields", "speed", "traps", "wav"))
+    parser.add_argument("what", choices=("orders", "fields", "speed", "traps", "table", "wav"))
     parser.add_argument("--seed", type=int)
     parser.add_argument("--count", type=int)
     parser.add_argument("--workers", type=int, default=2)
     args = parser.parse_args()
-    first = {"orders": 2800, "fields": 2700, "speed": 2900, "traps": 2900, "wav": 2950}[args.what] if args.seed is None else args.seed
-    count = args.count or {"orders": 100, "fields": 8, "speed": 10, "traps": 20, "wav": 1}[args.what]
+    first = {"orders": 2800, "fields": 2700, "speed": 2900, "traps": 2900, "table": 2900, "wav": 2950}[args.what] if args.seed is None else args.seed
+    count = args.count or {"orders": 100, "fields": 8, "speed": 10, "traps": 20, "table": 20, "wav": 1}[args.what]
     if args.what in ("orders", "fields"):
         with heavy_job():
             (run_orders if args.what == "orders" else run_fields)(first, count)
     elif args.what == "traps":
         run_traps(first, count, args.workers)
+    elif args.what == "table":
+        print_traps(json.loads(_saved(first, count).read_text(encoding="utf-8")))
     elif args.what == "speed":
         run_speed(count)
     else:
