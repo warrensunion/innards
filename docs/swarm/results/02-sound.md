@@ -21,7 +21,7 @@ Every number here is synthetic, and none of it says anything about a real machin
 - "The first line vanishes at 0.38 teeth off centre" fails at round ratios: at 2 to 1, sidebands of one gear land on the other's line and fill it in.
 - The 0.1 to 1.2% spacing error is the worst tooth of a gear, not the spread, so that's how it's used.
 - A clutch pawl needed a knock that isn't in the motion, because the simulator joins the shafts without a jolt. It now falls back to the last tooth it passed.
-- Taking up play is 3 times as hard as a tooth contact at the same speed. That's my guess. The design had them equal, which made reversing silent.
+- Taking up play is set to 3 times a tooth contact at the same speed, where the design had them equal: teeth crossing a gap meet head on, and teeth in mesh only glance. The 3 is my guess.
 
 **Recordings that would replace the guesses**, each with the phone 30 cm away and its camera app's defaults
 1. One pair of plastic gears with known teeth, cranked slowly enough to hear single knocks, then at normal speed: knock length, second contact, spread between teeth, hum.
