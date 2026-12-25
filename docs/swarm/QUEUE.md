@@ -19,6 +19,10 @@ Started at 4:25pm on December 24.
 - **Which phone do you have?** Its camera app may filter out the tones this depends on.
 - **Film one machine when you can.** [FILMING.md](../FILMING.md) says how, and takes about 20 minutes. A bike first, then something with hidden gears. Not an egg beater: no single camera angle shows both ends.
 
+## For the lead
+
+- **Before job 01 merges:** make `benchmarks/score.py` stop reusing old clips and evidence. Otherwise it would score the simple generator's clips and call them the new one's. Job 11's brief has the details.
+
 ## Start gate
 
 - [x] The research checker has finished, and its result is in [RESEARCH.md](../RESEARCH.md)

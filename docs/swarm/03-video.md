@@ -14,6 +14,9 @@ Get the angle of every visible part from footage a person would really shoot. Th
 - Follow parts with spokes or teeth that look alike. Report every speed that would look the same in `aliases`, with probabilities, and never choose silently.
 - Track slides as well as rotations.
 - Give honest uncertainty: `sigma` for random error and `drift` for error that lasts.
+  - The simple tracker always says 0.5° of drift, which is a guess. It makes the gear ratio's stated error 18 times too wide on the 25 tuning clips and 12 times too wide on 44 others (synthetic, a still camera facing the machine). Measured by comparing each clip's ratio with its true one.
+  - Don't just shrink the number. Those clips are the easiest kind there is, and a real phone will do worse. Work `drift` out from each clip.
+  - What it buys: on 12 tuning clips, a ratio error 10 times tighter left the odds almost the same and cut the candidate list by about 3 to 10 times wherever it was long. So it barely helps accuracy, and the speed it can save is small too: on clip 100, search and odds together take about 1.1 of 6 CPU seconds. It can't separate machines with the same ratio, such as a single pair and the same pair followed by a 1:1 pair.
 - Say in `warnings` when a part is too blurred, plain, dark or hidden to trust.
 - Read real phone files: rotated video, changing frame rate, dropped frames and `slow_motion`.
 
@@ -25,6 +28,7 @@ Job 01's generator won't exist when you start, so film with the simple one and a
 - Facing the machine: error under 0.2° rms, and under 0.1° for the part that repeats once per turn.
 - At 30° tilt with 2 px of shake and 20 ms of rolling shutter: under 0.6° rms.
 - The true angle is within one `sigma`-and-`drift` error bar 60 to 76% of the time.
+- The gear ratio's error, divided by its stated error, has an rms of 0.8 to 1.25, facing the machine and tilted, counted separately. Today it's about 0.06.
 - The true speed is always listed in `aliases`, and has the highest probability in 90% of clips that start from rest.
 - A 10-second clip at 640×400 and 60 fps takes under 5 seconds of CPU time, about half of what the simple tracker needs. That is most of this project's speed target.
 - A 4K clip and a 10-minute clip each use under 1 GB of memory. The simple tracker keeps up to 71 whole frames and 69 KB per part for every frame, which is over 2 GB for either.

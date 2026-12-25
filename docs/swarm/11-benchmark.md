@@ -17,5 +17,5 @@ One command that says how good innards is, on hundreds of machines from easy to 
 **Done when**
 - `python benchmarks/score.py` with no options prints the table for at least 200 clips, reusing finished work.
 - Killing it at five random moments and restarting gives exactly the same table.
-- A changed stage makes old scores stale instead of mixing them with new ones.
+- A changed stage makes old scores stale instead of mixing them with new ones. The same goes for clips and saved evidence. Today `film()` reuses any clip folder that exists and `score()` reuses any `evidence.json`, so a new generator or tracker would be scored on the old one's output. And 11 of the 69 saved clips, seeds 0 to 11, crash it: their `truth.json` still has a `friction` field that `Mechanism` no longer takes. Write a failing test for each.
 - Your results have the table for the current pipeline, and the time it took.
