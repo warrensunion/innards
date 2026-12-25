@@ -14,7 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import numpy as np
-from scipy.linalg import eigh, solve_triangular, toeplitz
+from scipy.linalg import cho_factor, cho_solve, cholesky, eigh, solve_triangular, toeplitz
 from scipy.sparse import csr_array, diags_array
 
 from .bands import Bands
@@ -128,7 +128,9 @@ def _without_bumps(knock: np.ndarray, steady: np.ndarray) -> np.ndarray:
     """Bumps on the case aren't teeth, so whatever stands far out is put back in line."""
     keep = np.ones(len(knock), bool)
     for _ in range(3):
-        expected = steady @ np.linalg.lstsq(steady[keep], knock[keep], rcond=1e-8)[0]
+        some = steady[keep]
+        square = some.T @ some
+        expected = steady @ cho_solve(cho_factor(square + 1e-6 * np.trace(square) * np.eye(len(square))), some.T @ knock[keep])
         rest = np.abs(knock - expected)
         keep = rest < 4 * 1.4826 * np.median(rest[keep])
     return np.where(keep, knock, expected)
@@ -177,15 +179,17 @@ def _variances(y: np.ndarray, seen: np.ndarray, far: np.ndarray) -> tuple[float,
     both = np.column_stack([seen, far])
     square, along, total, size = both.T @ both, both.T @ y, float(y @ y), len(y)
     cut = seen.shape[1]
-    best = (np.inf, 0.0, 0.0, 1.0)
-    for v in (0.003, 0.01, 0.03, 0.1, 0.3, 1.0, 3.0):  # shares of the noise
-        for o in (0.0, 0.03, 0.1, 0.3, 1.0):
-            root = np.sqrt(np.r_[np.full(cut, v), np.full(len(along) - cut, o)])
-            inner = np.eye(len(root)) + root[:, None] * square * root[None, :]
-            low = np.linalg.cholesky(inner)
-            half = np.linalg.solve(low, root * along)
-            noise = (total - half @ half) / size
-            cost = size * np.log(noise) + 2 * np.log(np.diag(low)).sum()
-            if cost < best[0]:
-                best = (cost, v * noise, o * noise, noise)
-    return best[1:]
+
+    def cost(v, o):
+        root = np.sqrt(np.r_[np.full(cut, v), np.full(len(along) - cut, o)])
+        low = cholesky(np.eye(len(root)) + root[:, None] * square * root[None, :], lower=True, check_finite=False)
+        half = solve_triangular(low, root * along, lower=True, check_finite=False)
+        noise = (total - half @ half) / size
+        return size * np.log(noise) + 2 * np.log(np.diag(low)).sum(), v * noise, o * noise, noise
+
+    # Shares of the noise. The two hardly affect each other, so look for them in turn.
+    near = (0.003, 0.01, 0.03, 0.1, 0.3, 1.0, 3.0)
+    v = near[np.argmin([cost(v, 0.03)[0] for v in near])]
+    others = (0.0, 0.01, 0.03, 0.1, 0.3, 1.0) if cut < len(along) else (0.0,)
+    o = others[np.argmin([cost(v, o)[0] for o in others])]
+    return min(cost(v * k, o) for k in (0.56, 1.0, 1.8))[1:]

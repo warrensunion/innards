@@ -103,9 +103,9 @@ def align(bands: Bands, tracks: list[AngleTrack]) -> Aligned:
     still = np.zeros(2 * len(WAVES))
     total = np.sum([[sharpness(bands, t, d, still) for d in grid] for t in tracks], axis=0)
     delay, wobble = float(grid[total.argmax()]), {t.part: still for t in tracks}
-    for _ in range(2):  # the second time, the lines are picked from a spectrum that is already sharp
+    for starts in (STARTS, (0.0,)):  # the second time, the lines are picked from a spectrum that is already sharp
         heard = [_Reference(bands, replace(t, angle=t.angle + _waves(t.angle) @ wobble[t.part]), delay) for t in tracks]
-        change, spread = _climb(heard, wobble, delay)
+        change, spread = _climb(heard, wobble, delay, starts)
         delay += change[0]
         wobble = {t.part: wobble[t.part] + change[1 + i * len(still) :][: len(still)] for i, t in enumerate(tracks)}
     elsewhere = total[np.abs(grid - grid[total.argmax()]) > 0.02].max()
@@ -118,7 +118,7 @@ def _step(tracks: list[AngleTrack]) -> float:
     return float(np.clip(0.5 / (change + 1e-9), 0.003, 0.008))
 
 
-def _climb(heard: list[_Reference], wobble: dict, delay: float) -> tuple[np.ndarray, float]:
+def _climb(heard: list[_Reference], wobble: dict, delay: float, starts) -> tuple[np.ndarray, float]:
     """Best change of the delay and of every wobble, and the delay's spread."""
     waves = 2 * len(WAVES)
     before = np.concatenate([wobble[h.track.part] for h in heard])
@@ -134,7 +134,7 @@ def _climb(heard: list[_Reference], wobble: dict, delay: float) -> tuple[np.ndar
             slope[own] = slope[own] - TRUST * up * scale[own]
         return value, slope
 
-    best = min((minimize(cost, np.r_[d / scale[0], np.zeros(len(before))], jac=True, method="BFGS") for d in STARTS), key=lambda r: r.fun)
+    best = min((minimize(cost, np.r_[d / scale[0], np.zeros(len(before))], jac=True, method="BFGS") for d in starts), key=lambda r: r.fun)
     step = 1e-3
     bend = np.array([(cost(best.x + step * e)[1] - cost(best.x - step * e)[1]) / (2 * step) for e in np.eye(len(best.x))])
     try:
