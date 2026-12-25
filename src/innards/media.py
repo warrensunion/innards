@@ -39,6 +39,7 @@ _OPTIONS = {
 NOT_FROM_A_PHONE = "This isn't a video from a phone. Use the phone's original MP4 or MOV file."
 DAMAGED = "This file is cut short or damaged. Copy it from the phone again."
 UNREADABLE = "Part of this clip can't be read. Copy it from the phone again. If it's larger than 4K, film it in 4K or less."
+LOCKED = "This clip's file can't be read. Another program may still be using it, or copying it. Wait for that or close it, and try again."
 TOO_SLOW = "Reading this clip took too long, so I stopped. Film a shorter clip, or in 1080p."
 
 
@@ -96,11 +97,13 @@ def sound_frames(f: av.container.InputContainer) -> Iterator[av.AudioFrame]:
 
 
 def _check_file(path: Path) -> None:
-    size = path.stat().st_size
-    if size > MAX_BYTES:
-        raise ClipError(f"This file is too big ({size / 1e9:.1f} GB, at most {MAX_BYTES / 1e9:.0f} GB). Film a shorter clip, or in 1080p.")
     try:
+        size = path.stat().st_size
+        if size > MAX_BYTES:
+            raise ClipError(f"This file is too big ({size / 1e9:.1f} GB, at most {MAX_BYTES / 1e9:.0f} GB). Film a shorter clip, or in 1080p.")
         check_header(path)
+    except OSError as e:
+        raise ClipError(LOCKED) from e
     except CutShort as e:
         raise ClipError(DAMAGED) from e
     except Strange as e:

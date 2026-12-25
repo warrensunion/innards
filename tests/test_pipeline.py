@@ -1,6 +1,8 @@
 """The whole thing, from an encoded clip with sound to a twin that turns. Slow: it renders video."""
 
+import ctypes
 import json
+import os
 
 import av
 import cv2
@@ -103,6 +105,22 @@ def test_two_clips_whose_results_would_share_a_name_are_refused(tmp_path):
     clips = [folder_with(tmp_path / "bike" / "Steady", b"one"), folder_with(tmp_path / "drill" / "steady", b"two")]
     with pytest.raises(ClipError, match="Rename one"):  # Windows sees no difference between the two names
         run(clips, tmp_path / "run")
+
+
+@pytest.mark.skipif(os.name != "nt", reason="only Windows keeps others out of an open file")
+@pytest.mark.parametrize("count", [1, 2])
+def test_a_video_another_program_holds_gets_a_message(tmp_path, count):
+    """Such as one that is still being copied from the phone."""
+    clips = [folder_with(tmp_path / name, b"video") for name in ("a", "b")[:count]]
+    kernel = ctypes.WinDLL("kernel32")
+    kernel.CreateFileW.restype = ctypes.c_void_p
+    kernel.CloseHandle.argtypes = [ctypes.c_void_p]
+    held = kernel.CreateFileW(str(clips[0].media), 0x80000000, 0, None, 3, 0, None)  # for reading, sharing nothing
+    try:
+        with pytest.raises(ClipError, match="can't be read.*Another program"):
+            run(clips, tmp_path / "run")
+    finally:
+        kernel.CloseHandle(held)
 
 
 def test_different_clips_are_all_used(tmp_path, monkeypatch):

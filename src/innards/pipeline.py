@@ -9,7 +9,7 @@ from pathlib import Path
 from . import stages
 from .clip import Clip
 from .evidence import Evidence
-from .media import ClipError
+from .media import LOCKED, ClipError
 from .posterior import Posterior
 
 
@@ -66,7 +66,11 @@ def run(clips: list[Clip], out: Path) -> Posterior:
 
 def _all_different(clips: list[Clip]) -> None:
     for a, b in combinations(clips, 2):
-        if filecmp.cmp(a.media, b.media, shallow=False):
+        try:
+            same = filecmp.cmp(a.media, b.media, shallow=False)
+        except OSError as e:
+            raise ClipError(LOCKED) from e
+        if same:
             raise ClipError(
                 f"{a.folder} and {b.folder} hold the same video. Every clip counts as new evidence, so using it twice would "
                 "make innards too sure of its answer. Leave one out."
