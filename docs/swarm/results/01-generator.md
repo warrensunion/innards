@@ -5,7 +5,7 @@ Every number here is synthetic. **Not final:** the code frozen at `2aba109` is u
 **Seeds used.** Tuning was on seeds below 1000. `motion`, `play` and `simple` had already run once on seeds 1100 to 1299, on `2aba109`, when the request to wait for the review arrived. If the review changes the simulator, those numbers are void and the runs should be repeated on 1300 to 1499. Seeds 1300 to 1999 are unused.
 
 **What works**
-- `random_case(seed, level)` draws machines at five levels, and `make_clip` films all six actions with a hand, play, friction and every `Camera` field. `python benchmarks/generator.py sheet` draws 20 of them.
+- `random_case(seed, level)` draws machines at five levels, and `make_clip` films all six actions with a hand, play, friction and every `Camera` field. `python benchmarks/generator.py sheet` draws 20 of them. I looked at the sheet for tuning seeds 0 to 19 and found nothing drawn wrongly. It happened to hold no clutch, bike, four-bar, belt or chain. I checked those in single frames instead, with the final filming code.
 - 800 of 800 machines on tuning seeds fitted in their case with no overlaps. 68% of their meshes share a factor.
 - Couplings are solved exactly at each step, not as springs. The simulator is our own, not MuJoCo, so a twin isn't scored against its own physics engine.
 - All 87 tests in `tests/test_generator.py` have passed, but in parts and not all on the same commit. One run of everything is still to do.
@@ -37,6 +37,8 @@ So four of five met the target on a full machine. It has never been timed on a q
 - `motion` swaps "output held" for "reverse", because with no play nothing would move. Clutch machines are checked on each side of the clutch, because `motion()` stops the output when the input stops and a real one runs on.
 - The play and coasting checks only cover machines with a constant ratio.
 - Belts and friction wheels never slip (job 15). The crank's own weight doesn't pull on it. The hung weight, its string and the bike's chain aren't drawn. There's no lens distortion, focus, automatic exposure or changing frame rate.
+- Some outputs on the side of a case are seen almost edge-on (seed 11), and some cranks are the same colour as what's behind them (seed 14). That's on purpose, but nobody has checked how often a person could still read them.
+- The labels on the sheet are printed slightly doubled.
 - Looks, play, friction and hand movement come from ranges I guessed, not from real machines.
 - Not tested: worm gears, and anything against a real clip. Job 08 has no results yet to compare with.
 
