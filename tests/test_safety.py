@@ -3,6 +3,8 @@
 import http.client
 import json
 import os
+import socket
+import subprocess
 import time
 import threading
 from pathlib import Path
@@ -502,6 +504,28 @@ def test_a_part_that_makes_no_sense_gets_the_whole_file(get, asked):
     assert get[0]("/run/clip.mp4", Range=asked)[:2] == (200, "clip.mp4")
 
 
+def test_a_part_ends_where_it_should(get):
+    """Read the connection itself, because http.client hides what comes after the promised length."""
+    ask, server = get
+    with socket.create_connection(("127.0.0.1", server.server_port), timeout=5) as s:
+        s.sendall(f"GET /run/clip.mp4 HTTP/1.0\r\nHost: 127.0.0.1:{server.server_port}\r\nRange: bytes=0-3\r\n\r\n".encode())
+        reply = b"".join(iter(lambda: s.recv(4096), b""))
+    assert reply.endswith(b"\r\n\r\nclip")
+
+
+def test_only_a_plain_get_of_the_same_file_gets_a_part(get):
+    ask, _ = get
+    assert ask("/run/clip.mp4", method="HEAD", Range="bytes=0-3")[0] == 200
+    changed = ask("/run/clip.mp4", Range="bytes=0-3")[2]["Last-Modified"]
+    assert ask("/run/clip.mp4", Range="bytes=0-3", If_Range=changed)[:2] == (206, "clip")
+    assert ask("/run/clip.mp4", Range="bytes=0-3", If_Range="Thu, 01 Jan 2015 00:00:00 GMT")[:2] == (200, "clip.mp4")
+
+
+def test_a_part_of_a_file_that_is_gone_is_not_found(get, tmp_path):
+    (tmp_path / "data" / "run" / "clip.mp4").unlink()
+    assert get[0]("/run/clip.mp4", Range="bytes=0-3")[0] == 404
+
+
 def test_asking_for_a_part_opens_no_other_file(get):
     assert get[0]("/run/private.txt", Range="bytes=0-3")[0] == 404
     assert get[0]("/run/clip.mp4", host="evil.example", Range="bytes=0-3")[0] == 403
@@ -548,10 +572,11 @@ def test_a_page_that_is_up_to_date_is_not_built_again(viewer):
     assert viewer[1] == []
 
 
-@pytest.mark.parametrize("changed, commands", [("src/main.ts", ["run"]), ("index.html", ["run"]), ("package-lock.json", ["install", "run"])])
+@pytest.mark.parametrize("changed, commands", [("src/main.ts", ["run"]), ("public/icon.svg", ["run"]), ("index.html", ["run"]), ("package-lock.json", ["install", "run"])])
 def test_an_old_page_is_built_again(viewer, changed, commands):
     """After an update, the old page would show the new results wrongly or not at all."""
-    os.utime(viewer[0] / changed)
+    (viewer[0] / changed).parent.mkdir(exist_ok=True)
+    (viewer[0] / changed).touch()
     cli.build_page()
     assert viewer[1] == commands
 
@@ -560,3 +585,27 @@ def test_a_missing_page_is_built(viewer):
     (viewer[0] / "dist" / "index.html").unlink()
     cli.build_page()
     assert viewer[1] == ["run"]
+
+
+def test_packages_that_are_missing_are_installed(viewer):
+    (viewer[0] / "node_modules" / ".package-lock.json").unlink()
+    os.utime(viewer[0] / "src" / "main.ts")
+    cli.build_page()
+    assert viewer[1] == ["install", "run"]
+
+
+@pytest.mark.parametrize("problem", ["no Node.js", "a build that fails"])
+def test_an_old_page_is_better_than_none(viewer, monkeypatch, capsys, problem):
+    def fails(command, **_):
+        raise subprocess.CalledProcessError(1, command)
+
+    if problem == "no Node.js":
+        monkeypatch.setattr(cli.shutil, "which", lambda name: None)
+    else:
+        monkeypatch.setattr(cli.subprocess, "run", fails)
+    os.utime(viewer[0] / "src" / "main.ts")
+    cli.build_page()
+    assert "older version" in capsys.readouterr().out
+    (viewer[0] / "dist" / "index.html").unlink()
+    with pytest.raises(SystemExit, match="viewer"):
+        cli.build_page()

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import shutil
 import subprocess
@@ -158,7 +159,7 @@ class _Handler(SimpleHTTPRequestHandler):
         # Browsers fetch a film in parts, and Chrome can't skip to another moment without them. Anything but one plain
         # part gets the whole file, which is always a right answer.
         part = re.fullmatch(r"bytes=([0-9]{0,18})-([0-9]{0,18})", self.headers.get("Range", ""))
-        if not part or part[0] == "bytes=-" or (part[1] and part[2] and int(part[1]) > int(part[2])):
+        if self.command != "GET" or not part or part[0] == "bytes=-" or (part[1] and part[2] and int(part[1]) > int(part[2])):
             return super().send_head()
         return self._send_part(part[1], part[2])
 
@@ -167,6 +168,10 @@ class _Handler(SimpleHTTPRequestHandler):
             f = open(self.translate_path(self.path), "rb")
         except OSError:
             return self.send_error(404)
+        changed = self.date_time_string(os.fstat(f.fileno()).st_mtime)
+        if self.headers.get("If-Range", changed) != changed:  # it holds part of another file
+            f.close()
+            return super().send_head()
         size = f.seek(0, 2)
         start = int(first) if first else max(0, size - int(last))
         stop = min(size, int(last) + 1) if first and last else size
@@ -181,6 +186,7 @@ class _Handler(SimpleHTTPRequestHandler):
         self.send_header("Content-Type", self.guess_type(f.name))
         self.send_header("Content-Range", f"bytes {start}-{stop - 1}/{size}")
         self.send_header("Content-Length", str(stop - start))
+        self.send_header("Last-Modified", changed)
         self.end_headers()
         f.seek(start)
         self.left = stop - start
@@ -231,11 +237,21 @@ def build_page() -> None:
     sources = [f for f in (*VIEWER.glob("*"), *VIEWER.glob("src/**/*"), *VIEWER.glob("public/**/*")) if f.is_file()]
     if built.exists() and built.stat().st_mtime >= max(f.stat().st_mtime for f in sources):
         return
-    npm = shutil.which("npm") or sys.exit("Building the viewer needs Node.js. Install it, and try again.")
-    print("Building the viewer (only the first time and after an update)")
-    if not installed.exists() or installed.stat().st_mtime < lock.stat().st_mtime:
-        subprocess.run([npm, "install", "--no-audit", "--no-fund"], cwd=VIEWER, check=True)
-    subprocess.run([npm, "run", "build"], cwd=VIEWER, check=True)
+    npm = shutil.which("npm")
+    if npm:
+        print("Building the viewer (only the first time and after an update)")
+        try:
+            if not installed.exists() or installed.stat().st_mtime < lock.stat().st_mtime:
+                subprocess.run([npm, "install", "--no-audit", "--no-fund"], cwd=VIEWER, check=True)
+            subprocess.run([npm, "run", "build"], cwd=VIEWER, check=True)
+            return
+        except subprocess.CalledProcessError:
+            problem = "The viewer couldn't be built. The reason is above."
+    else:
+        problem = "Building the viewer needs Node.js. Install it, and try again."
+    if not built.exists():
+        sys.exit(problem)
+    print(f"{problem} Showing an older version of the page for now.")
 
 
 def serve(out: Path, port: int = 8765, show: bool = True) -> None:
