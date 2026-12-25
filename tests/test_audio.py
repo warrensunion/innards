@@ -9,6 +9,7 @@ import pytest
 from innards.audio import hear, listen
 from innards.audio.align import align
 from innards.audio.bands import split
+from innards.audio.hidden import rhythm
 from innards.audio.orders import floor
 from innards.audio.recording import complaints
 from innards.clip import ClipInfo, Sound
@@ -79,14 +80,15 @@ def test_noise_alone_gives_no_delay_and_no_wheels():
     assert all(r.log_odds.max() < bench.SURE for r in h.rhythms)
 
 
-def test_an_angle_error_that_repeats_every_turn_is_put_right():
+@pytest.mark.parametrize("which, wave", [(0, np.cos), (1, np.sin), (2, lambda x: np.cos(2 * x)), (3, lambda x: np.sin(2 * x))])
+def test_an_angle_error_that_repeats_every_turn_is_put_right(which, wave):
     s = bench.quick(8, machine=one_mesh(60, 25), **QUIET)
     crank = s.evidence.track("crank")
     wrong = np.radians(1.2)
-    bent = replace(crank, angle=crank.angle + wrong * np.cos(crank.angle))
+    bent = replace(crank, angle=crank.angle + wrong * wave(crank.angle))
     told = align(split(s.clip.sound()), [bent, s.evidence.track("output")])
     straight = align(split(s.clip.sound()), list(s.evidence.tracks))
-    assert told.wobble["crank"][0] - straight.wobble["crank"][0] == pytest.approx(-wrong, abs=np.radians(0.15))
+    assert told.wobble["crank"] - straight.wobble["crank"] == pytest.approx(-wrong * np.eye(4)[which], abs=np.radians(0.15))
 
 
 def test_a_hidden_wheel_is_heard_in_uneven_teeth():
@@ -122,6 +124,26 @@ def test_uneven_visible_wheels_are_not_blamed_on_a_hidden_one():
     s = bench.filmed(106, None)
     h = hear(s.clip, s.evidence)
     assert bench._wheels(s, h)["lead"] > -bench.TOLD_APART
+
+
+@pytest.mark.parametrize("phase", [0.0, np.pi / 2])
+@pytest.mark.parametrize("harmonics", [range(5, 10), range(10, 17), range(17, 30)])
+@pytest.mark.parametrize("source", ["other tone", "other shaft"])
+def test_no_harmonic_of_a_known_rhythm_passes_for_a_hidden_wheel(source, harmonics, phase):
+    """Made-up knocks with perfect hidden teeth. The other tone or the other shaft comes round every 33 knocks, so each
+    harmonic of it that the background leaves out, in either phase, shows up as 33 teeth."""
+    n, rng = np.arange(480), np.random.default_rng(1)
+    crank, rate, output = n / 40, 0.6181, n * 0.0343
+    if source == "other tone":
+        rate = 20 / 33
+        known = rate * n
+    else:
+        output = known = n * 7 / 33
+    leak = sum(0.04 * np.cos(2 * np.pi * k * known + phase) for k in harmonics)
+    knock = 1 + 0.1 * rng.standard_normal(40)[n % 40] + 0.1 * rng.standard_normal(len(n)) + leak
+    odds = rhythm(knock, [(crank, 40), (output, None)], [rate])[0]
+    assert max(odds[33 - 8], odds[66 - 8]) < 2
+    assert odds.max() < bench.SURE, f"{8 + odds.argmax()} teeth at {odds.max():.1f}"
 
 
 def test_slow_clicks_are_counted():

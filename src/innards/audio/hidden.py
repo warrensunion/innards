@@ -96,7 +96,7 @@ def rhythm(knock: np.ndarray, shafts: list[tuple[np.ndarray, int | None]], other
         strong = min(int(np.ceil(BEATS / rate)), MOST_BEATS)
         beats += [k * cycles for k in range(1, strong + 1)]
         rest += [k * cycles for k in range(strong + 1, MOST_BEATS + 1)]
-        faint.append(_waves(cycles, MOST_BEATS)[:, 2 * strong :])  # in case the clip is too short to take out the rest
+        faint.append(_waves(cycles, range(strong + 1, MOST_BEATS + 1)))  # in case the clip is too short to take out the rest
     steady = _steady([turns for turns, _ in shafts], beats, rest, len(knock) // 5)
     knock = _without_bumps(knock, steady)
     near, far = [], []
@@ -105,7 +105,7 @@ def rhythm(knock: np.ndarray, shafts: list[tuple[np.ndarray, int | None]], other
             near.append(_places(np.arange(len(knock)), teeth))
         else:
             per_turn = len(knock) / abs(turns[-1] - turns[0])
-            far.append(_waves(turns, int(np.clip(per_turn / 2, MOST_BEATS, 60))))
+            far.append(_waves(turns, range(1, 1 + int(np.clip(per_turn / 2, MOST_BEATS, 60)))))
     kinds = [np.column_stack(x) for x in (near, far, faint) if x]
     scale = float(np.std(knock))
     y, white = knock / scale, None
@@ -183,11 +183,10 @@ def _places(number: np.ndarray, teeth: int) -> np.ndarray:
     return (number[:, None] % teeth == np.arange(teeth)[None, :]).astype(float)
 
 
-def _waves(turns: np.ndarray, most: int) -> np.ndarray:
-    """A pattern that repeats each turn, for a wheel whose tooth count isn't known, with unit variance at each knock."""
-    k = np.arange(1, most + 1)
-    angle = 2 * np.pi * turns[:, None] * k
-    return np.column_stack([np.cos(angle), np.sin(angle)]) / np.sqrt(max(most, 1))
+def _waves(turns: np.ndarray, harmonics: range) -> np.ndarray:
+    """A pattern that repeats each turn and is made of these harmonics, with unit variance at each knock."""
+    angle = 2 * np.pi * turns[:, None] * np.array(harmonics, float)
+    return np.column_stack([np.cos(angle), np.sin(angle)]) / np.sqrt(max(len(harmonics), 1))
 
 
 def _variances(y: np.ndarray, kinds: list[np.ndarray]) -> list[float]:
