@@ -8,7 +8,7 @@ Get ready for the first real machine. Warren should be able to drop a file in a 
 
 **Build**
 - A drop folder, `clips/`, kept out of git. Each new file becomes a clip folder with the original untouched. Killing it halfway never loses or doubles a clip.
-- What phones really write: MOV and MP4, H.264 and HEVC, HDR, rotated video, changing frame rates, mono, stereo and surround sound, slow motion in both styles, and clips with no sound. Never guess `slow_motion`. Ask, and say how to find out.
+- What phones really write: MOV and MP4, H.264 and HEVC, HDR, rotated video, changing frame rates, mono, stereo and surround sound, slow motion in both styles, clips trimmed on the phone, and clips with no sound. Never guess `slow_motion`. Ask, and say how to find out.
 - A step where a person clicks the crank and the output on the first frame.
 - Errors that say what's wrong and what to do about it, without a traceback.
 - `docs/FILMING.md` has a first draft from the lead. Check every setting it names against the phone maker's own help pages, and keep it to one page.

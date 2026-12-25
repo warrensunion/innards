@@ -26,5 +26,6 @@ Job 01's generator won't exist when you start, so film with the simple one and a
 - At 30° tilt with 2 px of shake and 20 ms of rolling shutter: under 0.6° rms.
 - The true angle is within one `sigma`-and-`drift` error bar 60 to 76% of the time.
 - The true speed is always listed in `aliases`, and has the highest probability in 90% of clips that start from rest.
-- A 10-second clip at 640×400 and 60 fps takes under 10 seconds.
+- A 10-second clip at 640×400 and 60 fps takes under 5 seconds of CPU time, about half of what the simple tracker needs. That is most of this project's speed target.
+- A 4K clip and a 10-minute clip each use under 1 GB of memory. The simple tracker keeps up to 71 whole frames and 69 KB per part for every frame, which is over 2 GB for either.
 - Your results compare you with the simple tracker on every condition.
