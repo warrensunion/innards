@@ -8,6 +8,7 @@ even tooth at 100 teeth a second, and grow with speed.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from functools import cached_property
 
 import numpy as np
 from scipy.ndimage import gaussian_filter1d
@@ -181,22 +182,21 @@ class Contacts:
     def _rattle(self, name: tuple, t: np.ndarray, size: np.ndarray, rate: np.ndarray, play: float) -> Hits:
         """While hardly anything holds the teeth together, some of them bounce across the play and hit again."""
         rng = stream(self.seed, "rattle", name)
-        chance = np.interp(t, self.t, self._loose()) if play > 0 else np.zeros(len(t))
+        chance = np.interp(t, self.t, self._loose) if play > 0 else np.zeros(len(t))
         some = rng.random(len(t)) < chance
         late = rng.uniform(0, 1, len(t)) * play / np.maximum(rate, SLOWEST)
         return Hits((t + late)[some], self.voice.rattle * size[some], rate[some])
 
+    @cached_property
     def _loose(self) -> np.ndarray:
         """How likely teeth are to part. The load on them is what friction takes and what speeding up takes, felt at the
         input and against friction alone: 1 at a steady speed, 0 while coasting."""
-        if not hasattr(self, "_parting"):
-            d = self.m.dynamics
-            coulomb, viscous = d.coulomb if d.coulomb is not None else 2.4, d.viscous if d.viscous is not None else 0.32  # GUESS
-            speed = gaussian_filter1d(np.gradient(self.angles[self.m.input], self.step), 0.01 / self.step, mode="nearest")
-            pull = np.gradient(speed, self.step) * np.sign(speed)
-            load = 1 + pull / (coulomb + viscous * np.abs(speed) + 1e-9)
-            self._parting = np.clip(1 - load / self.voice.rattle_below, 0, 1)
-        return self._parting
+        d = self.m.dynamics
+        coulomb, viscous = d.coulomb if d.coulomb is not None else 2.4, d.viscous if d.viscous is not None else 0.32  # GUESS
+        speed = gaussian_filter1d(np.gradient(self.angles[self.m.input], self.step), 0.01 / self.step, mode="nearest")
+        pull = np.gradient(speed, self.step) * np.sign(speed)
+        load = 1 + pull / (coulomb + viscous * np.abs(speed) + 1e-9)
+        return np.clip(1 - load / self.voice.rattle_below, 0, 1)
 
     def _closing(self, source: Source, gap: np.ndarray, play: float) -> None:
         """The knock when play is taken up: teeth cross the gap at some speed and stop."""

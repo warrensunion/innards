@@ -411,8 +411,8 @@ def run_wav(seed: int) -> None:
     folder = DATA / "acoustics" / "wav"
     folder.mkdir(parents=True, exist_ok=True)
     m = Mechanism((Shaft("crank", True), Shaft("s1", False), Shaft("output", True)), (Mesh("crank", "s1", 48, 16, backlash=0.01), Mesh("s1", "output", 36, 12, backlash=0.02)))
-    kinds = {name.split(":")[-1].strip(): v for name, v in faults(seed, m).items()}
-    examples = {name: (m, *v) for name, v in kinds.items()}
+    some = ("nothing", "contacts per tooth", "tooth strong", "0.38", "twice", "marks", "0.7 s", "suppressor", "ordinary")
+    examples = {name: (m, *v) for name, v in faults(seed, m).items() if any(k in name for k in some)}
     planets = Mechanism((Shaft("crank", True), Shaft("output", True)), (Planetary("output", "ground", "crank", 14, 46, 3, 0.02),))
     chain = Mechanism((Shaft("crank", True), Shaft("s1", False), Shaft("output", True)), (Mesh("crank", "s1", 44, 16, "chain", 0.02), Clutch("s1", "output")))
     ordinary = Voice.ordinary(seed)
