@@ -626,3 +626,89 @@ def test_most_harder_machines_have_a_shaft_nobody_sees(level):
     assert np.mean([len(m.hidden) > 0 for m in machines]) >= 0.8
     toothed = lambda c: isinstance(c, Planetary) or isinstance(c, Mesh) and c.kind not in ("belt", "friction")
     assert np.mean([any(toothed(c) for c in m.couplings) for m in machines]) >= 0.8
+
+
+@pytest.mark.parametrize("kind, turns", [("external", -0.5), ("friction", -0.5), ("internal", 0.5), ("belt", 0.5), ("chain", 0.5)])
+def test_each_kind_of_wheel_turns_its_partner_the_right_way(kind, turns):
+    """Worked out by hand: wheels that touch turn opposite ways, and a belt, a chain or a ring turns both the same way."""
+    run = simulate(train(Mesh("crank", "output", 20, 40, kind)), Shot("crank_steady", 2.0, 1.0), seed=2)
+    crank, output = run.angles["crank"], run.angles["output"]
+    assert abs(crank[-1]) > 3 and np.isclose((output[-1] - output[0]) / (crank[-1] - crank[0]), turns)
+
+
+def rotated(v, axis, angle):
+    """Right-hand rule, by Rodrigues' formula."""
+    v, axis = np.asarray(v, float), np.asarray(axis, float)
+    return v * np.cos(angle) + np.cross(axis, v) * np.sin(angle) + axis * (axis @ v) * (1 - np.cos(angle))
+
+
+@pytest.mark.parametrize("axis", [(1.0, 0.0, 0.0), (0.0, -1.0, 0.0)])
+@pytest.mark.parametrize("part", ["skin", "face"])
+def test_a_wheel_on_the_side_is_filmed_turning_the_way_its_axis_says(axis, part):
+    from innards.generator import film
+
+    axis, front, r = np.array(axis), np.array([0.0, 0.0, 1.0]), 0.03
+    towards = np.arctan2(axis[1], axis[0])
+    t = np.arange(2001) * 0.0005
+    path = film.Path(0.0005, 0 * t, 0 * t, 2.5 * t)
+    if part == "skin":
+        skin = np.full((360, 60, 4), (30, 30, 30, 255), np.uint8)
+        skin[355:, 27:33], skin[:5, 27:33] = 255, 255  # a mark halfway along, facing the front at angle 0
+        layer, mark = film.Drum(skin, np.zeros(3), axis, r, 0.04, path), r * front
+    else:
+        face = np.full((121, 121, 4), (30, 30, 30, 255), np.uint8)
+        face[57:64, 97:104] = 255  # 40 texels out along the picture's own x, which is towards the front
+        basis = np.stack([front, np.cross(axis, front), axis], axis=1)
+        layer, mark = film.Flat(face, 0.0005, path, 0.0, basis=basis), 0.02 * front
+    ground = film.Flat(np.full((8, 8, 4), (90, 90, 90, 255), np.uint8), 1.0, film.Path(1.0, *np.zeros((3, 2))), -0.05)
+    camera, view = Camera(tilt_deg=45), film.View.at((0, 0, 0), 0.25, np.radians(45), towards)
+    scene = film.Scene([ground], [layer], np.ones((400, 640)), grain=0.0)
+    for moment in (0.0, 0.25):
+        frame = next(film.shoot(scene, view, camera, film.Shake.of(camera, 1.0, np.random.default_rng(0)), np.array([moment]), 0))
+        y, x = np.nonzero(frame.min(axis=2) > 140)
+        assert np.hypot(*(np.array([x.mean(), y.mean()]) - view.project(rotated(mark, axis, 2.5 * moment)))) < 2
+
+
+def test_the_scene_turns_a_side_wheel_by_the_true_angle():
+    from innards.generator import film, random_case
+    from innards.generator.clips import Stage
+    from innards.generator.layout import arrange
+    from innards.generator.look import Look
+
+    m = next(m for m in (random_case(seed, 3)[0] for seed in range(200)) if abs(m.shaft("output").axis[2]) < 0.5)
+    rng = np.random.default_rng(0)
+    layout = arrange(m, rng)
+    run = simulate(layout.mechanism, Shot(seconds=1.0), 0)
+    layers = Stage(layout, run, Look.random(rng, Camera()), Camera(tilt_deg=40), rng).scene.moving
+    drum = next(x for x in layers if isinstance(x, film.Drum))
+    face = next(x for x in layers if isinstance(x, film.Flat) and abs(x.basis[2, 2]) < 0.5)
+    assert np.allclose(drum.axis, m.shaft("output").axis) and np.allclose(face.basis[:, 2], drum.axis)
+    assert np.isclose(np.linalg.det(face.basis), 1)
+    for layer in (drum, face):
+        assert np.allclose(layer.path.angle, run.angles["output"]) and np.ptp(layer.path.angle) > 0.1
+
+
+@pytest.mark.parametrize("delay", [0.05, -0.03])
+def test_a_positive_delay_makes_the_sound_late(delay):
+    from innards.generator.clips import _record
+
+    run = simulate(TWO, Shot(seconds=1.5), 0)
+    plain, late = (_record(run, 1.5, Recording(delay_s=d), 0)[0].astype(float) for d in (0.0, delay))
+    n = 1 << 18
+    match = np.fft.irfft(np.fft.rfft(late, n) * np.conj(np.fft.rfft(plain, n)), n)
+    lag = int(np.argmax(match))
+    assert abs((lag - n if lag > n / 2 else lag) / 48_000 - delay) < 0.001
+
+
+def test_clicks_are_off_by_as_much_as_a_persons(tmp_path):
+    from innards.generator import make_clip
+
+    off = []
+    for seed in range(6):
+        clip = make_clip(TWO, tmp_path / str(seed), Shot(seconds=0.1), seed=seed)
+        true = {p["name"]: p for p in json.loads((clip.folder / "truth.json").read_text())["parts"]}
+        for p in clip.info.parts:
+            t = true[p.name]
+            off.append([np.hypot(*np.subtract(p.centre, t["centre"])) / t["radius"], abs(p.radius / t["radius"] - 1)])
+    off = np.array(off)
+    assert off.max() < 0.11 and (np.sqrt(np.mean(off**2, axis=0)) > 0.03).all()
