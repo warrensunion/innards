@@ -27,6 +27,6 @@ You don't need video. Make evidence directly from a mechanism, as `tests/test_si
 **Done when,** on 500 held-out made-up cases
 - The true mechanism is on the list at least 99% of the time for one and two meshes and planetary sets, and 95% for three meshes.
 - With one mesh tone missing, you report how far that falls and how long the list gets.
-- Each case takes under 10 seconds and 1 GB.
+- Each case takes under 10 seconds and 1 GB. That limit is for the hardest cases. The project's speed target leaves search and odds together 0.5 s of CPU time for a typical clip with one or two meshes, and 1.3 s at p95, so report both.
 - A test checks the priors add up, by brute force on a small space.
 - Your results say which kinds of machine the search can't represent.
