@@ -10,6 +10,8 @@
 from __future__ import annotations
 
 import argparse
+import ctypes
+import os
 import time
 from concurrent.futures import ProcessPoolExecutor
 from contextlib import nullcontext
@@ -195,18 +197,29 @@ def spread(job, seeds: range, workers: int) -> list:
         return list(pool.map(job, seeds, chunksize=5))
 
 
+def processor_times() -> tuple[int, int]:
+    """Idle and total time of all cores so far, from Windows."""
+    idle, kernel, user = (ctypes.c_uint64() for _ in range(3))
+    ctypes.windll.kernel32.GetSystemTimes(*map(ctypes.byref, (idle, kernel, user)))
+    return idle.value, kernel.value + user.value  # Windows counts idle time as kernel time
+
+
 def speed(seeds: range) -> None:
-    """Wall time means little while other projects keep the machine busy, so CPU time is printed beside it."""
-    wall, cpu = [], []
+    """Wall time depends on what else is running, so the load from everything else and our own CPU time stand beside it."""
+    cores, rows = os.cpu_count(), []
     for i, seed in enumerate(seeds):
-        m, shot, camera, recording = random_case(seed, 1 + i % 5)
+        level = 1 + i % 5
+        m, shot, camera, recording = random_case(seed, level)
         with TemporaryDirectory() as folder:
-            before = time.perf_counter(), time.process_time()
+            wall, cpu, machine = time.perf_counter(), time.process_time(), processor_times()
             make_clip(m, Path(folder), replace(shot, seconds=8.0, fps=60), camera, recording, seed)
-            wall.append(time.perf_counter() - before[0])
-            cpu.append(time.process_time() - before[1])
-        print(f"seed {seed} level {1 + i % 5}: {wall[-1]:.1f} s, of which {cpu[-1]:.1f} s on the CPU", flush=True)
-    print(f"8 seconds at 640x400 and 60 fps: median {np.median(wall):.1f} s, worst {max(wall):.1f} s. CPU: median {np.median(cpu):.1f} s, worst {max(cpu):.1f} s")
+            wall, cpu = time.perf_counter() - wall, time.process_time() - cpu
+            idle, total = (b - a for a, b in zip(machine, processor_times()))
+        others = max(0.0, 1 - idle / total - cpu / (wall * cores))
+        rows.append((wall, cpu, others))
+        print(f"seed {seed} level {level}: {wall:5.1f} s, {cpu:5.1f} s of CPU time, everything else used {others:4.0%} of the machine", flush=True)
+    wall, cpu, others = np.array(rows).T
+    print(f"8 seconds at 640x400 and 60 fps: median {np.median(wall):.1f} s, worst {wall.max():.1f} s, under 25 s in {np.sum(wall < 25)} of {len(wall)}. CPU time: median {np.median(cpu):.1f} s, worst {cpu.max():.1f} s. Other load: median {np.median(others):.0%}")
 
 
 def main() -> None:
@@ -218,7 +231,7 @@ def main() -> None:
     args = parser.parse_args()
     count = args.count or {"sheet": 20, "speed": 10}.get(args.what, 200)
     seeds = range(args.seed, args.seed + count)
-    with heavy_job() if count > 15 else nullcontext():
+    with heavy_job() if count > 15 or args.what == "speed" else nullcontext():
         if args.what == "sheet":
             sheet(args.seed, count)
         elif args.what == "speed":

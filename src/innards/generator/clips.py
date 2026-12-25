@@ -14,7 +14,7 @@ from ..clip import Clip, ClipInfo, VisiblePart
 from ..mechanism import GROUND, Linkage, Mechanism, Mesh, Planetary, Shaft
 from ..shot import Camera, Recording, Shot
 from . import look as looks
-from .film import FOCAL, HEIGHT, WIDTH, Drum, Flat, Path as Way, Scene, Shake, View, shoot
+from .film import FOCAL, HEIGHT, WIDTH, Drum, Flat, Path as Way, Scene, Shake, View, one_thread, shoot
 from .layout import Layout, arrange
 from .look import Look
 from .simulate import STEP, Run, simulate
@@ -34,7 +34,11 @@ def make_clip(
     look: Look | None = None,
 ) -> Clip:
     """Film one clip. The same seed gives the same clip. `look` overrides how the machine is dressed."""
-    folder = Path(folder)
+    with one_thread():
+        return _make(m, Path(folder), shot, camera, recording, seed, name, look)
+
+
+def _make(m: Mechanism, folder: Path, shot: Shot, camera: Camera, recording: Recording, seed: int, name: str | None, look: Look | None) -> Clip:
     folder.mkdir(parents=True, exist_ok=True)
     streams = [np.random.default_rng(s) for s in np.random.SeedSequence(seed).spawn(4)]
     layout = arrange(m, streams[0])

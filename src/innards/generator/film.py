@@ -8,6 +8,7 @@ blur is centred on that moment.
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Iterator
 
@@ -282,6 +283,17 @@ class Scene:
     moving: list[Flat | Drum]  # layers that do
     light: np.ndarray  # brightness across the frame, 1 in the middle
     grain: float = 2.5  # sensor noise at normal brightness, in levels out of 255
+
+
+@contextmanager
+def one_thread() -> Iterator[None]:
+    """OpenCV shares even small pictures out over every core, which takes longer than it saves and slows everyone else."""
+    before = cv2.getNumThreads()
+    cv2.setNumThreads(1)
+    try:
+        yield
+    finally:
+        cv2.setNumThreads(before)
 
 
 def shoot(scene: Scene, view: View, camera: Camera, shake: Shake, times: np.ndarray, seed: int) -> Iterator[np.ndarray]:
