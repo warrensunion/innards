@@ -12,7 +12,7 @@ make_clip ──► clip folder ──► track ──► listen ──► measu
                          viewer                                  advise ──► next Shot
 ```
 
-`inference.py` turns clips into evidence and odds, and `pipeline.py` does a whole run and writes the files. Both call every stage through `stages.py`, which says which implementation is in use. Every stage already has a small working version in `src/innards/simple/`. A better version goes into its own folder and replaces the simple one by changing one line in `stages.py`. The simple versions stay, because they are the baseline that has to be beaten.
+`measure.py` turns a clip into evidence, `inference.py` turns evidence into odds, and `pipeline.py` does a whole run and writes the files. They call every stage through `stages.py`, which says which implementation is in use. Every stage already has a small working version in `src/innards/simple/`. A better version goes into its own folder and replaces the simple one by changing one line in `stages.py`. The simple versions stay, because they are the baseline that has to be beaten.
 
 ## Stage functions
 
@@ -76,6 +76,7 @@ Shaft names are fixed: `crank` is the driven input, `output` is the visible outp
 
 - `probability` over all listed hypotheses, plus `dropped`, plus `none_of_these`, is 1.
 - A `group` holds mechanisms that no clip seen so far could tell apart. Multiply every tooth count on a hidden shaft by the same factor and every tone, ratio and direction stays the same, so most two-stage answers are a group and not a single train.
+- The answer is the group with the highest total, and its likeliest mechanism stands for it. When `none_of_these` is higher still, that is the answer.
 - Scores are always reported two ways: true mechanism in the top group, and tooth counts exactly right. An honest tie isn't a failure, and a confident wrong group is.
 
 ## Twin
@@ -91,7 +92,7 @@ Shaft names are fixed: `crank` is the driven input, `output` is the visible outp
 | `gears` | `shaft`, `teeth`, `internal`, `pitch_radius`, `face`, `z`, `coupling` (index into `couplings`) |
 | `couplings` | the mechanism's couplings, as `Mechanism.to_json` writes them |
 | `probability` | `mechanism`, `group`, `group_size`, `none_of_these` |
-| `alternatives` | the next most likely mechanisms, with probabilities |
+| `alternatives` | up to 12 mechanisms with probabilities: the one in the model, then the others from the most likely down |
 | `assumed` | which numbers in the model nothing has measured, such as scale or friction |
 
 Job 08 adds these keys. Until then they're missing, and whoever reads a twin has to cope with that.

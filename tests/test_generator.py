@@ -439,6 +439,8 @@ def test_one_machine_can_be_filmed_again_and_told_what_to_do():
     assert again[0] == (machine, shot, camera, recording)
     assert all(case[0] == machine for case in again)
     assert len({repr(case[2:]) for case in again}) == 4
+    with pytest.raises(ValueError, match="take"):
+        random_case(11, 3, take=-1)  # it would draw from the machine's own numbers
 
 
 def test_higher_levels_are_filmed_worse():

@@ -27,6 +27,8 @@ def random_case(seed: int, level: int, action: str | None = None, take: int = 0)
     """
     if level not in (1, 2, 3, 4, 5):
         raise ValueError(f"there is no level {level}; choose 1 to 5")
+    if take < 0:
+        raise ValueError(f"take can't be {take}; the first one is 0")
     streams = np.random.SeedSequence([seed, level]).spawn(2 + take)
     machine, filming = np.random.default_rng(streams[0]), np.random.default_rng(streams[1 + take])
     m = _machine(machine, level)

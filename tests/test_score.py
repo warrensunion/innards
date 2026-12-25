@@ -12,7 +12,10 @@ import innards
 import score
 from innards import version
 from innards.evidence import Evidence
-from innards.inference import infer, observe
+from innards.inference import infer
+from innards.measure import observe
+from innards.posterior import Hypothesis, Posterior
+from innards.simple.generate import one_mesh
 from innards.version import CodeChanged, code_of
 
 
@@ -78,10 +81,12 @@ def test_code_edited_while_the_program_runs_is_refused(package, monkeypatch):
 def test_the_list_of_stages_is_not_followed():
     """It imports every stage, so following it would refilm every clip whenever any stage changes."""
     assert "innards.simple.weigh" not in version.modules_of(observe, score.stages.track)
-    assert {"innards.inference", "innards.simple.track"} <= version.modules_of(observe, score.stages.track).keys()
+    assert {"innards.measure", "innards.simple.track"} <= version.modules_of(observe, score.stages.track).keys()
 
 
 def test_what_a_run_writes_can_change_without_measuring_every_clip_again():
+    """Nor may a change to how the odds are kept, except that the simple dynamics share a file with a stage that uses them."""
+    assert not {"innards.pipeline", "innards.inference", "innards.posterior"} & version.modules_of(observe, score.stages.track, score.stages.listen).keys()
     assert "innards.pipeline" not in version.modules_of(observe, infer, *(f for f in vars(score.stages).values() if callable(f)))
 
 
@@ -213,3 +218,25 @@ def test_changed_video_or_sound_code_measures_again(bench, monkeypatch):
     bench.code = "second"
     score.measured(folder)
     assert len(seen) == 3
+
+
+@pytest.mark.parametrize(
+    "teeth, none, right, exact, claim, answer",
+    [
+        ((22, 66), 0.1, True, False, 0.6, (20, 60)),
+        ((20, 60), 0.1, True, True, 0.6, (20, 60)),
+        ((45, 15), 0.1, False, False, 0.6, (20, 60)),
+        ((20, 60), 0.65, False, False, 0.65, None),
+    ],
+)
+def test_the_true_train_has_to_be_in_the_likeliest_answer(tmp_path, monkeypatch, teeth, none, right, exact, claim, answer):
+    """Four trains that can't be told apart beat a likelier one on its own, and "none of these" is an answer too."""
+    true = one_mesh(*teeth)
+    (tmp_path / "truth.json").write_text(json.dumps({"mechanism": true.to_json(), "recording": {"noise_db": -20}}))
+    together = [Hypothesis(one_mesh(20 + k, 60 + 3 * k), 0.15, 1) for k in range(4)]
+    monkeypatch.setattr(score, "film", lambda seed: tmp_path)
+    monkeypatch.setattr(score, "measured", lambda folder, fresh: None)
+    monkeypatch.setattr(score, "infer", lambda evidence: Posterior((Hypothesis(one_mesh(45, 15), 0.3, 0), *together), none))
+    row = score.score((5, False))
+    assert (row["group_right"], row["exact"], row["group_probability"]) == (right, exact, pytest.approx(claim))
+    assert (row["group_size"], row["answer"]) == ((4, ((*answer, "external"),)) if answer else (0, ()))

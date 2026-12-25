@@ -28,7 +28,8 @@ from innards.clip import Clip
 from innards.evidence import Evidence
 from innards.heavy import heavy_job
 from innards.mechanism import Mechanism
-from innards.inference import infer, observe
+from innards.inference import infer
+from innards.measure import observe
 from innards.simple.generate import one_mesh, two_mesh
 from innards.shot import Recording, Shot
 from innards.version import check_unedited, code_of
@@ -112,18 +113,21 @@ def score(job: tuple[int, bool]) -> dict:
     posterior = infer([measured(folder, fresh)])
     teeth = lambda m: tuple((c.teeth_a, c.teeth_b, c.kind) for c in m.couplings)
     match = [h for h in posterior.hypotheses if teeth(h.mechanism) == teeth(true)]
-    best = posterior.group_probability(posterior.best.group) if posterior.hypotheses else 0.0
+    group = posterior.group(posterior.best.group) if posterior.hypotheses else ()
+    together = sum(h.probability for h in group)
+    if posterior.none_of_these > together:  # that's its answer, so nothing it lists counts
+        group, together = (), posterior.none_of_these
     return {
         "seed": seed,
         "meshes": len(true.couplings),
         "shared": shares_factor(true),
         "true": teeth(true),
         "noise_db": truth["recording"]["noise_db"],
-        "exact": bool(match) and match[0] is posterior.best,
-        "group_right": bool(match) and match[0].group == posterior.best.group,
-        "group_probability": best,
-        "group_size": len(posterior.group(posterior.best.group)) if posterior.hypotheses else 0,
-        "answer": teeth(posterior.best.mechanism) if posterior.hypotheses else (),
+        "exact": bool(match and group) and match[0] is group[0],
+        "group_right": bool(match and group) and match[0].group == group[0].group,
+        "group_probability": together,
+        "group_size": len(group),
+        "answer": teeth(group[0].mechanism) if group else (),
     }
 
 

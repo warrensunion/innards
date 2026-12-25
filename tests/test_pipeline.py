@@ -4,6 +4,7 @@ import ctypes
 import json
 import os
 import shutil
+from dataclasses import replace
 from pathlib import Path
 
 import av
@@ -572,6 +573,14 @@ def test_a_clip_without_a_crank_and_an_output_is_not_measured(tmp_path):
     (clip.folder / "clip.json").write_text(json.dumps({**info, "parts": info["parts"][:1]}))
     with pytest.raises(ClipError, match="where the crank and the output are. Missing: output"):
         pipeline.observe(Clip.open(clip.folder))
+
+
+def test_every_clip_json_is_checked_before_the_first_clip_is_measured(tmp_path, monkeypatch):
+    whole, half = folder_with(tmp_path / "whole", b"one"), folder_with(tmp_path / "half", b"two")
+    half = replace(half, info=replace(half.info, parts=half.info.parts[1:]))
+    monkeypatch.setattr(pipeline, "observe", lambda clip: pytest.fail("that takes minutes"))
+    with pytest.raises(ClipError, match="Missing: crank"):
+        run([whole, half], tmp_path / "run")
 
 
 def test_the_weight_somebody_hung_on_it_reaches_the_evidence(tmp_path, monkeypatch):

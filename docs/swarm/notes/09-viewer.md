@@ -9,6 +9,7 @@ Written before the job by a helper that only read. Treat it as a starting point:
 - **Where the crank points in a real clip** isn't known yet. Leave room for a start angle on each part, and turn the twin from where it stands until there is one. The lead adds it with job 14.
 - **Largest machine:** the one in section 4, with 200 hypotheses. If a phone or this laptop can't hold 60 frames a second with it, say which part costs the most.
 - **60 frames a second** counts only when you measured it as section 4 says: in a real window, with nothing else running. This laptop is rarely quiet, so if you never get that, say it's not measured.
+- **"None of these" can be the answer.** When `none_of_these` in `twin.json` is higher than `group`, say that first, and show the model as the best of the rest.
 - **Wording:** "synthetic" must show on every synthetic clip, and nothing may say it works on real machines.
 
 By a helper that only read. † marks numbers from small Node scripts, on synthetic twins or drawn gears. No browser was opened. Lines are `main` at `4cae7ab`.

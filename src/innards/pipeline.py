@@ -14,7 +14,8 @@ import numpy as np
 from . import stages
 from .clip import Clip
 from .evidence import Evidence
-from .inference import check_parts, infer, observe
+from .inference import infer
+from .measure import check_parts, observe
 from .media import LOCKED, ClipError
 from .posterior import Posterior
 
