@@ -56,6 +56,7 @@ except ImportError:
 
 LONGEST_DELAY = 0.06
 SURE = np.log(20 * 73)  # 20 to 1 after allowing for 73 tries
+TRIES, WAIT = 10, 60  # seconds between them, when the laptop is out of memory
 TOLD_APART = np.log(10)  # what job 06 asks for before it breaks a tie
 
 
@@ -404,6 +405,24 @@ MISSED = {  # what a job that crashed counts as
 }  # fmt: skip
 
 
+def out_of_memory(e: Exception) -> bool:
+    return isinstance(e, MemoryError) or "allocate memory" in str(e) or "nsufficient memory" in str(e)  # MuJoCo, OpenCV
+
+
+def patient(work, wait: float, job):
+    """Other projects can fill this laptop's memory for a while. That says nothing about the sound, so wait and try again."""
+    for left in reversed(range(TRIES)):
+        try:
+            return work(job)
+        except Exception as e:
+            if not out_of_memory(e):
+                raise
+            print(f"OUT OF MEMORY on {job}, {left} tries left", flush=True)
+            if not left:
+                raise
+            time.sleep(wait)
+
+
 def run(work, jobs: list, workers: int, save: str | None, missed) -> list[dict]:
     """Rows in the order of the jobs. Each is saved as soon as it's done, because a held-out seed can only be read once."""
     rows, left, alone = [{} for _ in jobs], dict(enumerate(jobs)), False
@@ -412,7 +431,7 @@ def run(work, jobs: list, workers: int, save: str | None, missed) -> list[dict]:
     with heavy_job(), open(path if save else os.devnull, "w", encoding="utf-8") as file:
         while left:
             with ProcessPoolExecutor(1 if alone else workers) as pool:
-                waiting = {pool.submit(work, job): i for i, job in (list(left.items())[:1] if alone else left.items())}
+                waiting = {pool.submit(patient, work, WAIT, job): i for i, job in (list(left.items())[:1] if alone else left.items())}
                 for done in as_completed(waiting):
                     i = waiting[done]
                     try:
@@ -422,7 +441,7 @@ def run(work, jobs: list, workers: int, save: str | None, missed) -> list[dict]:
                             continue  # one job killed its worker and took the others down. Each gets another go by itself
                         rows[i] = missed(jobs[i]) | {"crashed": repr(e)}
                         print(f"CRASHED {jobs[i]}: {e!r}", flush=True)
-                    print(json.dumps({"job": left.pop(i), "row": rows[i]}), file=file, flush=True)
+                    print(json.dumps({"job": left.pop(i), "row": rows[i]}, default=str), file=file, flush=True)
             alone = True
     return rows
 
@@ -432,6 +451,8 @@ def listened(s: Scene) -> Heard:
     try:
         return hear(s.clip, s.evidence)
     except Exception as e:
+        if out_of_memory(e):
+            raise
         print(f"CRASHED listening to {s.evidence.clip}: {e!r}", flush=True)
         return Heard(s.evidence)
 

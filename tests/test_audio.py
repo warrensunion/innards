@@ -224,10 +224,33 @@ def _breaks_on_seven(seed):
     if seed == 7:
         raise ValueError("no")
     if seed == 9:
-        os._exit(1)  # as when Windows runs out of memory
+        os._exit(1)
     return {"seed": seed}
 
 
+def _short_of_memory(job):
+    marker, times = job
+    tries = marker.read_text() + "x" if marker.exists() else "x"
+    marker.write_text(tries)
+    if len(tries) <= times:
+        raise MemoryError if len(tries) > 1 else ValueError("Error: engine error: Could not allocate memory")
+    return {"tries": len(tries)}
+
+
+@pytest.mark.slow  # starts worker processes
+def test_the_benchmark_waits_when_other_programs_fill_the_memory(tmp_path, monkeypatch):
+    monkeypatch.setattr(bench, "BENCH", tmp_path / "bench")
+    monkeypatch.setattr(bench, "heavy_job", nullcontext)
+    monkeypatch.setattr(bench, "WAIT", 0.01)
+    ok, never = bench.run(_short_of_memory, [(tmp_path / "a", 2), (tmp_path / "b", 99)], 1, None, lambda job: {"tries": 0})
+    assert ok == {"tries": 3}
+    assert never["tries"] == 0 and "MemoryError" in never["crashed"]
+    monkeypatch.setattr(bench, "hear", lambda *a: np.zeros(1 << 45))
+    with pytest.raises(MemoryError):
+        bench.listened(bench.quick(4))
+
+
+@pytest.mark.slow
 def test_a_crash_in_the_benchmark_costs_one_row_and_counts_as_a_miss(tmp_path, monkeypatch):
     monkeypatch.setattr(bench, "BENCH", tmp_path / "bench")
     monkeypatch.setattr(bench, "heavy_job", nullcontext)
