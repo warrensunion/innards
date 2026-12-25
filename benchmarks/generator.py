@@ -114,17 +114,21 @@ def motion(seeds: range, workers: int) -> None:
     print(f"{len(rows)} cases, synthetic. Fewest crank turns: {min(r['turned'] for r in rows):.2f}")
 
 
-def check_simple(seed: int) -> float:
+def check_simple(seed: int) -> tuple[float, float]:
+    """The same machine turned steadily by both versions."""
     from innards.simple.generate import simulate as soft
 
     m, shot, *_ = random_case(seed, 1 + seed % 2)
-    _, angles = soft(without_play(m), 4.0, shot.crank_hz, seed)
-    return max(strays(m, angles).values())
+    m = without_play(m)
+    ours = simulate(m, Shot("crank_steady", 4.0, shot.crank_hz), seed)
+    return max(strays(m, soft(m, 4.0, shot.crank_hz, seed)[1]).values()), max(strays(m, ours.angles).values())
 
 
 def simple(seeds: range, workers: int) -> None:
-    off = spread(check_simple, seeds, workers)
-    print(f"The simple version strays {np.median(off):.2f} degrees in the median and {max(off):.2f} at worst, over {len(off)} one- and two-mesh cases (synthetic)")
+    old, new = np.array(spread(check_simple, seeds, workers)).T
+    print(f"Straying from the equations over {len(old)} machines of one or two meshes with no play (synthetic)")
+    print(f"  simple version: median {np.median(old):.2g} degrees, worst {old.max():.2g}, over 0.1 in {np.sum(old > 0.1)}")
+    print(f"  this version:   median {np.median(new):.2g} degrees, worst {new.max():.2g}, over 0.1 in {np.sum(new > 0.1)}")
 
 
 def steady_ratio(m: Mechanism) -> bool:
