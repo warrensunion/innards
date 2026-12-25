@@ -79,3 +79,17 @@ def test_evidence_and_posterior_round_trip(tmp_path):
     p = Posterior((Hypothesis(TWO_STAGE, 0.9, 0),), 0.1)
     p.save(tmp_path / "p.json")
     assert Posterior.load(tmp_path / "p.json") == p
+
+
+def test_two_crown_wheels_on_one_side_of_a_lying_shaft_reverse_the_output():
+    """Work the direction out from how the teeth move where they touch, not from the table of signs."""
+    r_crank, r_pinion, r_output = 24.0, 8.0, 12.0  # the shaft lies along x, and both wheels rest on top of it
+    crank = 1.0
+    touching = np.cross([0, 0, crank], [r_crank, 0, 0])  # the wheels face each other, so this tooth is at +x
+    shaft = touching[1] / np.cross([1, 0, 0], [0, 0, r_pinion])[1]
+    touching = np.cross([shaft, 0, 0], [0, 0, r_pinion])
+    output = touching[1] / np.cross([0, 0, 1], [-r_output, 0, 0])[1]
+
+    train = lambda kind: Mechanism((CRANK, OUT, MID), (Mesh("crank", "s1", 48, 16, "crown"), Mesh("s1", "output", 16, 24, kind)))
+    assert train("crown_reversed").speeds()["output"] == pytest.approx(output)
+    assert train("crown").speeds()["output"] == pytest.approx(-output)

@@ -22,10 +22,6 @@ Started at 4:25pm on December 24.
 - **Which phone do you have?** Its camera app may filter out the tones this depends on.
 - **Film one machine when you can.** [FILMING.md](../FILMING.md) says how, and takes about 20 minutes. A bike first, then something with hidden gears. Not an egg beater: no single camera angle shows both ends.
 
-## For the lead
-
-- **Before job 05 starts:** give a crown pair a direction in `mechanism.py`. Two crown wheels on the same side of a lying shaft reverse the output, and on opposite sides they don't. The type only knows the second kind, so a real machine of the first kind would have no right answer in the list.
-
 ## Start gate
 
 - [x] The research checker has finished, and its result is in [RESEARCH.md](../RESEARCH.md)

@@ -7,7 +7,7 @@ List every machine that could explain the clips, without missing the true one. T
 **Read:** the sections on mechanism search and what can be identified in `docs/RESEARCH.md`.
 
 **Build** `candidates(evidence) -> list[Candidate]`:
-- Templates for one to three meshes, with idlers, internal, crown and worm gears, chains, belts and friction wheels, single planetary sets, one-way clutches, crank-sliders and four-bars.
+- Templates for one to three meshes, with idlers, internal, crown (both ways round, `crown` and `crown_reversed`) and worm gears, chains, belts and friction wheels, single planetary sets, one-way clutches, crank-sliders and four-bars.
 - Search over families, not raw tooth counts. Scaling every tooth count on a hidden shaft changes nothing that can be seen or heard, so find the family first and then list the scales whole numbers allow.
 - Prune in this order: direction of rotation, ratio, tones, then whether it fits in the case. Ratio alone leaves about 4,000 two-mesh trains and tens of millions with three meshes, so the third mesh needs the tones.
 - Survive missing and extra tones. A real recording will lose one.
