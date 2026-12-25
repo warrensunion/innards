@@ -11,6 +11,7 @@ Started at 4:25pm on December 24.
 - **13, limits on clips and the viewer.** The worst file we know of now costs about 100 MB of memory. [Results](results/13-safety.md).
 - **`innards run` says what's wrong with a clip,** where it used to crash, search for minutes or make up an angle.
 - **The same clip twice is refused.** It took one synthetic clip from 90% to 99% without anything new in it.
+- **A results folder holds one run only.** A second machine run into the same folder could show the first one's twin.
 - **The benchmark can't score old clips as new ones.** You can delete the 187 MB of older clips in `data/bench/`.
 - **The research check:** 41 of 45 claims from sources held, and nothing breaks the design. The wrong numbers are corrected in [RESEARCH.md](../RESEARCH.md).
 
