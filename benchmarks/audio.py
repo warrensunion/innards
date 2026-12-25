@@ -308,7 +308,9 @@ def hidden(job: tuple[int, float, float, float]) -> dict:
     """job: seed, crank turns filmed, unevenness of the teeth, noise in dB. A negative seed is a machine with one mesh."""
     seed, turns, unevenness, noise = job
     rng = np.random.default_rng(abs(seed))
-    m = machine_with(rng, lambda m: len(m.couplings) == (1 if seed < 0 else 2))
+    # Only machines whose tones leave a choice. In the others the tones settle the hidden wheels, and their rhythm can't be
+    # told from the two meshes knocking together.
+    m = machine_with(rng, lambda m: len(m.couplings) == 1 if seed < 0 else len(m.couplings) == 2 and len(tie(m)) > 1)
     speed = usual_speed(m)
     s = quick(abs(seed), Shot(seconds=turns / speed, crank_hz=speed), m, unevenness=unevenness, noise_db=noise)
     h = hear(s.clip, s.evidence)
@@ -398,11 +400,13 @@ def show_whole(rows: list[dict]) -> None:
     took = np.array([10 * r["took"] / r["seconds"] for r in rows])
     print(f"seconds for each 10 s of sound: median {np.median(took):.1f}, worst {took.max():.1f}; warnings about the phone in {sum(bool(r['warnings']) for r in rows)} clips")
     two = [r["wheels"] for r in rows if "wheels" in r]
-    if two:
-        show_wheels("hidden wheels", two)
+    show_wheels("hidden wheels, tones leave a choice", [w for w in two if w["tied"] > 1])
+    show_wheels("hidden wheels, tones settle it", [w for w in two if w["tied"] == 1])
 
 
 def show_wheels(label: str, rows: list[dict]) -> None:
+    if not rows:
+        return
     meshes = [m for r in rows for m in r["meshes"]]
     first = sum(m.get("rank") == 1 for m in meshes)
     plain = sum(m.get("simple_rank") == 1 for m in meshes)
