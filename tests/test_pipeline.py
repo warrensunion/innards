@@ -1,6 +1,8 @@
 """The whole thing, from an encoded clip with sound to a twin that turns. Slow: it renders video."""
 
+import ctypes
 import json
+import os
 
 import av
 import cv2
@@ -81,6 +83,54 @@ def test_no_answer_reaches_the_command_line_without_a_traceback(nothing_fits, mo
 def test_a_clip_with_no_steady_turning_says_what_to_film():
     with pytest.raises(ClipError, match="turning one way"):
         combined_ratio([Evidence("clip", "coast")])
+
+
+def folder_with(folder, video: bytes):
+    folder.mkdir(parents=True)
+    (folder / "clip.mp4").write_bytes(video)
+    (folder / "clip.json").write_text('{"object": "box", "parts": [{"name": "crank", "centre": [60, 80], "radius": 40}, {"name": "output", "centre": [180, 80], "radius": 40}]}')
+    return Clip.open(folder)
+
+
+def test_one_video_given_twice_is_refused(tmp_path):
+    """It would count as twice the evidence. On one synthetic clip a second copy took the odds from 90% to 99%."""
+    first, copy = folder_with(tmp_path / "steady", b"the same"), folder_with(tmp_path / "steady-again", b"the same")
+    for clips in ([first, first], [first, copy]):
+        with pytest.raises(ClipError, match="hold the same video"):
+            run(clips, tmp_path / "run")
+    assert not (tmp_path / "run").exists()
+
+
+def test_two_clips_whose_results_would_share_a_name_are_refused(tmp_path):
+    clips = [folder_with(tmp_path / "bike" / "Steady", b"one"), folder_with(tmp_path / "drill" / "steady", b"two")]
+    with pytest.raises(ClipError, match="Rename one"):  # Windows sees no difference between the two names
+        run(clips, tmp_path / "run")
+
+
+@pytest.mark.skipif(os.name != "nt", reason="only Windows keeps others out of an open file")
+@pytest.mark.parametrize("count", [1, 2])
+def test_a_video_another_program_holds_gets_a_message(tmp_path, count):
+    """Such as one that is still being copied from the phone."""
+    clips = [folder_with(tmp_path / name, b"video") for name in ("a", "b")[:count]]
+    kernel = ctypes.WinDLL("kernel32")
+    kernel.CreateFileW.restype = ctypes.c_void_p
+    kernel.CloseHandle.argtypes = [ctypes.c_void_p]
+    held = kernel.CreateFileW(str(clips[0].media), 0x80000000, 0, None, 3, 0, None)  # for reading, sharing nothing
+    try:
+        with pytest.raises(ClipError, match="can't be read.*Another program"):
+            run(clips, tmp_path / "run")
+    finally:
+        kernel.CloseHandle(held)
+
+
+def test_different_clips_are_all_used(tmp_path, monkeypatch):
+    monkeypatch.setattr(pipeline, "observe", lambda clip: Evidence(clip.folder.name, "crank_steady"))
+    monkeypatch.setattr(pipeline.stages, "candidates", lambda evidence: [])
+    monkeypatch.setattr(pipeline.stages, "weigh", lambda candidates, evidence: Posterior((), none_of_these=1.0))
+    clips = [folder_with(tmp_path / name, video) for name, video in (("a", b"one"), ("b", b"two"), ("c", b"three"))]
+    with pytest.raises(ClipError, match="None of the gear trains"):
+        run(clips, tmp_path / "run")
+    assert sorted(f.name for f in (tmp_path / "run").glob("evidence-*")) == ["evidence-a.json", "evidence-b.json", "evidence-c.json"]
 
 
 def picture_of(crank, output, label=False, half=False, hand=None, nudge=0, light=1.0):
