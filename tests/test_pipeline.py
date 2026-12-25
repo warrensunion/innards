@@ -464,3 +464,25 @@ def test_sound_recorded_coarsely_still_gives_the_tooth_count():
     turning = AngleTrack("crank", t[::100], 2 * np.pi * 1.25 * t[::100], np.full(len(t[::100]), 1e-3))
     heard = order_spectrum(Sound(samples.astype(np.float32), 8000.0, 0.0), turning)
     assert max(heard.peaks, key=lambda p: p.snr_db).order == pytest.approx(45, abs=0.1)
+
+
+@pytest.mark.parametrize("turned", [0, 90, -90, 180])
+def test_a_clip_filmed_upright_is_read_upright(tmp_path, turned):
+    """Phones store an upright film lying on its side, with a note that says how to turn it."""
+    picture = np.zeros((96, 160, 3), np.uint8)
+    picture[8:40, 8:56] = 220, 40, 40  # one corner red, so every way of turning it looks different
+    picture[60:90, 100:150] = 40, 60, 220
+    with av.open(str(tmp_path / "clip.mp4"), "w") as f:
+        video = f.add_stream("libx264", rate=30, width=160, height=96, pix_fmt="yuv420p", options={"crf": "12"})
+        video.set_display_rotation(turned)
+        for _ in range(3):
+            f.mux(video.encode(av.VideoFrame.from_ndarray(picture, format="rgb24")))
+        f.mux(video.encode(None))
+    (tmp_path / "clip.json").write_text('{"object": "box"}')
+    shown = cv2.cvtColor(cv2.VideoCapture(str(tmp_path / "clip.mp4")).read()[1], cv2.COLOR_BGR2RGB)  # it turns them itself
+    for gray in (False, True):
+        read = [image for _, image in Clip.open(tmp_path).frames(gray)]
+        expected = cv2.cvtColor(shown, cv2.COLOR_RGB2GRAY) if gray else shown
+        assert len(read) == 3 and read[0].shape == expected.shape
+        assert np.abs(read[0].astype(int) - expected).mean() < 4
+        cv2.GaussianBlur(read[0], (3, 3), 0)  # it refuses a picture that was only turned on paper
