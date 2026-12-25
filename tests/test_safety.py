@@ -11,8 +11,9 @@ import pytest
 
 from innards import media
 from innards.cli import make_server
-from innards.clip import Clip
+from innards.clip import Clip, mix_down
 from innards.media import ClipError
+from innards.pipeline import run
 
 INFO = {"object": "box", "parts": [{"name": "crank", "centre": [20, 20], "radius": 10}]}
 
@@ -144,6 +145,84 @@ def test_a_playlist_renamed_to_mp4_opens_nothing_else(tmp_path, text):
         watch(clip(tmp_path))
 
 
+def boxes(raw: bytes, at: int, end: int, path: tuple[bytes, ...]):
+    """Where a nested MP4 box starts, given the names on the way to it."""
+    while at < end:
+        size, kind = int.from_bytes(raw[at : at + 4], "big"), raw[at + 4 : at + 8]
+        if kind == path[0]:
+            if len(path) == 1:
+                yield at
+            else:
+                yield from boxes(raw, at + 8, at + size, path[1:])
+        at += size
+
+
+@pytest.fixture
+def sound_tables(tmp_path):
+    """Overwrite the sound track's tables, past each one's size, name and version, without FFmpeg ever opening it."""
+    monster = film(tmp_path / "clip.mp4")
+
+    def write(**values: list[int]):
+        raw = bytearray(monster.read_bytes())
+        for name, numbers in values.items():
+            way = (b"moov", b"trak", b"mdia", b"minf", b"stbl", name.encode())
+            at = list(boxes(raw, 0, len(raw), way))[1] + 12
+            data = b"".join(n.to_bytes(4, "big") for n in numbers)
+            raw[at : at + len(data)] = data
+        monster.write_bytes(raw)
+        return clip(tmp_path)
+
+    return write
+
+
+@pytest.mark.parametrize(
+    "tables",
+    [
+        {"stsz": [1, 100_000_000], "stts": [1, 100_000_000], "stsc": [1, 1, 100_000_000, 1]},
+        {"stsz": [1, 2**32 - 1]},
+        {"stts": [1, 100_000_000]},
+        {"stts": [2**31]},
+        {"stsc": [2**28]},
+        {"stco": [2**30]},
+    ],
+)
+def test_a_tiny_file_that_claims_millions_of_samples(sound_tables, monkeypatch, tables):
+    """FFmpeg makes room for every sample a header claims while it opens the file, so it must never get to open this."""
+    c = sound_tables(**tables)
+    monkeypatch.setattr(media.av, "open", lambda *_, **__: pytest.fail("the file reached FFmpeg"))
+    for read in (lambda: watch(c), c.sound):
+        with pytest.raises(ClipError, match="phone"):
+            read()
+
+
+def test_a_video_in_pieces_could_hide_its_tables(tmp_path):
+    film(tmp_path / "clip.mp4", movflags="frag_keyframe+empty_moov")
+    with pytest.raises(ClipError, match="original"):
+        watch(clip(tmp_path))
+
+
+@pytest.mark.parametrize("tail", [b"\0" * 4, b"\0" * 100, b"written by some app"])
+def test_leftover_bytes_at_the_end_are_harmless(tmp_path, tail):
+    path = film(tmp_path / "clip.mp4")
+    path.write_bytes(path.read_bytes() + tail)
+    assert watch(clip(tmp_path)) == 30
+
+
+@pytest.mark.parametrize("limit, value", [("MAX_SOUND_RATE", 44_100), ("MAX_CHANNELS", 0), ("SOUND_CODECS", ("opus",))])
+def test_sound_no_phone_records(tmp_path, monkeypatch, limit, value):
+    film(tmp_path / "clip.mp4")
+    monkeypatch.setattr(media, limit, value)
+    with pytest.raises(ClipError, match="original file"):
+        clip(tmp_path).sound()
+
+
+def test_sound_that_turns_from_mono_to_stereo():
+    stereo = [av.AudioFrame.from_ndarray(np.zeros((n, 1024), np.float32), format="fltp", layout=l) for n, l in ((1, "mono"), (2, "stereo"))]
+    for i, chunk in enumerate(stereo):
+        chunk.sample_rate, chunk.pts = 48000, i * 1024
+    assert len(mix_down(stereo)[0]) == 2048
+
+
 def test_a_format_phones_do_not_make(tmp_path):
     film(tmp_path / "clip.mp4", codec="mpeg4")
     with pytest.raises(ClipError, match="H.264 or HEVC"):
@@ -182,6 +261,9 @@ BAD = {
     "radius": {"parts": [{**PART, "radius": 1_000_000}]},
     "radius negative": {"parts": [{**PART, "radius": -3}]},
     "kind": {"parts": [{**PART, "kind": "wobble"}]},
+    "slow_motion huge": {"slow_motion": 10**400},
+    "centre huge": {"parts": [{**PART, "centre": [10**400, 0]}]},
+    "object broken": {"object": "\ud800"},
     "colour": {"parts": [{**PART, "colour": "red"}]},
 }
 
@@ -193,11 +275,22 @@ def test_a_wrong_value_in_clip_json_names_the_field(tmp_path, case):
         clip(tmp_path, {**INFO, **bad} if isinstance(bad, dict) else bad)
 
 
-@pytest.mark.parametrize("text", ["", "{", "[" * 50_000, '{"object": "x", "notes": "' + "y" * 200_000 + '"}'])
+@pytest.mark.parametrize("text", ["", "{", "[" * 50_000, '{"object": "x", "slow_motion": ' + "1" * 5000 + "}", '{"object": "x", "notes": "' + "y" * 200_000 + '"}'])
 def test_clip_json_that_is_not_readable(tmp_path, text):
     (tmp_path / "clip.json").write_text(text)
     with pytest.raises(ClipError, match="clip.json"):
         Clip.open(tmp_path)
+
+
+def test_clip_json_saved_by_notepad(tmp_path):
+    (tmp_path / "clip.json").write_text(json.dumps(INFO), encoding="utf-8-sig")
+    assert Clip.open(tmp_path).info.object == "box"
+
+
+@pytest.mark.parametrize("parts", [[], [PART], [{**PART, "name": "gear"}, PART]])
+def test_a_clip_that_does_not_mark_both_ends(tmp_path, parts):
+    with pytest.raises(ClipError, match="output"):
+        run([clip(tmp_path, {**INFO, "parts": parts})], tmp_path / "out")
 
 
 def test_strange_names_survive_as_plain_text(tmp_path):
@@ -290,6 +383,11 @@ def test_other_sites_cannot_frame_or_read_it(get):
         assert head["x-content-type-options"] == "nosniff"
         assert head["cross-origin-resource-policy"] == "same-origin"
         assert "access-control-allow-origin" not in head
+
+
+def test_two_viewers_cannot_share_a_port(get, tmp_path):
+    with pytest.raises(ClipError, match="--port"):
+        make_server(tmp_path, port=get[1].server_port, page=tmp_path)
 
 
 def test_the_server_only_reads(get):

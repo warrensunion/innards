@@ -11,11 +11,10 @@ Times are seconds from the first video frame, using the file's own timestamps, n
 from __future__ import annotations
 
 import json
-import math
 import re
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
-from typing import Iterator, Literal, get_args
+from typing import Iterable, Iterator, Literal, get_args
 
 import av
 import numpy as np
@@ -96,17 +95,26 @@ class Clip:
         with open_media(self.media) as f:
             video = f.streams.video[0] if f.streams.video else None
             video_start = float((video.start_time or 0) * video.time_base) if video else 0.0
-            first, rate, chunks, to_mono = None, 0, [], None
-            for frame in sound_frames(f):
-                if to_mono is None:
-                    first, rate = frame.time or 0.0, frame.sample_rate
-                    to_mono = av.AudioResampler(format="flt", layout="mono", rate=rate)
-                chunks += [r.to_ndarray()[0] for r in to_mono.resample(frame)]
-            if to_mono is None:
-                raise ClipError("This clip has no sound. Film it again with the microphone on.")
-            chunks += [r.to_ndarray()[0] for r in to_mono.resample(None)]
+            samples, rate, first = mix_down(sound_frames(f))
         slow = self.info.slow_audio
-        return Sound(np.concatenate(chunks).astype(np.float32, copy=False), rate * slow, (first - video_start) / slow)
+        return Sound(samples, rate * slow, (first - video_start) / slow)
+
+
+def mix_down(frames: Iterable[av.AudioFrame]) -> tuple[np.ndarray, int, float]:
+    """One channel of samples, their rate, and the time of the first. A phone can switch from mono to stereo mid-clip."""
+    chunks, rate, first, kind, to_mono = [], 0, 0.0, None, None
+    for frame in frames:
+        if kind is None:
+            rate, first = frame.sample_rate, frame.time or 0.0
+        if kind != (frame.format.name, frame.layout.name, frame.sample_rate):
+            chunks += to_mono.resample(None) if to_mono else []
+            kind = frame.format.name, frame.layout.name, frame.sample_rate
+            to_mono = av.AudioResampler(format="flt", layout="mono", rate=rate)
+        chunks += to_mono.resample(frame)
+    if to_mono is None:
+        raise ClipError("This clip has no sound. Film it again with the microphone on.")
+    chunks += to_mono.resample(None)
+    return np.concatenate([c.to_ndarray()[0] for c in chunks]).astype(np.float32, copy=False), rate, first
 
 
 def read_info(path: Path) -> ClipInfo:
@@ -114,16 +122,18 @@ def read_info(path: Path) -> ClipInfo:
     try:
         if path.stat().st_size > MAX_INFO_BYTES:
             raise ClipError(f"clip.json is too big (at most {MAX_INFO_BYTES // 1000} KB).")
-        raw = json.loads(path.read_text(encoding="utf-8"))
+        raw = json.loads(path.read_text(encoding="utf-8-sig"))  # Notepad adds a mark at the start
     except FileNotFoundError:
         raise ClipError(f"There is no clip.json in {path.parent}.") from None
-    except (UnicodeDecodeError, json.JSONDecodeError, RecursionError) as e:
+    except ClipError:
+        raise
+    except (ValueError, RecursionError, OSError) as e:
         raise ClipError("clip.json can't be read. It has to be plain JSON.") from e
     raw = _fields("clip.json", raw, ClipInfo)
     checks = {
         "object": lambda v: _text(v, 200),
         "action": lambda v: v in get_args(Action),
-        "parts": lambda v: isinstance(v, list) and len(v) <= 20,
+        "parts": lambda v: isinstance(v, list) and len(v) <= 8,
         "synthetic": lambda v: isinstance(v, bool),
         "use": lambda v: v in ("fit", "score"),
         "slow_motion": lambda v: _number(v, 0.1, 100),
@@ -172,8 +182,9 @@ def _check(where: str, raw: dict, checks: dict) -> None:
 
 
 def _text(value, longest: int) -> bool:
-    return isinstance(value, str) and len(value) <= longest
+    broken = isinstance(value, str) and any("\ud800" <= c <= "\udfff" for c in value)  # half of a character
+    return isinstance(value, str) and len(value) <= longest and not broken
 
 
 def _number(value, low: float, high: float) -> bool:
-    return type(value) in (int, float) and math.isfinite(value) and low <= value <= high
+    return type(value) in (int, float) and low <= value <= high  # never true for NaN

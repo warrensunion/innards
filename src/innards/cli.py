@@ -129,7 +129,10 @@ class _Handler(SimpleHTTPRequestHandler):
     def send_head(self):
         # A web page can point its own domain name at 127.0.0.1 and read the answers. Its name gives it away.
         port = self.server.server_port
-        if self.headers.get("Host") not in (f"127.0.0.1:{port}", f"localhost:{port}"):
+        host = self.headers.get("Host", "")
+        if port == 80 and ":" not in host:
+            host += ":80"  # browsers leave out the usual port
+        if host not in (f"127.0.0.1:{port}", f"localhost:{port}"):
             return self.send_error(403)
         if self.path.split("?")[0] not in self.files:
             return self.send_error(404)
@@ -153,9 +156,16 @@ class _Handler(SimpleHTTPRequestHandler):
         pass
 
 
+class _Server(ThreadingHTTPServer):
+    allow_reuse_address = False  # on Windows, reuse lets two viewers share a port and answer in turns
+
+
 def make_server(run_folder: Path, port: int = 8765, page: Path = VIEWER / "dist") -> ThreadingHTTPServer:
     """Listens on this computer only."""
-    return ThreadingHTTPServer(("127.0.0.1", port), partial(_Handler, run_folder=run_folder.resolve(), page=page))
+    try:
+        return _Server(("127.0.0.1", port), partial(_Handler, run_folder=run_folder.resolve(), page=page))
+    except OSError as e:
+        raise ClipError(f"Port {port} is in use, maybe by another viewer. Close that one, or add --port {port + 1}.") from e
 
 
 def _newest_run() -> Path:

@@ -7,6 +7,7 @@ from pathlib import Path
 from . import stages
 from .clip import Clip
 from .evidence import Evidence
+from .media import ClipError
 from .posterior import Posterior
 
 
@@ -23,6 +24,10 @@ def run(clips: list[Clip], out: Path) -> Posterior:
     scoring = [c.folder.name for c in clips if c.info.use == "score"]
     if scoring:
         raise ValueError(f"these clips are kept for scoring and can't be fitted on: {scoring}")
+    for c in clips:
+        missing = {"crank", "output"} - {p.name for p in c.info.parts if p.kind == "rotation"}
+        if missing:
+            raise ClipError(f"clip.json in {c.folder} has to say where the crank and the output are. Missing: {', '.join(sorted(missing))}.")
     out.mkdir(parents=True, exist_ok=True)
     evidence = [observe(c) for c in clips]
     for e in evidence:
