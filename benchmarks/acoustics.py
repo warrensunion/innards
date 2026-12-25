@@ -232,13 +232,15 @@ def measured_gain(most_db: float, seed: int) -> float:
 
 
 def measured_unevenness(unevenness: float, seed: int) -> float:
-    """How much the knocks of 45 teeth differ, each averaged over all 16 teeth it meets. Taken before the phone, whose
+    """How much the knocks of 48 teeth differ, each averaged over all 17 teeth it meets. Taken before the phone, whose
     limiter flattens the hardest knocks of a machine this slow."""
-    m = wheels(45, 16)
-    t, x = cranked(32, 0.5)
+    m, slot = wheels(48, 17), 2000  # samples from one tooth to the next at half a turn a second, a whole number
+    t, x = cranked(34, 0.5)
     voice = replace(Voice.plain(seed), hum_db=-200, spacing=0.0)
-    sound = np.abs(alone(m, t, m.motion(x), replace(DRY, unevenness=unevenness), voice, seed, seed, 32 * RATE)[0])
-    each = sound[: len(sound) // (45 * 16) * 45 * 16].reshape(16, 45, -1).max(axis=2).mean(axis=0)
+    sound = np.abs(alone(m, t, m.motion(x), replace(DRY, unevenness=unevenness), voice, seed, seed, 34 * RATE)[0])
+    knock = int(sound.reshape(-1, slot).mean(axis=0).argmax())
+    sound = np.roll(sound, RATE // 200 - knock)  # cut 5 ms before each knock, or one tooth's ring counts for the next
+    each = sound.reshape(17, 48, slot).max(axis=2).mean(axis=0)
     return float(each.std(ddof=1) / each.mean())
 
 
