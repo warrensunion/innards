@@ -35,6 +35,7 @@ This draws 20 of the new synthetic machines, from easy to nasty: planetary sets,
 ## New since December 23
 
 - **Clips of every kind of machine** ([job 01](swarm/results/01-generator.md)). They replace the simple ones once job 03 can follow a part behind a hand.
+- **Sound for every kind of machine** ([job 02](swarm/results/02-sound.md)): gears off centre, planetary sets, chains, clutches, a ringing case, and a phone's noise suppressor and compression. The new clips have it, and the simple ones keep the simple sound. It shows where today's version breaks. With one gear slightly off centre, it goes from 16 right of 20 to 2 (synthetic). The sound hasn't been compared with a real gear yet.
 - **Clear messages for clips it can't use.** It says what's wrong and what to film, where it used to crash or make up an answer. It also refuses to write results into a folder that holds a clip.
 - **Clips it shouldn't combine are refused:** the same video twice, or clips that contradict each other, such as a bike filmed in two gears. Both made it far too sure.
 - **Films that a phone stored on their side, upside down or mirrored** are read the way a player shows them, checked against ffmpeg on small synthetic films. No real phone file has been tried.
@@ -86,7 +87,7 @@ Shaft angles from video are within 0.1 to 0.3° on clean synthetic clips.
 ## Not done
 
 - Tilted, shaky or blurred video, and rolling shutter
-- Realistic gear noise, and what a phone does to sound
+- Reading gears off centre, uneven teeth, late sound and loud rooms. The new sound can make them, and today's version mostly fails on the first three.
 - Belts, planetary sets, linkages, clutches and more than two meshes. The types exist, but nothing finds them.
 - Friction and play from noisy clips. The simple versions only have tests on clean ones, and the demos use default values for both.
 - A recommendation for the next clip that has been tested. The simple version only picks from a short list.
