@@ -4,6 +4,8 @@ This is what people will see first: the clip on one side, the machine's insides 
 
 **Your files:** everything in `viewer/`.
 
+**Read:** the design in [notes/09-viewer.md](notes/09-viewer.md) first, with the lead's decisions at the top.
+
 **Build**
 - Clip and twin side by side, in step. The twin's crank follows the angle tracked in the clip, and scrubbing the video moves both.
 - X-ray that reads clearly: the case fades, hidden gears stay solid, and each gear shows its tooth count.
@@ -16,7 +18,7 @@ This is what people will see first: the clip on one side, the machine's insides 
 - A phone-sized layout, and reduced motion respected.
 - A build that also works as static files from any folder, for the portfolio.
 
-It's built with TypeScript, three.js and the official MuJoCo package for browsers. Keep the simulation there, so what turns is the real twin. Clip angles and advice aren't served yet. Ask the lead to add what you need to the run folder, and use a hand-made file until then.
+It's built with TypeScript, three.js and the official MuJoCo package for browsers. Keep the simulation there, so what turns is the real twin. Clip angles, measurements and advice are in `view.json`. If you need more in the run folder, ask the lead, and use a hand-made file until then.
 
 **Done when**
 - One and two meshes, a planetary set, a clutch and a crank-slider each load and turn. Write their `twin.json` by hand until job 08 is done.

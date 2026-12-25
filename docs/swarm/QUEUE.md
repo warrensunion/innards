@@ -14,6 +14,7 @@ Started at 4:25pm on December 24.
 - **Clips that contradict each other are refused.** Two clips of different machines, or of a bike in two gears, were averaged, and got 95% and 98% odds on gears that fitted neither (synthetic).
 - **A results folder holds one run only.** A second machine run into the same folder could show the first one's twin.
 - **A film that the phone stored on its side is read upright.** Before, a click on the crank would have pointed somewhere else and the clip would have been refused.
+- **Two faults in the viewer:** you couldn't skip through a clip, and a twin with one gear inside another got stuck.
 - **The benchmark can't score old clips as new ones.** You can delete the 187 MB of older clips in `data/bench/`.
 - **The research check:** 41 of 45 claims from sources held, and nothing breaks the design. The wrong numbers are corrected in [RESEARCH.md](../RESEARCH.md).
 
@@ -62,8 +63,8 @@ Started at 4:25pm on December 24.
 | 4 | [02 Sound](02-sound.md) | Kind synthetic sound would make every score meaningless | `src/innards/acoustics/`, its test and benchmark | In the job file | **Running** |
 | 5 | [03 Video](03-video.md) | Real clips are tilted and shaky. Also most of the running time | `src/innards/video/`, its test and benchmark | In the job file | Ready, with a [design](notes/03-video.md) |
 | 6 | [05 Search](05-search.md) | Finds only four layouts today | `src/innards/search/`, its test and benchmark | In the job file | Ready, with a [design](notes/05-search.md). Its play allowance goes in before 03's tracker |
-| 7 | [08 Twin](08-twin.md) | The twin gets the ratio right and little else | `src/innards/twin/`, its test and benchmark | In the job file | Ready |
-| 8 | [09 Viewer](09-viewer.md) | What people see first | `viewer/` | In the job file, at 60 fps | Ready |
+| 7 | [08 Twin](08-twin.md) | The twin gets the ratio right and little else | `src/innards/twin/`, its test and benchmark | In the job file | Ready, with a [design](notes/08-twin.md) |
+| 8 | [09 Viewer](09-viewer.md) | What people see first | `viewer/` | In the job file, at 60 fps | Ready, with a [design](notes/09-viewer.md) |
 | 9 | [07 Next clip](07-next-clip.md) | The part nobody else has done | `src/innards/nextclip/`, its test and benchmark | In the job file | After 2 and 3 |
 | 10 | [10 Red team](10-red-team.md), then fix what it finds | Finds what would embarrass the write-up | `tests/test_attacks.py`, `benchmarks/attacks.py` | Every real problem has a failing test, then a passing one | After 1 to 9 |
 | 11 | [11 Benchmark](11-benchmark.md) (milestone 2) | One command that says how good this is | `benchmarks/score.py`, its test, `docs/BENCHMARK.md` | Hundreds of machines over five levels, one command, and a block of seeds nobody has tuned on | Ready |
