@@ -1,4 +1,5 @@
 import json
+from dataclasses import replace
 
 import numpy as np
 import pytest
@@ -43,6 +44,44 @@ def test_parallelogram_four_bar_copies_its_input():
     m = Mechanism((CRANK, OUT), (Linkage("crank", "output", (0.05, 0.02, 0.05, 0.02), "four_bar"),))
     theta = np.linspace(0.2, 2.8, 50)
     assert np.ptp(m.motion(theta)["output"] - theta) == pytest.approx(0, abs=1e-9)
+
+
+def test_a_four_bar_goes_together_two_ways():
+    """Mirror the linkage in the line between its pivots, and turn it backwards: the other one's motion, mirrored."""
+    four_bar = lambda **how: Mechanism((CRANK, OUT), (Linkage("crank", "output", (0.06, 0.02, 0.055, 0.04), "four_bar", **how),))
+    theta = np.linspace(-7, 7, 200)
+    one, other = (four_bar(branch=b).motion(b * theta)["output"] for b in (-1, 1))
+    assert np.ptp(other + one) == pytest.approx(0, abs=1e-9)
+    just = lambda phase: float(four_bar(phase=phase).motion(0.0)["output"])
+    assert just(-1e-6) == pytest.approx(just(1e-6), abs=1e-5)  # it used to jump by a whole turn here
+
+
+def test_a_slider_whose_rod_is_too_short_is_refused():
+    with pytest.raises(ValueError, match="too short"):
+        Mechanism((CRANK, OUT), (Linkage("crank", "output", (0.05, 0.02, 0.0)),)).motion(np.linspace(0, 6, 9))
+
+
+def test_gears_in_front_of_a_linkage_still_have_tones():
+    link = Linkage("s1", "output", (0.02, 0.07, 0.0))
+    m = Mechanism((CRANK, MID, OUT), (Mesh("crank", "s1", 20, 40), link))
+    assert m.steady() == {"crank": 1, "s1": -0.5}
+    assert m.mesh_orders() == [(0, 20)]
+    after = Mechanism((CRANK, MID, OUT), (replace(link, a="crank", b="s1", kind="four_bar", lengths=(0.06, 0.02, 0.055, 0.04)), Mesh("s1", "output", 20, 40)))
+    assert after.steady() == {"crank": 1} and after.mesh_orders() == []  # those teeth rock, so no tone keeps one pitch
+
+
+def test_a_belt_can_be_crossed_slip_and_have_any_size():
+    ratio = lambda **how: Mechanism((CRANK, OUT), (Mesh("crank", "output", 31.5, 21.0, "belt", **how),)).speeds()["output"]
+    assert (ratio(), ratio(crossed=True), ratio(slip=0.02)) == pytest.approx((1.5, -1.5, 1.47))
+
+
+@pytest.mark.parametrize("wrong", [
+    dict(teeth_a=31.5), dict(teeth_a=0), dict(slip=0.01), dict(crossed=True), dict(kind="friction", crossed=True),
+    dict(kind="belt", slip=1.0), dict(kind="belt", teeth_b=-3),
+])
+def test_a_mesh_that_can_not_exist_is_refused(wrong):
+    with pytest.raises(ValueError):
+        Mesh(**{"a": "crank", "b": "output", "teeth_a": 30, "teeth_b": 20} | wrong)
 
 
 def test_clutch_carries_one_way_only():

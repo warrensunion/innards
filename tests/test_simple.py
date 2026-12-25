@@ -12,7 +12,7 @@ from innards.evidence import AngleTrack, Evidence, OrderSpectrum
 from innards.mechanism import Mechanism, Mesh, Shaft
 from innards.media import ClipError
 from innards.inference import infer
-from innards.posterior import Hypothesis, Posterior
+from innards.posterior import Candidate, Hypothesis, Posterior
 from innards.simple.advise import advise
 from innards.simple.dynamics import measure_dynamics
 from innards.simple.generate import one_mesh, simulate, two_mesh
@@ -20,6 +20,7 @@ from innards.simple.listen import listen
 from innards.simple.mjcf import to_mjcf
 from innards.simple.search import combined_ratio, measure_ratio
 from innards.simple.twin import build
+from innards.simple.weigh import weigh
 
 DRIFT = np.radians(0.5)
 
@@ -133,6 +134,14 @@ def test_play_and_friction_are_measured():
     e = measure_dynamics(Evidence("c", "coast", (AngleTrack("crank", t, angle, noise),)))
     assert e.coast_viscous.value == pytest.approx(0.4, rel=0.15)
     assert e.coast_coulomb.value == pytest.approx(2.0, rel=0.15)
+
+
+def test_odds_that_the_search_worked_out_replace_the_plain_ratio():
+    """A slipping belt fits tracks that its own ratio doesn't, and only the search knows by how much."""
+    e = steady(one_mesh(20, 60))
+    far = Candidate(one_mesh(20, 50), 0.0)
+    assert weigh([far], [e]).none_of_these > 0.99
+    assert weigh([replace(far, log_tracks=3.0)], [replace(e, spectra=())]).none_of_these < 0.01
 
 
 def test_advice_promises_nothing_for_a_tie_that_no_clip_can_break_yet():

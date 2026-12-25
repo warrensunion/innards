@@ -15,6 +15,9 @@ class Candidate:
 
     mechanism: Mechanism
     log_prior: float
+    # How well it fits the tracks, when the search has worked that out, with its play, slip or lengths averaged over: the
+    # log density of the ratio that was measured. None leaves that to weigh, which compares the two ratios.
+    log_tracks: float | None = None
 
 
 @dataclass(frozen=True)

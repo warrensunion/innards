@@ -26,7 +26,9 @@ def weigh(candidates: list[Candidate], evidence: list[Evidence]) -> Posterior:
         tones = tuple(sorted({round(order, 6) for _, order in c.mechanism.mesh_orders()}))
         if tones not in heard:
             heard[tones] = sound([{"crank": o, "output": o / speed["output"]} for o in tones])
-        fit = -0.5 * ((output - ratio) / sigma) ** 2 - np.log(sigma * np.sqrt(2 * np.pi))
+        fit = c.log_tracks
+        if fit is None:
+            fit = -0.5 * ((output - ratio) / sigma) ** 2 - np.log(sigma * np.sqrt(2 * np.pi))
         logs.append(np.log(1 - PRIOR_NONE) + c.log_prior + fit + heard[tones])
         looks.append((round(output, 6), tones))
     logs = np.array([*logs, np.log(PRIOR_NONE / (2 * MAX_RATIO))])
