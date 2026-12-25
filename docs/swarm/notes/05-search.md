@@ -3,6 +3,9 @@
 Written before the job by a helper that only read. Treat it as a starting point: change what turns out wrong, and say so in your results.
 
 **Decisions from the lead**
+- **New on `main`:** `Candidate.log_tracks`. Set it when you've worked out how well a candidate fits the tracks, with play averaged over, and `weigh` uses it in place of its own comparison of ratios. It's the log density of the measured ratio, so it stays comparable with "none of these".
+- **Belts:** one entry per layout, with sizes that give the fitted ratio, not one per pair of whole numbers. `Mesh` takes any size for a belt, `crossed`, and `slip`. Slip stays 0 until job 15.
+- **Gears in front of a linkage** now have tones, so `mesh_orders` no longer raises. `speeds` still does, so use `steady`. Linkages still wait for job 17.
 - **Order:** do section 6's first two measurements before writing the search. Play and clutches decide how the ratio is judged, and everything else rests on that.
 - **Odds of a ratio:** export your chance of a ratio as a function of the evidence. When you land, the lead makes `simple/weigh.py` use it. Give the exact lines. Until then its own narrow error stays, and so does the simple tracker's drift.
 - **What got left out:** `Found(list)` with `left_out` and `warnings` is fine. Define it in your own folder and give the lead the lines for `posterior.py` and `pipeline.py`. Count only what the evidence still allows: a linkage can't turn an output steadily, so its share must not set off the warning on every clip.

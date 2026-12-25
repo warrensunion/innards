@@ -99,7 +99,8 @@ def describe(m: Mechanism) -> str:
     parts = []
     for c in m.couplings:
         if isinstance(c, Mesh):
-            parts.append(f"{c.a} {c.teeth_a} : {c.teeth_b} {c.b}" + ("" if c.kind == "external" else f" ({c.kind})"))
+            kind = "crossed belt" if c.crossed else c.kind
+            parts.append(f"{c.a} {c.teeth_a} : {c.teeth_b} {c.b}" + ("" if kind == "external" else f" ({kind})"))
         else:
             parts.append(str(c))
     return ", ".join(parts)

@@ -73,9 +73,9 @@ Started at 4:25pm on December 24.
 | 12 | [12 Speed](12-speed.md) | Half of today's time per clip | `src/innards/pipeline.py`, `src/innards/cache.py`, `benchmarks/speed.py` | CPU time per clip halved, and `--compare` finds the answers identical | Brief ready, baseline measured. After 03, which may replace the slow part |
 | 13 | ~~[13 Safety](13-safety.md)~~ | A phone clip is an untrusted file | `src/innards/media.py`, `mp4.py`, `clip.py`, `cli.py`, `tests/test_safety.py` | Limits, each with a test that attacks it | **Done**, [results](results/13-safety.md) |
 | 14 | [14 Real clips](14-real-clips.md) | Nothing has met a real machine yet | `src/innards/intake.py`, its test, `docs/FILMING.md` | A drop folder, phone formats, changing frame rates, clear errors, and a one-page filming guide for a bike and a hand-cranked gearbox | Ready, with a [design](notes/14-real-clips.md) |
-| 15 | [15 Belts](15-belts.md) | No tone to count, and easy to mistake for gears | `benchmarks/belts.py`, its test, and the stages, for belts only | In the job file | Brief ready, after 11 |
-| 16 | [16 Planetary sets](16-planetary.md) | The strongest tone gives the wrong count for 72% of them (our calculation) | `benchmarks/planetary.py`, its test, and the stages, for these only | In the job file | Brief ready, after 15 |
-| 17 | [17 Linkages](17-linkages.md) | The kickoff wants a real one | `benchmarks/linkages.py`, its test, and the stages, for these only | In the job file | Brief ready, after 16 |
+| 15 | [15 Belts](15-belts.md) | No tone to count, and easy to mistake for gears | `benchmarks/belts.py`, its test, and the stages, for belts only | In the job file | Ready, with a [design](notes/15-to-17.md), after 11 |
+| 16 | [16 Planetary sets](16-planetary.md) | The strongest tone gives the wrong count for 72% of them (our calculation) | `benchmarks/planetary.py`, its test, and the stages, for these only | In the job file | Ready, with a [design](notes/15-to-17.md), after 15 |
+| 17 | [17 Linkages](17-linkages.md) | The kickoff wants a real one | `benchmarks/linkages.py`, its test, and the stages, for these only | In the job file | Ready, with a [design](notes/15-to-17.md), after 16 |
 
 ## Targets
 

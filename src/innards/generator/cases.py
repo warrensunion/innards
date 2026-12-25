@@ -6,6 +6,7 @@ insides of a salad spinner, an egg beater and a bike. 5 linkages, with everythin
 
 from __future__ import annotations
 
+from dataclasses import replace
 
 import numpy as np
 
@@ -32,8 +33,16 @@ def random_case(seed: int, level: int, action: str | None = None, take: int = 0)
     streams = np.random.SeedSequence([seed, level]).spawn(2 + take)
     machine, filming = np.random.default_rng(streams[0]), np.random.default_rng(streams[1 + take])
     m = _machine(machine, level)
-    shot = _shot(filming, m, action)
-    return m, shot, _camera(filming, m, level, shot.seconds), _recording(filming, level)
+    shot, camera, recording = _filming(filming, m, level, action)
+    if take or action:  # how uneven the teeth are belongs to the machine, so it's always the first take's
+        first = _filming(np.random.default_rng(streams[1]), m, level, None)[2]
+        recording = replace(recording, unevenness=first.unevenness)
+    return m, shot, camera, recording
+
+
+def _filming(rng: np.random.Generator, m: Mechanism, level: int, action: str | None) -> tuple[Shot, Camera, Recording]:
+    shot = _shot(rng, m, action)
+    return shot, _camera(rng, m, level, shot.seconds), _recording(rng, level)
 
 
 def _machine(rng: np.random.Generator, level: int) -> Mechanism:

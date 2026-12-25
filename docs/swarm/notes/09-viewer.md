@@ -3,6 +3,7 @@
 Written before the job by a helper that only read. Treat it as a starting point: change what turns out wrong, and say so in your results.
 
 **Decisions from the lead**
+- **`twin.json` will have `pulleys`** for belts and friction wheels, and `slide` on a shaft that slides. Both are in `docs/SPEC.md`. Draw a pulley without teeth.
 - **Done on `main`:** the server sends parts of a film, so scrubbing works, seen in Edge. The page is built again when its source changes. A run's files win over the page's. The pipeline writes `view.json`.
 - **Formats** are in `docs/SPEC.md`: `view.json`, the keys job 08 will add to `twin.json`, and how to let go of the crank. Read which actuator group `hand` is in, and never assume it.
 - **Alternatives** swap in place, as section 1 says. Each brings its own model as text in `twin.json`. Until job 08 writes those, use hand-made ones. When an alternative has no model, list it and say it can't be shown yet.
