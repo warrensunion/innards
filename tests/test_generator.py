@@ -282,16 +282,17 @@ def test_a_tracker_that_never_saw_this_code_reads_the_true_angles(uneven, tmp_pa
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("level, seed", [(3, 2), (3, 20), (4, 0), (4, 4), (4, 6), (5, 1), (5, 5)])
+@pytest.mark.parametrize("level, seed", [(3, 2), (3, 6), (3, 11), (3, 20), (4, 0), (4, 4), (4, 6), (5, 1), (5, 5)])
 def test_every_kind_of_machine_makes_a_clip(level, seed, tmp_path):
-    """Crowns, belts, planetary sets, a salad spinner, a bike, a slide and a four-bar, filmed as badly as the level says."""
+    """Crowns of both kinds, a side output, belts, planetary sets, a salad spinner, a bike, a slide and a four-bar, filmed as badly as the level says."""
     from innards.clip import Clip
     from innards.generator import make_clip, random_case
 
     m, shot, camera, recording = random_case(seed, level)
     make_clip(m, tmp_path, replace(shot, seconds=1.0), camera, recording, seed)
     clip, truth = Clip.open(tmp_path), json.loads((tmp_path / "truth.json").read_text())
-    assert sum(1 for _ in clip.frames(gray=True)) == shot.fps
+    assert sum(1 for _ in clip.frames(gray=True)) == len(truth["t"])
+    assert 20 <= len(truth["t"]) <= shot.fps  # some go missing, and a phone may slow to 24 a second
     assert Mechanism.from_json(truth["mechanism"]) == m and truth["fits"]
     assert clip.sound().samples.std() > 0.01
     for p in clip.info.parts:

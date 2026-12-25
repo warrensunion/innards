@@ -42,8 +42,7 @@ def sheet(seed: int, count: int) -> None:
         level = 1 + i * 5 // count
         m, shot, camera, recording = random_case(seed + i, level)
         folder = DATA / f"{seed + i:05d}-{level}"
-        if not (folder / "truth.json").exists():
-            make_clip(m, folder, replace(shot, seconds=4.0), camera, recording, seed + i)
+        make_clip(m, folder, replace(shot, seconds=4.0), camera, recording, seed + i)  # always, so it shows today's code
         clip = Clip.open(folder)
         frame = next(f for t, f in clip.frames() if t >= 2.0).copy()
         for p in clip.info.parts:
