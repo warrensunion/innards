@@ -4,16 +4,16 @@
 
 An earlier freeze, `74d36c6`, was withdrawn before it had read any seed. A review found that the hidden wheel's background left out half of some harmonics, which made false wheels.
 
-**What works:** `PYTHONPATH=src python benchmarks/audio.py whole --seed 600 --clips 30`, filmed clips with the sound shifted by up to 60 ms
+**What works:** `PYTHONPATH=src python benchmarks/audio.py whole --seed 840 --clips 30`, filmed clips with the sound shifted by up to 60 ms, at `296817e`
 
 | 30 filmed clips | new | simple | simple, told the delay |
 |---|---|---|---|
-| Every mesh right | 27 | 15 | 27 |
-| Meshes right, of 43 | 40 | 25 | 40 |
-| Half / double / off by one / another number | 0 / 1 / 0 / 2 | 1 / 1 / 13 / 3 | 1 / 1 / 0 / 1 |
+| Every mesh right | 27 | 12 | 26 |
+| Meshes right, of 43 | 39 | 18 | 39 |
+| Half / double / off by one / another number | 1 / 0 / 0 / 3 | 0 / 0 / 12 / 13 | 1 / 0 / 1 / 2 |
 
-- **27 of 30 is 90%, under the target of 95%.** That run used `882b44f`.
-- Nearly all of the gain is from finding the delay: reported in 29 of 30, worst error 1.2 ms.
+- **27 of 30 is 90%, under the target of 95%.** Seeds 600 to 629 gave 27 of 30 too, at `882b44f`.
+- Nearly all of the gain is from finding the delay: reported in 29 of 30, median error 0.4 ms, worst 2.6, never over twice the stated error. The same with no shift.
 - At 5 crank turns a second, every mesh was right in 22 of 24 clips (seeds 140 to 163).
 
 **Ties broken by the hidden shaft's rhythm,** rightly / wrongly, of 20 machines in each cell. "Before" is the code and scoring at `6d87039`. The new rule was chosen on these machines (520 to 539), so they don't test it.
@@ -31,14 +31,15 @@ An earlier freeze, `74d36c6`, was withdrawn before it had read any seed. A revie
 - With no hidden shaft, 1 of 40 clips named a wheel at 20 to 1, about what 20 to 1 allows.
 
 **What doesn't work, or isn't known**
-- With no shift applied, one delay of 30 was 7.1 ms wrong with a stated error of 2.2 (clip 603). Its hand speeds up almost only once and twice a turn, which looks just like an angle error. The stated error now allows for that, so no delay is reported there. The allowance, 0.02 degrees, was fitted to tuning clips that include this one.
-- Time for 10 seconds of sound was 3.9 s by the clock (median), over the target of 3. One clip took about 1.4 s of processor time per 10 s, so a busy laptop may be the reason. The benchmark now records both.
+- With no shift applied, one delay of 30 was 7.1 ms wrong with a stated error of 2.2 (clip 603). Its hand speeds up almost only once and twice a turn, which looks just like an angle error. The stated error now allows for that, so no delay is reported there. The allowance, 0.02 degrees, was fitted to tuning clips that include this one, and held on the 30 above.
+- Time for 10 seconds of sound was 3.4 s by the clock (median, worst 10.9), over the target of 3. Other programs were running. Processor time was 1.7 s, worst 3.9.
+- In 1 of 10 meshes whose hidden wheel the tones already settle, the rhythm named another wheel at 20 to 1. It must never overrule the tones.
 - After an abrupt stop, the delay was 4 ms off with a stated error of 1.2 ms.
 - The level of empty orders drifts by 2 dB from 6 to 150 turns.
 - `fast` skips machines whose output turns more than 3 times per crank turn, 13% of them.
 - Counting separate clicks was worse than order spectra at every speed, so nothing uses it.
 - One wheel can be heard beside one that's too even. The chances of that (0.2) and of a whole shaft staying silent (0.3) are guesses from how small gears are made, not measured.
-- Not tested: real recordings, and what this adds to job 06's own hidden-shaft lines since these fixes.
+- Not tested: real recordings, the more realistic sound now on `main`, and what this adds to job 06's own hidden-shaft lines since these fixes.
 - Tried and dropped: letting each beat drift in proportion to its size, and taking out the other mesh's leak by its measured strengths.
 - Most tests were written after the code. Many quick checks ran without the lock and add up to well over two minutes.
 
