@@ -1,12 +1,12 @@
 # 01 Generator
 
-Every number here is synthetic. **Not final:** the runs on seeds from 1300 are waiting for the heavy-job lock. The code was frozen at `04a1deb` after a review, tuned on seeds below 1000, and is to be reported once on seeds from 1300. An earlier version ran on seeds 1100 to 1299. The review then changed the simulator, so those numbers are void and aren't shown. Commands need `PYTHONPATH=src` and the project's `.venv`.
+Every number here is synthetic. **Not final:** the runs on seeds from 1300 are waiting for the heavy-job lock. The generator was frozen at `04a1deb` after a review (`147dc32` only changes tests and the contact sheet), tuned on seeds below 1000, and is to be reported once on seeds from 1300. An earlier version ran on seeds 1100 to 1299. The review then changed the simulator, so those numbers are void and aren't shown. Commands need `PYTHONPATH=src` and the project's `.venv`.
 
 **What works**
 - `random_case(seed, level)` draws machines at five levels, and `make_clip` films all six actions with a hand, play, friction and every `Camera` field. `python benchmarks/generator.py sheet` draws 20 of them.
 - Couplings are solved exactly at each step, not as springs. The simulator is our own, not MuJoCo, so a twin isn't scored against its own physics engine.
-- (to come)
-- All 268 fast tests in the repo pass on the frozen code, (to come).
+- A shaft nobody can see is in all level 3 machines, 88% of level 4 and 92% of level 5 (300 tuning seeds each, before crown pairs that reverse were added). `motion` prints the count.
+- Tests: all 268 fast ones in the repo passed on `04a1deb`. Of the 16 slow ones, 14 passed. The other two still expected every frame, though clips now drop some on purpose. With that corrected they pass, along with two new ones.
 
 | Check, after `benchmarks/generator.py` | Target | This version | Simple version |
 |---|---|---|---|
