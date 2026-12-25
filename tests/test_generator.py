@@ -553,3 +553,20 @@ def test_the_case_does_not_give_away_the_gears():
     assert np.min(margins) > 0.001 and np.median(np.ptp(margins, axis=1)) > 0.005
     assert np.abs(np.corrcoef(np.array(margins).T) - np.eye(4)).max() < 0.4  # each side has its own
     assert min(np.ptp(d) for d in depths.values()) > 0.005
+
+
+def test_a_person_hangs_the_lightest_ordinary_weight_that_moves_it():
+    """The weight is written in clip.json, so it may only say what trying a few weights would."""
+    ordinary = [0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5]
+    picked = set()
+    for seed in range(8):
+        run = simulate(replace(TWO, dynamics=Dynamics()), Shot("hang_weight", 5.0), seed)
+        kg, radius = run.weight
+        assert kg in ordinary
+        picked.add(kg)
+        turned = lambda r: np.ptp(r.angles["crank"][r.t < r.released + 3.2]) / TURN
+        assert turned(run) > 0.8 or run.landed
+        if kg > ordinary[0]:
+            lighter = simulate(run.mechanism, Shot("hang_weight", 5.0, weight_kg=ordinary[ordinary.index(kg) - 1], weight_radius_m=radius), seed)
+            assert turned(lighter) < 1.05
+    assert len(picked) >= 3

@@ -214,11 +214,26 @@ def pairs_left(seed: int) -> tuple[int, int]:
     return without, having
 
 
+def hung(seed: int) -> tuple[float, float, float, float]:
+    """The weight and radius written in clip.json, and the inertia and friction torque they were picked for."""
+    m = random_case(seed, 1 + seed % 5)[0]
+    run = simulate(m, Shot("hang_weight", 0.1), seed)
+    d = run.mechanism.dynamics
+    return *run.weight, d.inertia, d.inertia * d.coulomb
+
+
 def leaks(seeds: range, workers: int) -> None:
     without, having = np.array(spread(pairs_left, seeds, workers)).T
     print(f"Pairs of gears that fit what can be seen, over {len(seeds)} one-mesh machines (synthetic):")
     print(f"  from the ratio and the distance between the shafts: {without.mean():.1f} on average (the control)")
     print(f"  with the outline of the case as well: {having.mean():.1f}")
+    kg, radius, inertia, friction = np.log(np.array(spread(hung, seeds, workers)).T)
+    like = lambda a, b: np.corrcoef(a, b)[0, 1]
+    print(f"Correlation of logs over {len(kg)} hung weights: {like(kg, inertia):.2f} with inertia, {like(kg, friction):.2f} with friction torque")
+    print(f"  of the torque it pulls with: {like(kg + radius, inertia):.2f} with inertia, {like(kg + radius, friction):.2f} with friction torque")
+    rest = np.std(inertia - np.polyval(np.polyfit(kg + radius, inertia, 1), kg + radius))
+    print(f"  knowing the weight leaves the inertia uncertain by a factor of {np.exp(rest):.2f}, and not knowing it, {np.exp(np.std(inertia)):.2f}")
+    print(f"  {len(set(np.round(kg, 6)))} different weights, {1000 * np.exp(kg.min()):.0f} to {1000 * np.exp(kg.max()):.0f} g")
 
 
 def spread(job, seeds: range, workers: int) -> list:

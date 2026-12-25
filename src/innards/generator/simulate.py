@@ -18,6 +18,7 @@ STEP = 0.0005
 TAIL = 0.05  # simulated past the end, because the last frame's bottom rows are read after its first
 CREEP = 1e-4  # rad/s; friction holds a shaft this still when nothing overcomes it
 GRAVITY = 9.81
+WEIGHTS = 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5  # kg, a set of ordinary ones
 TABLE = 8192  # points per turn in a linkage's motion table
 
 
@@ -299,10 +300,9 @@ class _action:
     def _hang(self, shot: Shot, d: Dynamics, rng) -> None:
         self.drop = float(rng.uniform(0.5, 0.9))
         radius = shot.weight_radius_m or float(rng.uniform(0.012, 0.03))
-        kg = shot.weight_kg
-        if kg is None:  # light enough that the crank is still easy to follow when the weight lands
-            rate = (1.3 * self.speed) ** 2 / (2 * self.drop / radius) + d.coulomb
-            kg = max(0.002, round(d.inertia * rate / (radius * (GRAVITY - rate * radius)), 3))
+        falls = 4 * np.pi / 3**2  # rad/s^2: a first turn in 3 seconds
+        moves = lambda kg: kg * (GRAVITY * radius - falls * radius**2) > d.inertia * (d.coulomb + falls)
+        kg = shot.weight_kg or next((kg for kg in WEIGHTS if moves(kg)), WEIGHTS[-1])  # tried from light to heavy
         self.weight, self.released = (float(kg), float(radius)), max(0.2, self.rest)
 
     def _wanted(self, now: float, angle: float) -> float:
