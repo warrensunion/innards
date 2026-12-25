@@ -16,7 +16,7 @@ from innards import pipeline
 from innards.cli import main
 from innards.clip import Clip, Sound
 from innards.evidence import AngleTrack, Evidence
-from innards.media import ClipError
+from innards.media import ClipError, open_media, turned, upright, video_frames
 from innards.pipeline import run
 from innards.posterior import Hypothesis, Posterior
 from innards.shot import Shot
@@ -466,23 +466,43 @@ def test_sound_recorded_coarsely_still_gives_the_tooth_count():
     assert max(heard.peaks, key=lambda p: p.snr_db).order == pytest.approx(45, abs=0.1)
 
 
+@pytest.mark.parametrize("mirrored", [False, True])
 @pytest.mark.parametrize("turned", [0, 90, -90, 180])
-def test_a_clip_filmed_upright_is_read_upright(tmp_path, turned):
-    """Phones store an upright film lying on its side, with a note that says how to turn it."""
+def test_a_clip_is_read_the_way_up_it_was_filmed(tmp_path, turned, mirrored):
+    """Phones store an upright film lying on its side, with a note that says how to turn it, and sometimes to mirror it."""
     picture = np.zeros((96, 160, 3), np.uint8)
     picture[8:40, 8:56] = 220, 40, 40  # one corner red, so every way of turning it looks different
     picture[60:90, 100:150] = 40, 60, 220
     with av.open(str(tmp_path / "clip.mp4"), "w") as f:
         video = f.add_stream("libx264", rate=30, width=160, height=96, pix_fmt="yuv420p", options={"crf": "12"})
-        video.set_display_rotation(turned)
+        video.set_display_rotation(turned, hflip=mirrored)
         for _ in range(3):
             f.mux(video.encode(av.VideoFrame.from_ndarray(picture, format="rgb24")))
         f.mux(video.encode(None))
     (tmp_path / "clip.json").write_text('{"object": "box"}')
-    shown = cv2.cvtColor(cv2.VideoCapture(str(tmp_path / "clip.mp4")).read()[1], cv2.COLOR_BGR2RGB)  # it turns them itself
+    shown = np.rot90(picture, turned // 90)  # counterclockwise
+    shown = shown[:, ::-1].copy() if mirrored else shown.copy()
     for gray in (False, True):
         read = [image for _, image in Clip.open(tmp_path).frames(gray)]
         expected = cv2.cvtColor(shown, cv2.COLOR_RGB2GRAY) if gray else shown
         assert len(read) == 3 and read[0].shape == expected.shape
         assert np.abs(read[0].astype(int) - expected).mean() < 4
-        cv2.GaussianBlur(read[0], (3, 3), 0)  # it refuses a picture that was only turned on paper
+        cv2.circle(read[0], (20, 20), 5, 0)  # it refuses a picture that was only turned on paper
+
+
+@pytest.mark.parametrize("mirrored", [False, True])
+@pytest.mark.parametrize("degrees", [0, 90, -90, 180])
+def test_turned_says_which_way_the_shutter_ran(tmp_path, degrees, mirrored):
+    stored = np.repeat(np.linspace(20, 235, 96).astype(np.uint8)[:, None], 160, 1)  # brighter in rows read later
+    with av.open(str(tmp_path / "clip.mp4"), "w") as f:
+        video = f.add_stream("libx264", rate=30, width=160, height=96, pix_fmt="yuv420p", options={"crf": "12"})
+        video.set_display_rotation(degrees, hflip=mirrored)
+        f.mux(video.encode(av.VideoFrame.from_ndarray(stored, format="gray").reformat(format="yuv420p")))
+        f.mux(video.encode(None))
+    with open_media(tmp_path / "clip.mp4") as f:
+        frame = next(video_frames(f))
+    shown = upright(frame, "gray").astype(float)
+    by_column, right_to_left, bottom_to_top = turned(frame)
+    later = np.diff(shown.mean(0) if by_column else shown.mean(1)).mean()
+    assert abs(later) > 1
+    assert (later < 0) == (right_to_left if by_column else bottom_to_top)

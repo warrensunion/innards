@@ -19,7 +19,7 @@ from typing import Iterable, Iterator, Literal, get_args
 import av
 import numpy as np
 
-from .media import ClipError, open_media, sound_frames, video_frames
+from .media import ClipError, open_media, sound_frames, upright, video_frames
 
 MAX_INFO_BYTES = 64_000
 
@@ -90,11 +90,7 @@ class Clip:
             first = None
             for frame in video_frames(f):
                 first = frame.time if first is None else first
-                image = frame.to_ndarray(format="gray" if gray else "rgb24")
-                quarters = round(frame.rotation / 90) % 4  # phones store an upright film on its side, and note how to turn it
-                if quarters:
-                    image = np.ascontiguousarray(np.rot90(image, quarters))
-                yield (frame.time - first) / self.info.slow_motion, image
+                yield (frame.time - first) / self.info.slow_motion, upright(frame, "gray" if gray else "rgb24")
 
     def sound(self) -> Sound:
         with open_media(self.media) as f:

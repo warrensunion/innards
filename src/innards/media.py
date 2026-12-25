@@ -15,6 +15,8 @@ from pathlib import Path
 from typing import Iterator
 
 import av
+import cv2
+import numpy as np
 
 from .mp4 import CutShort, Strange, check_header
 
@@ -78,6 +80,32 @@ def video_frames(f: av.container.InputContainer) -> Iterator[av.VideoFrame]:
         if count > MAX_FRAMES:
             raise ClipError(f"This video has more than {MAX_FRAMES:,} frames. Film a shorter clip.")
         yield frame
+
+
+def turned(frame: av.VideoFrame) -> tuple[bool, bool, bool]:
+    """How a player shows this frame: swap rows with columns, then flip left to right, then flip top to bottom.
+
+    Phones store an upright film lying on its side, and note in the file how to turn it. The camera reads the stored rows
+    one after another. So when the first is True, what a player shows was read column by column, and backwards if the
+    second is True too. Otherwise it was read row by row, and backwards if the third is True.
+    """
+    note = frame.side_data.get("DISPLAYMATRIX")
+    if note is None:
+        return False, False, False
+    a, b, _, c, d = np.frombuffer(bytes(note), np.int32)[:5].tolist()  # stored (x, y) is shown at (ax + cy, bx + dy)
+    swap = abs(b) + abs(c) > abs(a) + abs(d)
+    return swap, (c if swap else a) < 0, (b if swap else d) < 0
+
+
+def upright(frame: av.VideoFrame, format: str) -> np.ndarray:
+    """The picture the way a player shows it."""
+    image = frame.to_ndarray(format=format)
+    swap, across, down = turned(frame)
+    if swap:
+        image = cv2.transpose(image)
+    if across or down:
+        image = cv2.flip(image, -1 if across and down else 1 if across else 0)
+    return image
 
 
 def sound_frames(f: av.container.InputContainer) -> Iterator[av.AudioFrame]:
