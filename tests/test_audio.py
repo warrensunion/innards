@@ -142,6 +142,13 @@ def test_a_clip_with_no_turning_says_so():
     assert not e.spectra and "turned twice" in e.warnings[-1]
 
 
+@pytest.mark.parametrize("spoil", [lambda x: x * 0, lambda x: x[:2000], lambda x: x * 0 + 0.1])
+def test_missing_sound_is_said_plainly(spoil):
+    s = bench.quick(4)
+    e = listen(replace(s.clip, tape=Sound(spoil(s.clip.tape.samples), RATE, 0.0)), s.evidence)
+    assert not e.spectra and "silent" in e.warnings[-1]
+
+
 def test_evidence_can_still_be_saved(train, tmp_path):
     _, h = train
     h.evidence.save(tmp_path / "e.json")

@@ -7,16 +7,17 @@ from dataclasses import dataclass, replace
 import numpy as np
 from scipy.signal import find_peaks
 
-from ..clip import Clip
+from ..clip import Clip, Sound
 from ..evidence import AngleTrack, Evidence, Measured, OrderPeak, OrderSpectrum
-from .align import SLOWEST, Aligned, align
+from .align import LONGEST, SLOWEST, Aligned, align
 from .bands import Bands, split
 from .clicks import Clicks, count, knocks
 from .hidden import PARTNERS, Rhythm, rhythm, strengths
-from .recording import complaints
 from .orders import MAX_ORDER, even_angles, power_over_floor
+from .recording import complaints
 from .tones import find_tones
 
+SILENT = 1e-4  # a phone's quietest noise moves more than this
 PAD = 4  # so a line can't fall between two bins
 # A knock is loudest a little after the teeth meet, by an amount that depends on the case.
 RING, RING_SPREAD = 0.0008, 0.0012  # seconds, from tuning machines
@@ -41,6 +42,9 @@ def hear(clip: Clip, evidence: Evidence) -> Heard:
     if not turning:
         return Heard(replace(evidence, warnings=(*evidence.warnings, "No part turned twice, so the sound wasn't used.")))
     sound = clip.sound()
+    turning = [t for t in turning if _turns_heard(t, sound) >= 2]
+    if not turning or np.ptp(sound.samples) < SILENT:
+        return Heard(replace(evidence, warnings=(*evidence.warnings, "The sound is silent or misses the turning, so it wasn't used.")))
     bands = split(sound)
     aligned = align(bands, turning)
     spectra = tuple(order_spectrum(bands, t, aligned) for t in turning)
@@ -53,6 +57,12 @@ def hear(clip: Clip, evidence: Evidence) -> Heard:
     delay = Measured(aligned.delay - RING, float(np.hypot(aligned.sigma, RING_SPREAD))) if aligned.sure else None
     heard = replace(evidence, spectra=spectra, audio_delay=delay, warnings=tuple(warnings))
     return Heard(heard, rhythms, clicks, aligned)
+
+
+def _turns_heard(track: AngleTrack, sound: Sound) -> float:
+    """Turns covered by the sound whatever the delay turns out to be."""
+    ends = sound.start + LONGEST, sound.start + len(sound.samples) / sound.rate - LONGEST
+    return float(np.ptp(track.at(np.array(ends))) / (2 * np.pi)) if ends[1] > ends[0] else 0.0
 
 
 def _turns(t: np.ndarray, angle: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
