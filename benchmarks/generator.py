@@ -82,6 +82,10 @@ def strays(m: Mechanism, angles: dict) -> dict[str, float]:
     return out
 
 
+def toothed(c) -> bool:
+    return isinstance(c, Planetary) or isinstance(c, Mesh) and c.kind not in ("belt", "friction")
+
+
 def check_motion(seed: int) -> dict:
     level = 1 + seed % 5
     m, shot, *_ = random_case(seed, level)
@@ -99,7 +103,7 @@ def check_motion(seed: int) -> dict:
     fastest = np.abs(np.diff(crank)).max() / (run.t[1] * 2 * np.pi)
     limit = 3 * shot.crank_hz + (0 if shot.action != "hang_weight" else 10)
     return {
-        "seed": seed, "level": level, "action": shot.action, "turned": float(np.ptp(crank) / (2 * np.pi)),
+        "seed": seed, "level": level, "hidden": bool(m.hidden), "tone": any(toothed(c) for c in m.couplings), "action": shot.action, "turned": float(np.ptp(crank) / (2 * np.pi)),
         "degrees": max([v for k, v in off.items() if k not in slides], default=0.0),
         "mm": max([v for k, v in off.items() if k in slides], default=0.0), "slip": slip,
         "blown": not all(np.isfinite(a).all() for a in run.angles.values()) or fastest > limit,
@@ -108,11 +112,11 @@ def check_motion(seed: int) -> dict:
 
 def motion(seeds: range, workers: int) -> None:
     rows = spread(check_motion, seeds, workers)
-    print("level  cases  worst degrees  worst mm on a slide  worst clutch slip  median crank turns  blown up")
+    print("level  cases  hiding a shaft  with a tooth tone  worst degrees  worst mm on a slide  worst clutch slip  median crank turns  blown up")
     for level in range(1, 6):
         some = [r for r in rows if r["level"] == level]
         worst = lambda k: max(r[k] for r in some)
-        print(f"{level:5d}  {len(some):5d}  {worst('degrees'):13.2e}  {worst('mm'):19.2e}  {worst('slip'):17.2e}  {np.median([r['turned'] for r in some]):18.1f}  {sum(r['blown'] for r in some):8d}")
+        print(f"{level:5d}  {len(some):5d}  {sum(r['hidden'] for r in some):14d}  {sum(r['tone'] for r in some):17d}  {worst('degrees'):13.2e}  {worst('mm'):19.2e}  {worst('slip'):17.2e}  {np.median([r['turned'] for r in some]):18.1f}  {sum(r['blown'] for r in some):8d}")
     print(f"{len(rows)} cases, synthetic. Fewest crank turns: {min(r['turned'] for r in rows):.2f}")
 
 

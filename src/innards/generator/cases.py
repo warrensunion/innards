@@ -137,7 +137,7 @@ def _planetary(rng, a: str, b: str) -> Planetary:
 
 
 def _known(rng, level: int) -> tuple[tuple[Coupling, ...], float]:
-    kind = rng.choice(["planetary", "geared planetary", "clutch", "salad spinner", "egg beater", "bike"], p=[0.27, 0.13, 0.15, 0.17, 0.13, 0.15])
+    kind = rng.choice(["planetary", "geared planetary", "clutch", "salad spinner", "egg beater", "bike"], p=[0.08, 0.27, 0.2, 0.22, 0.07, 0.16])  # the first and the egg beater hide no shaft
     way = int(rng.choice([-1, 1]))
     if kind == "planetary":
         return (_planetary(rng, "crank", "output"),), _module(rng)
@@ -159,8 +159,8 @@ def _known(rng, level: int) -> tuple[tuple[Coupling, ...], float]:
 
 
 def _linked(rng, level: int) -> tuple[tuple[Coupling, ...], float]:
-    geared = rng.random() < 0.5
-    a, phase = "s1" if geared else "crank", float(rng.uniform(0, 2 * np.pi))
+    names = ["crank", "s1", "s2"][: int(rng.choice([1, 2, 3], p=[0.08, 0.62, 0.3]))]  # gears between the crank and the link
+    a, phase = names[-1], float(rng.uniform(0, 2 * np.pi))
     crank = float(rng.uniform(0.012, 0.03))
     if rng.random() < 0.5:
         lengths = crank, crank * float(rng.uniform(2.2, 6)), crank * float(rng.choice([0, rng.uniform(-0.6, 0.6)]))
@@ -172,7 +172,7 @@ def _linked(rng, level: int) -> tuple[tuple[Coupling, ...], float]:
             if crank + longest < 0.93 * (ground + rod + out - longest):
                 break
         link = Linkage(a, "output", (float(ground), crank, float(rod), float(out)), "four_bar", phase)
-    front = (_mesh(rng, "crank", "s1", *_teeth(rng)),) if geared else ()
+    front = tuple(_mesh(rng, n, k, *_teeth(rng)) for n, k in zip(names, names[1:]))
     return (*front, link), _module(rng)
 
 

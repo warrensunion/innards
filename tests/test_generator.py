@@ -616,3 +616,13 @@ def test_the_readout_time_in_clip_json_is_only_what_a_person_could_know():
     assert set(said[:, 1]) == {0.006, 0.02}  # one for iPhones and one for the others
     assert np.median(np.abs(said[:, 1] / said[:, 0] - 1)) > 0.15
     assert looked_up(0.0, rng) == 0.0
+
+
+@pytest.mark.parametrize("level", [3, 4, 5])
+def test_most_harder_machines_have_a_shaft_nobody_sees(level):
+    from innards.generator import random_case
+
+    machines = [random_case(seed, level)[0] for seed in range(100)]
+    assert np.mean([len(m.hidden) > 0 for m in machines]) >= 0.8
+    toothed = lambda c: isinstance(c, Planetary) or isinstance(c, Mesh) and c.kind not in ("belt", "friction")
+    assert np.mean([any(toothed(c) for c in m.couplings) for m in machines]) >= 0.8
