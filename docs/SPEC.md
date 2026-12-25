@@ -115,7 +115,7 @@ To let go of the crank, switch off the actuator group that `hand` is in: `opt.di
 | `tracks` | `part`, `t`, `angle` and `start` for each part followed in that clip. `t` is real seconds, so the player's time divided by `slow_motion`. `start` is where the part points in the first frame, counterclockwise from the right, or null when nobody marked it |
 | `measured` | `clip`, `what`, `value` and `sigma`: play, friction and inertia, from every clip |
 | `warnings` | `clip` and `text` |
-| `advice` | the next clip to film: `why`, a sentence, and `shot`. A rule of thumb until job 07 is done |
+| `advice` | the next clip to film: `why`, a sentence, and `shot`. A rule of thumb until job 07 is done. That job adds `finish`: null, or `"identified"`, `"tie"` or `"patience"` when there is nothing more to film, and then `shot` is null |
 
 Whoever loads a twin, including `../botyard`, must be able to see `assumed`. Adding a key keeps the version. Changing or removing one makes it `innards.twin/2`.
 
