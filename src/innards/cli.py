@@ -39,6 +39,7 @@ def main(argv: list[str] | None = None) -> None:
     view.add_argument("--port", type=_whole(1, 65535), default=8765)
     view.add_argument("--no-open", action="store_true", help="only serve; don't open a browser")
     args = parser.parse_args(argv)
+    sys.stdout.reconfigure(errors="backslashreplace")  # a folder's name can hold letters the terminal can't show
     try:
         _run(args)
     except ClipError as e:
@@ -229,7 +230,9 @@ def make_server(run_folder: Path, port: int = 8765, page: Path = VIEWER / "dist"
 
 
 def _newest_run() -> Path:
-    runs = sorted((ROOT / "data").glob("**/twin.json"), key=lambda p: p.stat().st_mtime)
+    """FILMING.md puts runs of real machines in predictions/, and everything else is in data/."""
+    found = (f for folder in ("data", "predictions") for f in (ROOT / folder).glob("**/twin.json"))
+    runs = sorted(found, key=lambda p: p.stat().st_mtime)
     return runs[-1].parent if runs else sys.exit("No runs yet. Try `innards demo`.")
 
 

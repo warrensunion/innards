@@ -111,9 +111,10 @@ def upright(frame: av.VideoFrame, format: str, way: tuple[bool, bool, bool]) -> 
 def sound_frames(f: av.container.InputContainer) -> Iterator[av.AudioFrame]:
     if not f.streams.audio:
         raise ClipError("This clip has no sound. Film it again with the microphone on.")
-    stream = f.streams.audio[0]
-    if stream.cctx is None or stream.cctx.name not in SOUND_CODECS:
+    readable = [s for s in f.streams.audio if s.cctx is not None and s.cctx.name in SOUND_CODECS]
+    if not readable:
         raise ClipError("I can't read this clip's kind of sound. Use the phone's original file.")
+    stream = readable[0]
     if not 0 < stream.cctx.rate <= MAX_SOUND_RATE or not 0 < stream.cctx.channels <= MAX_CHANNELS:
         raise ClipError("This clip's sound isn't something a phone records. Use the phone's original file.")
     _check_header(f)

@@ -135,6 +135,19 @@ def test_the_page_gets_what_was_seen_in_the_clip_it_plays(quick, tmp_path, monke
     assert view["advice"]["why"].endswith(".") and view["advice"]["shot"]["seconds"] > 0
 
 
+@pytest.mark.parametrize("tip, start", [((100, 80), 0), ((60, 40), 90), ((20, 80), 180), ((60, 120), -90), ((90, 50), 45), (None, None)])
+def test_the_page_knows_which_way_the_crank_points(quick, tmp_path, monkeypatch, tip, start):
+    """In a picture y points down, and angles go counterclockwise from the right."""
+    monkeypatch.setattr(pipeline, "observe", lambda clip: Evidence("bike", "crank_steady", (AngleTrack("crank", np.arange(3.0), np.arange(3.0), np.ones(3)),)))
+    clip = Clip.open(tmp_path / "bike")
+    crank, output = clip.info.parts
+    replace(clip, info=replace(clip.info, parts=(replace(crank, tip=tip), output))).save_info()
+    monkeypatch.setattr(pipeline.stages, "candidates", lambda evidence: [one_mesh(20, 60)])
+    run([Clip.open(clip.folder)], tmp_path / "run")
+    (track,) = json.loads((tmp_path / "run" / "view.json").read_text())["tracks"]
+    assert track["start"] == (None if start is None else pytest.approx(np.radians(start), abs=1e-5))
+
+
 def test_a_page_that_cannot_be_made_leaves_the_last_run_whole(quick, tmp_path, monkeypatch):
     before = quick("drill")
     monkeypatch.setattr(pipeline.stages, "advise", lambda posterior, evidence: 1 / 0)
@@ -149,7 +162,7 @@ def test_numbers_that_are_not_numbers_stay_off_the_page(quick, monkeypatch):
     seen = Evidence("bike", "coast", (AngleTrack("crank", t, np.array([0, nan, 2.0]), t),), lost_motion=Measured(0.1, nan), inertia=Measured(1.0, 0.1))
     monkeypatch.setattr(pipeline, "observe", lambda clip: seen)
     view = json.loads(quick("bike")["view.json"], parse_constant=lambda name: pytest.fail(name))
-    assert view["tracks"] == [{"part": "crank", "t": [0, 2], "angle": [0, 2]}]
+    assert view["tracks"] == [{"part": "crank", "t": [0, 2], "angle": [0, 2], "start": None}]
     assert [m["what"] for m in view["measured"]] == ["inertia"]
 
 
@@ -450,7 +463,7 @@ def test_warnings_are_shown(nothing_fits, monkeypatch, capsys):
     monkeypatch.setattr(pipeline, "observe", lambda clip: Evidence("clip", "crank_steady", warnings=("Too dark.",)))
     with pytest.raises(ClipError):
         run([Clip.open(nothing_fits / "clip")], nothing_fits / "run")
-    assert "Note on clip: Too dark." in capsys.readouterr().out
+    assert capsys.readouterr().out == "Measuring clip, 1 of 1. This can take a few minutes.\nNote on clip: Too dark.\n"
 
 
 def test_too_few_turns_to_narrow_the_gears_down_says_to_film_more():

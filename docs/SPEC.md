@@ -54,6 +54,7 @@ truth.json             synthetic only: mechanism, true angles, how it was filmed
 ```
 
 - `parts` gives each visible part's rough centre and radius in the first frame, the way up a player shows it. `Clip.frames` turns a film that the phone stored on its side. A person clicks these for real clips. Expect them to be off by up to 10% of the radius. For a part on a shaft that leaves through the side of the case, it's the end that faces the camera, or the middle when no end does.
+- `tip` in a part is a spot on it away from its centre, such as the end of the crank's arm. It's optional, and only the viewer uses it.
 - `readout_s` is the rolling shutter, or None when nobody knows it. 0 means there is none. It runs down the rows as stored, so in a film that was turned it can run across the picture, or upwards. `media.turned` says which way.
 - `slow_motion` and `slow_audio` are how much the picture and the sound were stretched when stored. Phones differ, and a wrong value scales every frequency, so a loader must never guess them silently.
 - `media.py` opens every media file, with limits on size, length and what it may contain. Never open one with `av` directly. A problem with a clip is a `ClipError` whose message says what to do.
@@ -111,7 +112,7 @@ To let go of the crank, switch off the actuator group that `hand` is in: `opt.di
 | Key | Holds |
 |---|---|
 | `clip` | `name`, `action`, `synthetic` and `slow_motion` of `clip.mp4` |
-| `tracks` | `part`, `t` and `angle` for each part followed in that clip. `t` is real seconds, so the player's time divided by `slow_motion` |
+| `tracks` | `part`, `t`, `angle` and `start` for each part followed in that clip. `t` is real seconds, so the player's time divided by `slow_motion`. `start` is where the part points in the first frame, counterclockwise from the right, or null when nobody marked it |
 | `measured` | `clip`, `what`, `value` and `sigma`: play, friction and inertia, from every clip |
 | `warnings` | `clip` and `text` |
 | `advice` | the next clip to film: `why`, a sentence, and `shot`. A rule of thumb until job 07 is done |

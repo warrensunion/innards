@@ -1,6 +1,7 @@
 """A clip is a file from a stranger, and the viewer is a server any web page can try to reach. These tests attack both."""
 
 import http.client
+import io
 import json
 import os
 import socket
@@ -22,21 +23,25 @@ from innards.pipeline import run
 INFO = {"object": "box", "parts": [{"name": "crank", "centre": [20, 20], "radius": 10}]}
 
 
-def film(path: Path, width=64, height=48, frames=30, codec="libx264", sound=True, **options) -> Path:
+def film(path: Path, width=64, height=48, frames=30, codec="libx264", sound=("aac",), **options) -> Path:
+    """`sound` names the kind of each sound track. Each one holds a steady level of its own: 0, then 0.1, and so on."""
     path.parent.mkdir(parents=True, exist_ok=True)
     with av.open(str(path), "w", format="mp4", options=options) as f:
         video = f.add_stream(codec, rate=30, options={"preset": "ultrafast"} if codec == "libx264" else {})
         video.cctx.width, video.cctx.height, video.cctx.pix_fmt = width, height, "yuv420p"
-        voice = f.add_stream("aac", rate=48000) if sound else None
+        voices = [f.add_stream(kind, rate=48000) for kind in sound]
         for i in range(frames):
             picture = np.full((height, width, 3), 5 * i % 250, np.uint8)
             f.mux(video.encode(av.VideoFrame.from_ndarray(picture, format="rgb24")))
         f.mux(video.encode(None))
-        if voice:
-            for i in range(frames * 1600 // 1024):
-                chunk = av.AudioFrame.from_ndarray(np.zeros((1, 1024), np.float32), format="fltp", layout="mono")
-                chunk.sample_rate, chunk.pts = 48000, i * 1024
-                f.mux(voice.encode(chunk))
+        for level, voice in enumerate(voices):
+            size = voice.cctx.frame_size or 1024
+            to_voice = av.AudioResampler(format=voice.cctx.format, layout=voice.cctx.layout, rate=48000)
+            for i in range(frames * 1600 // size):
+                chunk = av.AudioFrame.from_ndarray(np.full((1, size), level / 10, np.float32), format="fltp", layout="mono")
+                chunk.sample_rate, chunk.pts = 48000, i * size
+                for part in to_voice.resample(chunk):
+                    f.mux(voice.encode(part))
             f.mux(voice.encode(None))
     return path
 
@@ -95,13 +100,13 @@ def test_a_header_that_lies_about_the_length(tmp_path, monkeypatch):
 
 
 def test_an_enormous_picture(tmp_path):
-    film(tmp_path / "clip.mp4", 5120, 2880, frames=1, sound=False)
+    film(tmp_path / "clip.mp4", 5120, 2880, frames=1, sound=())
     with pytest.raises(ClipError, match="4K"):
         watch(clip(tmp_path))
 
 
 def test_an_enormous_picture_behind_a_small_header(tmp_path):
-    film(tmp_path / "clip.mp4", 5120, 2880, frames=1, sound=False)
+    film(tmp_path / "clip.mp4", 5120, 2880, frames=1, sound=())
     patch(tmp_path / "clip.mp4", b"avc1\x00", 28, (64).to_bytes(2, "big") * 2)
     with pytest.raises(ClipError, match="4K"):
         watch(clip(tmp_path))
@@ -313,8 +318,30 @@ def test_a_format_phones_do_not_make(tmp_path):
 
 
 def test_a_clip_without_sound_says_so(tmp_path):
-    film(tmp_path / "clip.mp4", sound=False)
+    film(tmp_path / "clip.mp4", sound=())
     with pytest.raises(ClipError, match="no sound"):
+        clip(tmp_path).sound()
+
+
+@pytest.mark.parametrize("tracks, level", [(("mp2", "aac"), 0.1), (("aac", "mp2"), 0.0), (("aac", "aac"), 0.0)])
+def test_the_first_sound_track_that_can_be_read_is_used(tmp_path, tracks, level):
+    """An iPhone 16 writes a second track of surround sound that only Apple can read, and doesn't promise their order."""
+    film(tmp_path / "clip.mp4", sound=tracks)
+    samples = clip(tmp_path).sound().samples
+    assert np.median(np.abs(samples)) == pytest.approx(level, abs=0.02)
+
+
+def test_a_sound_track_only_apple_knows_is_passed_over(tmp_path):
+    raw = film(tmp_path / "clip.mp4", sound=("aac", "aac")).read_bytes()
+    (tmp_path / "clip.mp4").write_bytes(raw.replace(b"mp4a", b"apac", 1).replace(b"esds", b"dapa", 1))
+    with media.open_media(tmp_path / "clip.mp4") as f:
+        assert f.streams.audio[0].cctx is None
+    assert np.median(np.abs(clip(tmp_path).sound().samples)) == pytest.approx(0.1, abs=0.02)
+
+
+def test_sound_that_cannot_be_read_says_so(tmp_path):
+    film(tmp_path / "clip.mp4", sound=("mp2",))
+    with pytest.raises(ClipError, match="kind of sound"):
         clip(tmp_path).sound()
 
 
@@ -343,6 +370,9 @@ BAD = {
     "centre far": {"parts": [{**PART, "centre": [1e12, 0]}]},
     "radius": {"parts": [{**PART, "radius": 1_000_000}]},
     "radius negative": {"parts": [{**PART, "radius": -3}]},
+    "tip": {"parts": [{**PART, "tip": 40}]},
+    "tip on the centre": {"parts": [{**PART, "tip": PART["centre"]}]},
+    "tip huge": {"parts": [{**PART, "tip": [10**400, 0]}]},
     "kind": {"parts": [{**PART, "kind": "wobble"}]},
     "slow_motion huge": {"slow_motion": 10**400},
     "centre huge": {"parts": [{**PART, "centre": [10**400, 0]}]},
@@ -547,6 +577,31 @@ def test_two_viewers_cannot_share_a_port(get, tmp_path):
 def test_the_server_only_reads(get):
     for method in ("POST", "PUT", "DELETE"):
         assert get[0]("/run/twin.json", method=method)[0] == 501
+
+
+def test_the_newest_run_can_be_of_a_real_machine(tmp_path, monkeypatch):
+    monkeypatch.setattr(cli, "ROOT", tmp_path)
+    with pytest.raises(SystemExit, match="No runs yet"):
+        cli._newest_run()
+    for age, name in enumerate(("predictions/bike", "data/demo-45-15-0", "predictions/drill")):
+        (tmp_path / name).mkdir(parents=True)
+        (tmp_path / name / "twin.json").write_text("{}")
+        os.utime(tmp_path / name / "twin.json", (1000 - age, 1000 - age))
+    assert cli._newest_run() == tmp_path / "predictions" / "bike"
+    (tmp_path / "data/demo-45-15-0/twin.json").touch()
+    assert cli._newest_run() == tmp_path / "data" / "demo-45-15-0"
+
+
+def test_a_name_the_terminal_cannot_show_does_not_stop_a_run(tmp_path, monkeypatch):
+    """Windows gives a program whose output goes to a file or another program an old, small set of letters."""
+    out = io.TextIOWrapper(io.BytesIO(), encoding="cp1252")
+    monkeypatch.setattr(cli.sys, "stdout", out)
+    monkeypatch.setattr(cli, "run", lambda clips, out: print(f"Measuring {clips[0].folder.name}"))
+    monkeypatch.setattr(cli, "report", lambda posterior: None)
+    clip(film(tmp_path / "\u81ea\u884c\u8f66" / "clip.mp4", frames=1).parent)
+    cli.main(["run", str(tmp_path / "\u81ea\u884c\u8f66"), "--out", str(tmp_path / "out")])
+    out.flush()
+    assert out.buffer.getvalue().split() == [b"Measuring", b"\\u81ea\\u884c\\u8f66"]
 
 
 @pytest.fixture
