@@ -56,6 +56,14 @@ def test_without_play_shafts_follow_the_equations(name, action):
     assert drift_deg(m, run.angles) < 0.1
 
 
+@pytest.mark.parametrize("phase", np.linspace(0, TURN, 7)[:-1])
+def test_a_four_bar_starts_where_the_equations_start(phase):
+    """Its output angle is known only up to whole turns, and picking the wrong one once threw the simulation."""
+    m = train(Linkage("crank", "output", (0.06, 0.02, 0.055, 0.04), "four_bar", phase=phase))
+    run = simulate(m, Shot(seconds=1.5, crank_hz=1.5), seed=0)
+    assert drift_deg(m, run.angles) < 0.1
+
+
 def test_the_drift_check_can_fail():
     """The simple version's soft coupling is known to be off by over a degree, so the check has to say so."""
     from innards.simple.generate import simulate as soft

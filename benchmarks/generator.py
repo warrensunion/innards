@@ -3,6 +3,7 @@
     python benchmarks/generator.py sheet --seed 0          20 cases over all levels, to data/generator/sheet.png
     python benchmarks/generator.py motion --seed 1100      200 cases: does every shaft follow the equations?
     python benchmarks/generator.py play --seed 1100        lost motion and coasting against sums done by hand
+    python benchmarks/generator.py simple --seed 1100      how far the simple version strays on one and two meshes
     python benchmarks/generator.py speed --seed 1100       seconds per 8-second clip
 """
 
@@ -10,6 +11,9 @@ from __future__ import annotations
 
 import argparse
 import time
+from concurrent.futures import ProcessPoolExecutor
+from contextlib import nullcontext
+from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -18,6 +22,10 @@ import numpy as np
 
 from innards.clip import Clip
 from innards.generator import make_clip, random_case
+from innards.generator.simulate import simulate
+from innards.heavy import heavy_job
+from innards.mechanism import Clutch, Linkage, Mechanism, Mesh, Planetary
+from innards.shot import Shot
 
 DATA = Path(__file__).resolve().parents[1] / "data" / "generator"
 
@@ -48,13 +56,175 @@ def sheet(seed: int, count: int) -> None:
     print(DATA / "sheet.png")
 
 
+def without_play(m: Mechanism) -> Mechanism:
+    return replace(m, couplings=tuple(replace(c, backlash=0.0) if isinstance(c, Mesh | Planetary) else c for c in m.couplings))
+
+
+def strays(m: Mechanism, angles: dict) -> dict[str, float]:
+    """How far each shaft gets from Mechanism.motion(), in degrees, or millimetres for a slide.
+
+    motion() stops a clutch's output when its input stops, and a real one runs on. So the couplings are followed from the
+    input as far as a clutch, and again from the shaft the clutch drives.
+    """
+    cut = next((i for i, c in enumerate(m.couplings) if isinstance(c, Clutch)), len(m.couplings))
+    pieces = [(m.input, m.couplings[:cut])] + ([(m.couplings[cut].b, m.couplings[cut + 1 :])] if cut < len(m.couplings) else [])
+    slides = {c.b for c in m.couplings if isinstance(c, Linkage) and c.kind == "crank_slider"}
+    out = {}
+    for start, couplings in pieces:
+        for name, ideal in replace(m, couplings=couplings, input=start).motion(angles[start]).items():
+            error = float(np.abs(angles[name] - ideal).max())
+            out[name] = error * 1000 if name in slides else np.degrees(error)
+    return out
+
+
+def check_motion(seed: int) -> dict:
+    level = 1 + seed % 5
+    m, shot, *_ = random_case(seed, level)
+    m = without_play(m)
+    if shot.action == "hold_output":  # with no play nothing would move, and still things follow any equation
+        shot = replace(shot, action="reverse")
+    run = simulate(m, shot, seed)
+    slides = {c.b for c in m.couplings if isinstance(c, Linkage) and c.kind == "crank_slider"}
+    off = strays(m, run.angles)
+    slip = 0.0
+    for c in m.couplings:
+        if isinstance(c, Clutch):  # the driven side may run ahead but never fall behind
+            slip = float(np.degrees(max(0.0, (c.direction * (np.diff(run.angles[c.a]) - np.diff(run.angles[c.b]))).max())))
+    crank = run.angles[m.input]
+    fastest = np.abs(np.diff(crank)).max() / (run.t[1] * 2 * np.pi)
+    limit = 3 * shot.crank_hz + (0 if shot.action != "hang_weight" else 10)
+    return {
+        "seed": seed, "level": level, "action": shot.action, "turned": float(np.ptp(crank) / (2 * np.pi)),
+        "degrees": max([v for k, v in off.items() if k not in slides], default=0.0),
+        "mm": max([v for k, v in off.items() if k in slides], default=0.0), "slip": slip,
+        "blown": not all(np.isfinite(a).all() for a in run.angles.values()) or fastest > limit,
+    }
+
+
+def motion(seeds: range, workers: int) -> None:
+    rows = spread(check_motion, seeds, workers)
+    print("level  cases  worst degrees  worst mm on a slide  worst clutch slip  median crank turns  blown up")
+    for level in range(1, 6):
+        some = [r for r in rows if r["level"] == level]
+        worst = lambda k: max(r[k] for r in some)
+        print(f"{level:5d}  {len(some):5d}  {worst('degrees'):13.2e}  {worst('mm'):19.2e}  {worst('slip'):17.2e}  {np.median([r['turned'] for r in some]):18.1f}  {sum(r['blown'] for r in some):8d}")
+    print(f"{len(rows)} cases, synthetic. Fewest crank turns: {min(r['turned'] for r in rows):.2f}")
+
+
+def check_simple(seed: int) -> float:
+    from innards.simple.generate import simulate as soft
+
+    m, shot, *_ = random_case(seed, 1 + seed % 2)
+    _, angles = soft(without_play(m), 4.0, shot.crank_hz, seed)
+    return max(strays(m, angles).values())
+
+
+def simple(seeds: range, workers: int) -> None:
+    off = spread(check_simple, seeds, workers)
+    print(f"The simple version strays {np.median(off):.2f} degrees in the median and {max(off):.2f} at worst, over {len(off)} one- and two-mesh cases (synthetic)")
+
+
+def steady_ratio(m: Mechanism) -> bool:
+    return not any(isinstance(c, Clutch | Linkage) for c in m.couplings)
+
+
+def machine_for(seed: int) -> Mechanism:
+    """A random machine whose ratio never changes, so there is a closed form to compare with."""
+    level = 1 + seed % 4
+    while True:
+        m = random_case(seed, level)[0]
+        if steady_ratio(m):
+            return m
+        seed += 100_000
+
+
+def check_play(seed: int) -> dict:
+    m = machine_for(seed)
+    ratio = m.speeds()["output"]
+    speed = {k: abs(v) for k, v in m.speeds().items()}
+    shares = lambda c: ((c.sun, 1.0), (c.ring, c.teeth_ring / c.teeth_sun), (c.carrier, 1 + c.teeth_ring / c.teeth_sun))
+    total = 0.0
+    for c in m.couplings:
+        name, share = (c.a, 1.0) if isinstance(c, Mesh) else next((n, w) for n, w in shares(c) if n != "ground")
+        total += c.backlash / (share * speed[name])
+    out = {"seed": seed, "set": total}
+    for label, machine in (("found", m), ("control", without_play(m))):
+        run = simulate(machine, Shot("reverse", 8.0, 0.3), seed)
+        crank, output = run.angles["crank"], run.angles["output"] / ratio
+        out[label] = float(np.ptp(crank - output))
+    return out
+
+
+def check_coast(seed: int) -> dict:
+    """The angle after letting go, against the solution of  speed' = -(coulomb + viscous x speed)."""
+    m = without_play(machine_for(seed))
+    out = {"seed": seed}
+    for label, machine in (("friction", m), ("none", replace(m, dynamics=replace(m.dynamics, viscous=0.0, coulomb=0.0)))):
+        run = simulate(machine, Shot("coast", 9.0, 1.5), seed)
+        free = run.t >= run.released
+        t, x = run.t[free] - run.released, np.abs(run.angles["crank"][free])
+        start = (x[1] - x[0]) / (t[1] - t[0])
+        if label == "none":
+            out[label] = float(np.abs(x - x[0] - start * t).max() / (start * t[-1]))  # nothing should slow it at all
+            continue
+        b, c = m.dynamics.viscous, m.dynamics.coulomb
+        moving = np.minimum(t, np.log(1 + start * b / c) / b)
+        curve = (start + c / b) * (1 - np.exp(-b * moving)) / b - c / b * moving
+        out[label] = float(np.abs(x - x[0] - curve).max() / curve[-1])
+        out["stops"] = float(np.log(1 + start * b / c) / b)
+        out["ignoring friction"] = float(np.abs(x - x[0] - start * t).max() / curve[-1])
+    return out
+
+
+def play(seeds: range, workers: int) -> None:
+    rows = [r for r in spread(check_play, seeds, workers)]
+    some = [r for r in rows if r["set"] > 0]
+    off = [abs(r["found"] / r["set"] - 1) for r in some]
+    print(f"Lost motion: worst error {max(off):.2%}, median {np.median(off):.2%}, over {len(some)} machines with {np.degrees(min(r['set'] for r in some)):.2f} to {np.degrees(max(r['set'] for r in some)):.1f} degrees of play")
+    print(f"  the same machines with no play: at most {np.degrees(max(r['control'] for r in rows)):.1e} degrees found")
+    rows = spread(check_coast, seeds, workers)
+    print(f"Coasting: worst error {max(r['friction'] for r in rows):.3%} of the angle coasted, over {len(rows)} machines that take {min(r['stops'] for r in rows):.1f} to {max(r['stops'] for r in rows):.1f} s to stop")
+    print(f"  with no friction, the speed changes by at most {max(r['none'] for r in rows):.1e}; a formula without friction misses the real ones by at least {min(r['ignoring friction'] for r in rows):.0%}")
+    print("All synthetic")
+
+
+def spread(job, seeds: range, workers: int) -> list:
+    if workers == 1:
+        return [job(s) for s in seeds]
+    with ProcessPoolExecutor(workers) as pool:
+        return list(pool.map(job, seeds, chunksize=5))
+
+
+def speed(seeds: range) -> None:
+    """Wall time means little while other projects keep the machine busy, so CPU time is printed beside it."""
+    wall, cpu = [], []
+    for i, seed in enumerate(seeds):
+        m, shot, camera, recording = random_case(seed, 1 + i % 5)
+        with TemporaryDirectory() as folder:
+            before = time.perf_counter(), time.process_time()
+            make_clip(m, Path(folder), replace(shot, seconds=8.0, fps=60), camera, recording, seed)
+            wall.append(time.perf_counter() - before[0])
+            cpu.append(time.process_time() - before[1])
+        print(f"seed {seed} level {1 + i % 5}: {wall[-1]:.1f} s, of which {cpu[-1]:.1f} s on the CPU", flush=True)
+    print(f"8 seconds at 640x400 and 60 fps: median {np.median(wall):.1f} s, worst {max(wall):.1f} s. CPU: median {np.median(cpu):.1f} s, worst {max(cpu):.1f} s")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("what", choices=("sheet",))
+    parser.add_argument("what", choices=("sheet", "motion", "play", "simple", "speed"))
     parser.add_argument("--seed", type=int, default=0)
-    parser.add_argument("--count", type=int, default=20)
+    parser.add_argument("--count", type=int, help="how many cases (20 for sheet, 10 for speed, 200 for the others)")
+    parser.add_argument("--workers", type=int, default=2)
     args = parser.parse_args()
-    sheet(args.seed, args.count)
+    count = args.count or {"sheet": 20, "speed": 10}.get(args.what, 200)
+    seeds = range(args.seed, args.seed + count)
+    with heavy_job() if count > 15 else nullcontext():
+        if args.what == "sheet":
+            sheet(args.seed, count)
+        elif args.what == "speed":
+            speed(seeds)
+        else:
+            {"motion": motion, "play": play, "simple": simple}[args.what](seeds, args.workers)
 
 
 if __name__ == "__main__":

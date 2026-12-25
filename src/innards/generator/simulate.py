@@ -98,6 +98,8 @@ def simulate(m: Mechanism, shot: Shot = Shot(), seed: int = 0) -> Run:
     v = np.zeros(len(names))
     creep = CREEP * np.minimum(1.0, np.abs([rate[k] for k in names]) if any(isinstance(c, Linkage) for c in m.couplings) else 1.0)
     log = np.empty((n, len(names)))
+    for r in rows:
+        r.settle(q)
     J = np.stack([r.slope(q) for r in rows])
     moving = [k for k, r in enumerate(rows) if isinstance(r.coupling, Linkage)]
     gap0 = np.array([r.offset for r in rows])
@@ -207,6 +209,12 @@ class _Row:
         at = (turns - whole) * TABLE
         i = min(int(at), TABLE - 1)
         return table[i] + (table[i + 1] - table[i]) * (at - i), whole
+
+    def settle(self, q) -> None:
+        """An angle worked out from lengths is only known up to whole turns. Start from the one the mechanism states."""
+        if isinstance(self.coupling, Linkage) and self.coupling.kind == "four_bar":
+            turns = round(self.error(q) / (2 * np.pi))
+            self.values = [v - 2 * np.pi * turns for v in self.values]
 
     def slope(self, q) -> np.ndarray:
         if isinstance(self.coupling, Linkage):
