@@ -58,6 +58,8 @@ def _signals(sound: Sound):
     x = sound.samples.astype(float)
     yield resample_poly(x, 1, down)[:n], t
     for lo, hi in BANDS:
+        if hi >= sound.rate / 2:
+            continue  # recorded too coarsely to hold this band
         band = sosfiltfilt(butter(3, [lo, hi], "bandpass", fs=sound.rate, output="sos"), x)
         # Square root of the envelope: one loud bump shouldn't drown hundreds of quiet teeth.
         yield np.sqrt(np.maximum(resample_poly(np.abs(band), 1, down)[:n], 0)), t
