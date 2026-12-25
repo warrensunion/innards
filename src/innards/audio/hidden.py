@@ -6,7 +6,9 @@ each knock is measured, and each tooth count the hidden wheel could have is aske
 
 Things that repeat without any hidden unevenness have to go first, or they look like an answer:
 - the visible shafts' own turns;
-- the other mesh. Its knocks fall between these ones at places that repeat as well, even if every tooth is perfect.
+- the other mesh. Its knocks fall between these ones at places that repeat as well, even if every tooth is perfect. If
+  the two tooth counts on the hidden shaft share no factor, those places repeat exactly as an uneven wheel would, so the
+  whole pattern has to go, and such a wheel can't be heard this way. The tones alone settle its tooth count.
 """
 
 from __future__ import annotations
@@ -27,8 +29,8 @@ LEAST_TURNS = 2.5  # a pattern has to come round a few times to be a pattern
 SPREAD = 0.5
 UNHEARD = 0.3  # chance that a hidden wheel leaves no trace even so
 SHARES = (0.0, 0.003, 0.01, 0.03, 0.1, 0.3, 1.0, 3.0)  # sizes of a pattern tried, against the noise
-# Harmonics of another tone that surely leak in, in cycles per knock, and those that may where two knocks run together.
-BEATS, FAINT_BEATS = 5, 12
+BEATS = 5  # cycles per knock up to which another tone's harmonics leak in strongly, and rise and fall with the hand
+MOST_BEATS = PARTNERS[-1] // 2  # harmonics of it that make up any pattern that comes round within a wheel
 
 
 @dataclass(frozen=True)
@@ -76,21 +78,22 @@ def strengths(bands: Bands, t: np.ndarray, turns: np.ndarray, teeth: int, speed:
     return looks @ weight, (first + 1 + shift / SAMPLES + np.arange(count)) / teeth
 
 
-def rhythm(knock: np.ndarray, shafts: list[tuple[np.ndarray, int | None]], others: list[np.ndarray]):
+def rhythm(knock: np.ndarray, shafts: list[tuple[np.ndarray, int | None]], others: list[float]):
     """Log odds of every partner, the visible wheel's unevenness, and the noise. None if there are too few knocks.
 
     knock: strength of each. shafts: turns of each visible shaft at each knock, and how many teeth its wheel has if it is
-    in this mesh. others: cycles of every other tone at each knock.
+    in this mesh. others: how often every other tone sounds per knock, which the gears keep exact.
     """
     if len(knock) < 60:
         return None
-    beats, faint = [], []
-    for cycles in others:
-        per_cycle = len(knock) / abs(cycles[-1] - cycles[0])
-        surely, perhaps = int(np.ceil(BEATS * per_cycle)), int(np.ceil(FAINT_BEATS * per_cycle))
-        beats += [k * cycles for k in range(1, surely + 1)]
-        faint.append(_waves(cycles, min(perhaps, 40))[:, 2 * surely :])
-    steady = _steady([turns for turns, _ in shafts], beats, len(knock) // 5)
+    beats, rest, faint = [], [], []
+    for rate in others:
+        cycles = rate * np.arange(len(knock))
+        strong = min(int(np.ceil(BEATS / rate)), MOST_BEATS)
+        beats += [k * cycles for k in range(1, strong + 1)]
+        rest += [k * cycles for k in range(strong + 1, MOST_BEATS + 1)]
+        faint.append(_waves(cycles, MOST_BEATS)[:, 2 * strong :])  # in case the clip is too short to take out the rest
+    steady = _steady([turns for turns, _ in shafts], beats, rest, len(knock) // 5)
     knock = _without_bumps(knock, steady)
     near, far = [], []
     for turns, teeth in shafts:
@@ -153,14 +156,14 @@ def _whitener(rest: np.ndarray, order: int = 4) -> csr_array:
     return csr_array(diags_array([np.ones(n), *(np.full(n - k, -past[k - 1]) for k in range(1, order + 1))], offsets=range(0, -order - 1, -1)))
 
 
-def _steady(shafts: list[np.ndarray], beside: list[np.ndarray], most: int) -> np.ndarray:
+def _steady(shafts: list[np.ndarray], beside: list[np.ndarray], rest: list[np.ndarray], most: int) -> np.ndarray:
     """What would be there if every tooth were perfect: slow changes, the hand's own rhythm, and the other meshes, which
     get a little louder and quieter as the hand does."""
     x = np.linspace(0, np.pi, len(shafts[0]))
     turns = max(abs(s[-1] - s[0]) for s in shafts[:1])
     columns = [np.cos(k * x) for k in range(1 + max(2, int(turns / 2)))]
     phases = [k * s for s in shafts for k in (1, 2)] + beside
-    phases += [b + sign * s for b in beside for s in shafts for sign in (-1, 1)]
+    phases += [b + sign * s for b in beside for s in shafts for sign in (-1, 1)] + rest
     for phase in phases[: max(0, most - len(columns)) // 2]:
         columns += [np.cos(2 * np.pi * phase), np.sin(2 * np.pi * phase)]
     return np.array(columns).T

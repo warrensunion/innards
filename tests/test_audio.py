@@ -89,12 +89,15 @@ def test_an_angle_error_that_repeats_every_turn_is_put_right():
     assert told.wobble["crank"][0] - straight.wobble["crank"][0] == pytest.approx(-wrong, abs=np.radians(0.15))
 
 
-def test_a_hidden_wheel_is_heard_in_uneven_teeth(train):
-    _, h = train
-    for name, teeth, true in bench.far_wheels(TRAIN):
+def test_a_hidden_wheel_is_heard_in_uneven_teeth():
+    """64 and 72 teeth on the hidden shaft make the same tones as 8 and 9, 16 and 18, and so on. Only this tells them apart."""
+    s = bench.quick(5, machine=two_mesh(40, 64, 72, 77), **QUIET)
+    h = hear(s.clip, s.evidence)
+    for name, teeth, true in bench.far_wheels(s.mechanism):
         r = next(r for r in h.rhythms if (r.reference, r.teeth) == (name, teeth))
         assert r.partner[r.log_odds.argmax()] == true
         assert r.log_odds.max() > bench.SURE
+    assert bench._wheels(s, h)["lead"] > bench.SURE
 
 
 @pytest.mark.parametrize("machine, unevenness", [(TRAIN, 0.0), (one_mesh(45, 15), 0.25), (one_mesh(45, 15), 0.0)])
@@ -103,6 +106,14 @@ def test_nothing_is_heard_where_there_is_nothing(machine, unevenness):
     s = bench.quick(5, machine=machine, unevenness=unevenness, **QUIET)
     h = hear(s.clip, s.evidence)
     assert h.rhythms
+    assert all(r.log_odds.max() < bench.SURE for r in h.rhythms)
+
+
+def test_a_long_clip_of_perfect_teeth_still_says_nothing():
+    """Where the two meshes knock together repeats with the hidden shaft too. Over many turns even a trace of that adds up."""
+    s = bench.quick(203, Shot(seconds=32, crank_hz=1.5), TRAIN, unevenness=0.0, **QUIET)
+    h = hear(s.clip, s.evidence)
+    assert {r.teeth for r in h.rhythms} >= {40, 77}
     assert all(r.log_odds.max() < bench.SURE for r in h.rhythms)
 
 

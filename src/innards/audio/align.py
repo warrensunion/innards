@@ -25,6 +25,7 @@ LINES = 14  # strongest lines used
 ASIDE = 2.5  # cycles per turn between them
 BLOCKS = 16  # pieces per turn
 SLOWEST = 6  # cycles per turn: slower than this, loudness follows the hand and not the teeth
+FASTEST = 600  # cycles per second looked at in the coarse search, but always up to 100 per turn
 TRUST = 0.02  # how much a unit of gathered power counts: the noise around a line rises and falls with the line itself
 STARTS = (-0.012, -0.004, 0.004, 0.012)  # seconds either side of the best of the coarse search
 WAVES = (1, 2)  # the error may repeat once and twice per turn
@@ -98,9 +99,10 @@ class _Reference:
         return float((np.abs(total) ** 2).sum()), 2 * (np.conj(total)[..., None] * slope).real.sum(axis=(0, 1))
 
 
-def sharpness(bands: Bands, track: AngleTrack, delay: float, wobble: np.ndarray, top: float = 250, least: float = 25.0) -> float:
+def sharpness(bands: Bands, track: AngleTrack, delay: float, wobble: np.ndarray, least: float = 25.0) -> float:
     """Power over noise in every bin that stands out."""
     angle = track.angle + _waves(track.angle) @ wobble
+    top = float(np.clip(FASTEST * (track.t[-1] - track.t[0]) / track.turns, 100, 250))
     per_turn = 2.4 * top
     even, when = even_angles(track.t + delay, angle, per_turn, bands.t)
     orders, over = power_over_floor(bands.signals, bands.t, when, per_turn, top=top)

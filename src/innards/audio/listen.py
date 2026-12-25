@@ -70,10 +70,16 @@ def _turns(t: np.ndarray, angle: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     return t, np.maximum.accumulate(turned) + np.arange(len(turned)) * 1e-9
 
 
+def _ratio(a: tuple[np.ndarray, np.ndarray], b: tuple[np.ndarray, np.ndarray]) -> float:
+    """Turns of b per turn of a, from the whole of both tracks. Their ends alone are off by too much over many turns."""
+    return float(np.polyfit(a[1], np.interp(*a[:1], *b), 1)[0])
+
+
 def _rhythms(bands: Bands, spectra, turns: dict[str, tuple[np.ndarray, np.ndarray]]) -> tuple[Rhythm, ...]:
-    span = {name: u[-1] - u[0] for name, (_, u) in turns.items()}
-    tones = find_tones(spectra, span)
     first = spectra[0].reference
+    whole = turns[first][1][-1] - turns[first][1][0]
+    span = {name: whole * _ratio(turns[first], turns[name]) for name in turns}
+    tones = find_tones(spectra, span)
     out = []
     for tone in tones:
         if not tone.teeth:
@@ -83,8 +89,7 @@ def _rhythms(bands: Bands, spectra, turns: dict[str, tuple[np.ndarray, np.ndarra
         knock, own = strengths(bands, t, u, teeth, span[name] / (t[-1] - t[0]))
         when = np.interp(own, u, t)
         shafts = [(np.interp(when, *turns[n]), tone.teeth.get(n)) for n in turns]
-        ahead = np.interp(when, *turns[first])
-        found = rhythm(knock, shafts, [o.order * ahead for o in tones if o is not tone])
+        found = rhythm(knock, shafts, [o.order / tone.order for o in tones if o is not tone])
         if found:
             out += [Rhythm(n, count_, PARTNERS, *found) for n, count_ in tone.teeth.items()]
     return tuple(out)
