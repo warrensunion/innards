@@ -48,6 +48,7 @@ class Recording:
     knocks_per_s: float = 0.4  # handling bumps
     delay_s: float = 0.0  # sound lags the picture by this much
     suppression_db: float = 0.0  # most a phone's noise suppressor cuts
+    gain_db: float = 0.0  # most a phone's automatic gain moves the level, up or down
     bitrate: int = 128_000  # AAC
 
 

@@ -7,9 +7,12 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from innards import stages
+from innards.generator import clips
 from innards.generator.simulate import simulate
 from innards.mechanism import Clutch, Dynamics, Linkage, Mechanism, Mesh, Planetary, Shaft
 from innards.shot import Camera, Recording, Shot
+from innards.simple.generate import one_mesh
 
 TURN = 2 * np.pi
 ROLLING = Dynamics(viscous=0.4, coulomb=2.0, inertia=3e-4)
@@ -797,3 +800,36 @@ def test_one_machine_can_be_filmed_several_times(tmp_path):
         assert first[same] == second[same] == alone[same]
     assert first["shafts"] != other["shafts"]
     assert first["angles"] != second["angles"]  # but nobody cranks the same way twice
+
+
+def _knocks(seed: int, machine_seed: int | None) -> np.ndarray:
+    """How loud each of 20 teeth is, from two turns of a dry recording."""
+    from innards.simple.sound import RATE, synthesize
+
+    t = np.arange(0, 2.0005, 1 / 2000)
+    turn = 2 * np.pi * t + 0.1
+    dry = Recording(noise_db=-80, echo_s=0, unevenness=0.4, knocks_per_s=0)
+    sound = synthesize(one_mesh(20, 20), t, {"crank": turn, "output": -turn}, dry, seed, machine_seed)
+    return np.square(sound[: 2 * RATE]).reshape(2, 20, -1).sum(axis=(0, 2))
+
+
+def test_one_machine_sounds_the_same_in_every_clip():
+    """Its teeth are as uneven in the second clip as in the first, or several clips would look like several machines."""
+    first = _knocks(1, 7)
+    assert np.corrcoef(first, _knocks(2, 7))[0, 1] > 0.9
+    assert abs(np.corrcoef(first, _knocks(1, 8))[0, 1]) < 0.7
+
+
+def test_the_sound_is_told_which_machine_it_is(monkeypatch):
+    asked = []
+    monkeypatch.setattr(stages, "synthesize", lambda m, t, angles, rec, seed, machine_seed=None: asked.append((seed, machine_seed)) or np.zeros(96_000))
+    for seed, machine in ((1, 7), (2, 7), (3, None)):
+        run = simulate(one_mesh(20, 30), Shot(seconds=0.3), seed, machine)
+        clips._record(run, 0.3, Recording(), seed, machine)
+    assert asked == [(2, 7), (3, 7), (4, None)]
+
+
+def test_the_truth_lists_only_what_the_sound_really_had():
+    run = simulate(one_mesh(20, 30), Shot(seconds=0.3), 1)
+    _, used = clips._record(run, 0.3, Recording(suppression_db=12, gain_db=6), 1, None)
+    assert (used.suppression_db, used.gain_db) == (0, 0)  # the simple sound does neither

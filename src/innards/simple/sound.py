@@ -15,9 +15,14 @@ from ..shot import Recording
 RATE = 48_000
 
 
-def synthesize(m: Mechanism, t: np.ndarray, angles: dict[str, np.ndarray], rec: Recording, seed: int) -> np.ndarray:
-    """t and angles are the simulated motion (any regular rate). Returns mono float32 at 48 kHz from t[0] to t[-1]."""
+def synthesize(
+    m: Mechanism, t: np.ndarray, angles: dict[str, np.ndarray], rec: Recording, seed: int, machine_seed: int | None = None
+) -> np.ndarray:
+    """t and angles are the simulated motion (any regular rate). Returns mono float32 at 48 kHz from t[0] to t[-1].
+
+    `machine_seed`, or `seed` without one, decides how uneven its teeth are and how its case rings."""
     rng = np.random.default_rng(seed)
+    machine = rng if machine_seed is None else np.random.default_rng(machine_seed)
     n = int((t[-1] - t[0]) * RATE)
     clock = t[0] + np.arange(n) / RATE
     impulses, hum = np.zeros(n), np.zeros(n)
@@ -28,14 +33,14 @@ def synthesize(m: Mechanism, t: np.ndarray, angles: dict[str, np.ndarray], rec: 
         count = np.floor(teeth).astype(int)
         hits = np.flatnonzero(np.diff(count)) + 1
         speed = np.abs(np.gradient(teeth, 1 / RATE))
-        strength_a = 1 + rec.unevenness * rng.standard_normal(c.teeth_a)
-        strength_b = 1 + rec.unevenness * rng.standard_normal(c.teeth_b)
+        strength_a = 1 + rec.unevenness * machine.standard_normal(c.teeth_a)
+        strength_b = 1 + rec.unevenness * machine.standard_normal(c.teeth_b)
         on_b = np.floor(phase_b * c.teeth_b + 0.5).astype(int)
         size = strength_a[count[hits] % c.teeth_a] * strength_b[on_b[hits] % c.teeth_b]
         impulses[hits] += size * speed[hits] / 100 * (1 + 0.15 * rng.standard_normal(len(hits)))
         for k, level in ((1, 1.0), (2, 0.5), (3, 0.3)):
             hum += 0.02 * level * np.cos(2 * np.pi * k * teeth + rng.uniform(0, 2 * np.pi)) * speed / 100
-    dry = fftconvolve(impulses, _case(rng))[:n] + hum
+    dry = fftconvolve(impulses, _case(machine))[:n] + hum
     dry /= np.sqrt(np.mean(dry**2)) + 1e-12
     if rec.echo_s > 0:
         dry = fftconvolve(dry, _room(rec.echo_s, rng))[:n]
