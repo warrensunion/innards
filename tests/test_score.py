@@ -7,8 +7,9 @@ import sys
 import pytest
 
 import score
+from innards import version
 from innards.evidence import Evidence
-from innards.version import code_of
+from innards.version import CodeChanged, code_of
 
 
 @pytest.fixture
@@ -21,6 +22,7 @@ def package(tmp_path, monkeypatch):
     (folder / "other.py").write_text("SIZE = 1\n")
     (folder / "stage.py").write_text("import json\nfrom .helper import SIZE\n\ndef make():\n    return SIZE\n")
     monkeypatch.syspath_prepend(tmp_path)
+    monkeypatch.setattr(version, "STARTED", float("inf"))  # as if this program started after every edit below
     importlib.invalidate_caches()
     yield folder, importlib.import_module("toy.stage").make
     for name in [n for n in sys.modules if n.split(".")[0] == "toy"]:
@@ -43,6 +45,23 @@ def test_code_of_follows_modules_imported_by_name(package):
     before = code_of(make)
     (folder / "helper.py").write_text("SIZE = 2\n")
     assert code_of(make) != before
+
+
+def test_code_edited_while_the_program_runs_is_refused(package, monkeypatch):
+    """The program still runs what it loaded, so the file's new fingerprint would be put on old code's work."""
+    folder, make = package
+    code_of(make)
+    monkeypatch.setattr(version, "STARTED", (folder / "helper.py").stat().st_mtime - 1)
+    with pytest.raises(CodeChanged, match="Start it again"):
+        code_of(make)
+
+
+def test_the_list_of_stages_is_not_followed():
+    """It imports every stage, so following it would refilm every clip whenever any stage changes."""
+    from innards.pipeline import observe
+
+    assert "innards.simple.weigh" not in version.modules_of(observe, score.stages.track)
+    assert {"innards.pipeline", "innards.simple.track"} <= version.modules_of(observe, score.stages.track).keys()
 
 
 def test_line_endings_do_not_count_as_a_change(package):
@@ -90,9 +109,31 @@ def test_a_clip_cut_off_while_filming_is_filmed_again(bench):
     bench.dies = True
     with pytest.raises(KeyboardInterrupt):
         score.film(5)
+    assert not list(score.BENCH.glob("*/00005"))
     bench.dies = False
     score.film(5)
     assert len(bench.filmed) == 2
+
+
+def test_two_programs_filming_the_same_clip_do_not_mix_their_files(bench, monkeypatch):
+    alone = score.stages.make_clip
+
+    def beaten(m, folder, **kwargs):
+        first = folder.parent / "00005"
+        first.mkdir(parents=True)
+        (first / "truth.json").write_text("from the program that finished first")
+        alone(m, folder, **kwargs)
+
+    monkeypatch.setattr(score.stages, "make_clip", beaten)
+    folder = score.film(5)
+    assert (folder / "truth.json").read_text() == "from the program that finished first"
+    assert [f.name for f in folder.parent.iterdir()] == ["00005"]  # and the second copy is thrown away
+
+
+def test_the_benchmark_edited_while_it_runs_is_refused(bench, monkeypatch):
+    monkeypatch.setattr(version, "STARTED", 0)
+    with pytest.raises(CodeChanged, match="score.py"):
+        score.film(5)
 
 
 def test_the_seed_names_the_folder(bench):

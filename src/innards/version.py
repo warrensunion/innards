@@ -4,27 +4,47 @@ from __future__ import annotations
 
 import ast
 import hashlib
+import time
 from collections.abc import Callable
 from importlib.util import find_spec, resolve_name
 from pathlib import Path
+
+STARTED = time.time()
+# This module imports every stage, only to say which are in service. Whoever asks names the stages that matter to them.
+NOT_FOLLOWED = {"innards.stages"}
+
+
+class CodeChanged(RuntimeError):
+    """A file was edited while the program was running, so what it says may not be what is running."""
 
 
 def code_of(*functions: Callable) -> str:
     """A short fingerprint of the modules these functions live in and everything those import from the same package.
 
-    It reads the files, not the running code, and doesn't cover installed packages such as OpenCV.
+    It doesn't cover installed packages such as OpenCV.
     """
-    todo, files = [f.__module__ for f in functions], {}
+    digest = hashlib.sha256()
+    for name, source in sorted(modules_of(*functions).items()):
+        digest.update(name.encode() + hashlib.sha256(source).digest())
+    return digest.hexdigest()[:12]
+
+
+def check_unedited(file: Path) -> None:
+    if file.stat().st_mtime > STARTED:
+        raise CodeChanged(f"{file} was edited after this program started, so its work can't be labelled. Start it again.")
+
+
+def modules_of(*functions: Callable) -> dict[str, bytes]:
+    todo, sources = [f.__module__ for f in functions], {}
     while todo:
         name = todo.pop()
-        if name in files or not (spec := find_spec(name)) or not spec.origin:
+        if name in sources or name in NOT_FOLLOWED or not (spec := find_spec(name)) or not spec.origin:
             continue
-        files[name] = Path(spec.origin).read_bytes().replace(b"\r\n", b"\n")  # Git may change these
-        todo += _imports(files[name], name, spec.parent)
-    digest = hashlib.sha256()
-    for name in sorted(files):
-        digest.update(name.encode() + hashlib.sha256(files[name]).digest())
-    return digest.hexdigest()[:12]
+        file = Path(spec.origin)
+        check_unedited(file)
+        sources[name] = file.read_bytes().replace(b"\r\n", b"\n")  # Git may change these
+        todo += _imports(sources[name], name, spec.parent)
+    return sources
 
 
 def _imports(source: bytes, module: str, package: str) -> list[str]:

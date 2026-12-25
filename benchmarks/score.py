@@ -15,6 +15,8 @@ import inspect
 import json
 import math
 import os
+import shutil
+import time
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
@@ -28,7 +30,7 @@ from innards.mechanism import Mechanism
 from innards.pipeline import infer, observe
 from innards.simple.generate import one_mesh, two_mesh
 from innards.shot import Recording, Shot
-from innards.version import code_of
+from innards.version import check_unedited, code_of
 
 ROUND = [np.array(p) for p in ((1, 1), (2, 1), (3, 1), (4, 1), (5, 1), (3, 2), (5, 2), (4, 3), (5, 3))]
 BENCH = Path(__file__).resolve().parents[1] / "data" / "bench"
@@ -62,24 +64,40 @@ def shares_factor(m: Mechanism) -> bool:
 def film(seed: int, make_clip=None) -> Path:
     """The folder of this seed's clip, filmed now unless the same code already has."""
     make_clip = make_clip or stages.make_clip
+    check_unedited(Path(__file__))
     recipe = repr(ROUND) + inspect.getsource(random_mechanism) + inspect.getsource(film)
     recipe = hashlib.sha256(recipe.encode()).hexdigest()[:4]
-    folder = BENCH / f"{code_of(make_clip)}-{recipe}" / f"{seed:05d}"
-    if not (folder / "finished").exists():
+    folder = BENCH / f"{code_of(make_clip, stages.synthesize)}-{recipe}" / f"{seed:05d}"
+    if not folder.exists():
         rng = np.random.default_rng(seed)
         m = random_mechanism(rng)
         crank_hz = min(1.5, 7 / abs(m.speeds()["output"]))
         noise = Recording(noise_db=float(rng.uniform(-25, 0)), echo_s=float(rng.uniform(0.1, 0.6)))
-        make_clip(m, folder, shot=Shot(crank_hz=crank_hz), recording=noise, seed=seed)
-        (folder / "finished").touch()  # last, so a clip cut off halfway is filmed again
+        half = folder.with_name(f"{folder.name}-{os.getpid()}.part")
+        shutil.rmtree(half, ignore_errors=True)
+        make_clip(m, half, shot=Shot(crank_hz=crank_hz), recording=noise, seed=seed, name=folder.name)
+        _put(half, folder)
     return folder
+
+
+def _put(half: Path, folder: Path) -> None:
+    """Move a finished clip into place in one step, so a clip that is there is always whole."""
+    for wait in (0.1, 0.5, 2, None):
+        try:
+            return half.rename(folder)
+        except OSError:  # another program finished the same clip first, or a virus scanner still has a file open
+            if folder.exists():
+                return shutil.rmtree(half)
+            if wait is None:
+                raise
+            time.sleep(wait)
 
 
 def measured(folder: Path, fresh: bool = False) -> Evidence:
     """What the video and audio stages see in a clip, measured now unless the same code already has."""
-    saved = folder / f"evidence-{code_of(stages.track, stages.listen, stages.measure_dynamics)}.json"
+    saved = folder / f"evidence-{code_of(observe, stages.track, stages.listen, stages.measure_dynamics)}.json"
     if fresh or not saved.exists():
-        half = saved.with_suffix(".part")
+        half = saved.with_suffix(f".{os.getpid()}.part")
         observe(Clip.open(folder)).save(half)
         os.replace(half, saved)
     return Evidence.load(saved)
