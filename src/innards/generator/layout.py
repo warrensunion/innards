@@ -1,7 +1,8 @@
 """Where everything sits inside the case, and how big the parts outside it are.
 
 A machine is a stack of slots, front to back. Even slots hold gears, odd ones hold what has to pass behind or in front of
-them: the web of a ring gear, or a pinion lying on its side against a crown gear. A shaft runs through every slot between
+them: the web of a ring gear, or a pinion lying on its side against a crown gear. Which side of the crown gear the pinion
+is on decides which way it turns, so it goes where the signs in mechanism.py come true. A shaft runs through every slot between
 its gears, and on to the front if it can be seen. Two things in the same slot on different axes may not touch, unless
 they mesh. Directions, slot orders and centre distances are drawn at random until everything fits.
 """
@@ -94,7 +95,7 @@ def _beside(c: Mesh, module: float, at: np.ndarray, lying, forwards: bool, rng) 
     angle = rng.uniform(0, 2 * np.pi)
     if c.kind == "crown":
         if lying is not None:  # back to facing the front, at the far end of the lying shaft
-            return at + lying * (new + rng.uniform(4, 12) * module), None
+            return at + lying * (new + rng.uniform(6, 14) * module), None
         lying = np.array([(1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)][int(rng.integers(4))])
         return at + lying * old, lying
     if lying is not None:
@@ -109,6 +110,10 @@ def _beside(c: Mesh, module: float, at: np.ndarray, lying, forwards: bool, rng) 
     if c.kind in ("chain", "belt"):
         return at + way * (a + b) * rng.uniform(1.15, 2.4), None
     return at + way * (a + b), None
+
+
+def _shaft(module: float) -> float:
+    return max(0.0015, 1.5 * module)
 
 
 def _worm(c: Mesh, module: float) -> float:
@@ -149,7 +154,10 @@ def _solids(m: Mechanism, axes: dict[str, str], rng) -> tuple[tuple[Solid, ...],
     lying = {s.name: np.array(s.axis[:2]) for s in m.shafts if abs(s.axis[2]) < 0.5}
     solids, meshing, on = [], set(), {}  # on: the slots each shaft has something in
     groups = _share_slots(m)
-    slots = {g: 2 * int(k) for g, k in zip(sorted(set(groups)), rng.permutation(len(set(groups))))}
+    crowned = {g for c, g in zip(m.couplings, groups) if isinstance(c, Mesh) and c.kind == "crown"}
+    slots, free = {}, 0
+    for g in rng.permutation(sorted(set(groups))):
+        slots[int(g)], free = free, free + (4 if g in crowned else 2)  # a crown gear may be in front of its pinion or behind
 
     def add(names, slot, start, radius, end=None, **more):
         on_axes = frozenset(axes[n] for n in ([names] if isinstance(names, str) else names))
@@ -158,7 +166,9 @@ def _solids(m: Mechanism, axes: dict[str, str], rng) -> tuple[tuple[Solid, ...],
     for c, group in zip(m.couplings, groups):
         slot = slots[group]
         for n in _ends(c):
-            on.setdefault(n, []).append(slot)
+            on.setdefault(n, [])
+            if not (isinstance(c, Mesh) and c.kind == "crown"):
+                on[n].append(slot)
         if isinstance(c, Planetary):
             add(_ends(c)[0], slot, at[_ends(c)[0]], module * (c.teeth_ring / 2 + 3))
         elif isinstance(c, Clutch):
@@ -173,7 +183,7 @@ def _solids(m: Mechanism, axes: dict[str, str], rng) -> tuple[tuple[Solid, ...],
         else:
             meshing.add((slot, frozenset((axes[c.a], axes[c.b]))))
             _add_mesh(c, m, slot, at, lying, on, add, rng)
-    shaft = max(0.0015, 1.5 * module)
+    shaft = _shaft(module)
     slides = {c.b for c in m.couplings if isinstance(c, Linkage) and c.kind == "crank_slider"}
     for s in m.shafts:
         if s.name in slides:
@@ -181,7 +191,7 @@ def _solids(m: Mechanism, axes: dict[str, str], rng) -> tuple[tuple[Solid, ...],
         used = on.get(s.name, [0])
         if s.name in lying:
             if s.visible:
-                add(s.name, max(used) + 1, at[s.name], shaft, at[s.name] + lying[s.name], gear=False, leaves=True)
+                add(s.name, max(used), at[s.name], shaft, at[s.name] + lying[s.name], gear=False, leaves=True)
             continue
         for k in range(FRONT if s.visible else min(used), max(used) + 1):
             add(s.name, k, at[s.name], shaft, gear=False)
@@ -200,12 +210,15 @@ def _add_mesh(c: Mesh, m: Mechanism, slot: int, at: dict, lying: dict, on: dict,
         add(pinion, slot, at[pinion], radius[pinion] + module)
     elif c.kind == "crown":
         wheel, pinion = (c.b, c.a) if c.a in lying else (c.a, c.b)
-        add(wheel, slot, at[wheel], radius[wheel] + module)
-        outward = lying[pinion] if (at[pinion] - at[wheel]) @ lying[pinion] > 0 else -lying[pinion]
-        edge = at[wheel] + outward * radius[wheel]
-        others = [d for d in m.couplings if d is not c and pinion in _ends(d)]
-        far = max((abs((at[n] - edge) @ outward) - module * t / 2 for d in others if isinstance(d, Mesh) for n, t in ((d.a, d.teeth_a), (d.b, d.teeth_b)) if n != pinion), default=4 * module)
-        add(pinion, slot + 1, edge - outward * 2 * module, radius[pinion] + module, edge + outward * max(far + 2 * module, 2 * module))
+        away = (at[pinion] - at[wheel]) @ lying[pinion] > 0  # the pinion's axis points away from the wheel
+        place = slot + 2 if away else slot  # seen along that axis, a pinion in front turns the way the wheel does
+        on[wheel].append(place)
+        on[pinion].append(slot + 1)
+        outward = lying[pinion] if away else -lying[pinion]
+        edge, across = at[wheel] + outward * radius[wheel], np.array([-outward[1], outward[0]]) * radius[pinion]
+        add(wheel, place, at[wheel], radius[wheel] + module)
+        add(pinion, slot + 1, edge - across, 2.5 * module, edge + across)
+        add(pinion, slot + 1, edge, _shaft(module), at[pinion], gear=False)
     elif c.kind == "worm":
         way = (at[c.b] - at[c.a]) / np.linalg.norm(at[c.b] - at[c.a])
         add(c.a, slot, at[c.a], _worm(c, module))
@@ -297,6 +310,6 @@ def _outside(m: Mechanism, solids, meshing, fits: bool, axes: dict, rng) -> Layo
     if round_:  # a circle has to go round the corners as well
         half = np.full(2, max(half[0], max(np.linalg.norm(e - centre) + s.radius for s in inside for e in (s.start, s.end)) + 0.002))
     slots = max(s.slot for s in solids) + 2
-    lying = [s.radius for s in inside if s.slot % 2 and np.any(s.start != s.end)]
-    depth = 0.004 + 0.0045 * slots + 2 * sum(lying)
+    lying = max((float(np.hypot(*(s.end - s.start))) / 2 for s in inside if s.slot % 2 and s.gear), default=0.0)
+    depth = 0.004 + 0.0045 * slots + 2 * lying
     return Layout(m, outside, centre, half, round_, depth, bicycle, solids, meshing, fits)

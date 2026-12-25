@@ -458,3 +458,46 @@ def test_the_benchmark_only_draws_the_seeds_it_is_given(monkeypatch):
     for seed in range(24):
         assert benchmark["steady_ratio"](benchmark["machine_for"](seed))
     assert drawn == set(range(24))
+
+
+def ratio_at_the_contact(c: Mesh, layout) -> float:
+    """Speed of b over speed of a, from where the layout puts the wheels: both surfaces move alike where they touch."""
+    m, front = layout.mechanism, np.array([0.0, 0.0, 1.0])
+    at = {n: np.array([*m.shaft(n).position, 0.0]) for n in (c.a, c.b)}
+    axis = {n: np.array(m.shaft(n).axis) for n in (c.a, c.b)}
+    radius = {c.a: m.module * c.teeth_a / 2, c.b: m.module * c.teeth_b / 2}
+    if c.kind == "crown":
+        wheel, pinion = (c.b, c.a) if abs(axis[c.a][2]) < 0.5 else (c.a, c.b)
+        lying = {s.slot for s in layout.solids if s.gear and s.axes == {pinion}}
+        flat = {s.slot for s in layout.solids if s.gear and s.axes == {wheel} and np.isclose(s.radius, radius[wheel] + m.module)}
+        nearer = {p < w for p in lying for w in flat if abs(p - w) == 1}
+        assert len(nearer) == 1, "the pinion has to lie right in front of its wheel or right behind it"
+        out = (at[pinion] - at[wheel]) / np.linalg.norm(at[pinion] - at[wheel])
+        arm = {wheel: radius[wheel] * out, pinion: radius[pinion] * front * (-1 if nearer.pop() else 1)}
+    else:
+        way = (at[c.b] - at[c.a]) / np.linalg.norm(at[c.b] - at[c.a])
+        if c.kind in ("belt", "chain"):  # one straight run, touching both wheels on the same side
+            arm = {n: radius[n] * np.cross(front, way) for n in (c.a, c.b)}
+        elif c.kind == "internal":  # both wheels are on the same side of the point where they touch
+            arm = {n: radius[n] * way * (1 if radius[c.a] > radius[c.b] else -1) for n in (c.a, c.b)}
+        else:
+            arm = {c.a: radius[c.a] * way, c.b: -radius[c.b] * way}
+    speed = {n: np.cross(axis[n], arm[n]) for n in (c.a, c.b)}
+    ratio = speed[c.a] @ speed[c.b] / (speed[c.b] @ speed[c.b])
+    assert np.allclose(speed[c.a], ratio * speed[c.b]), f"{c} would grind"
+    return ratio
+
+
+def test_wheels_turn_the_way_their_teeth_push_them():
+    from innards.generator import random_case
+    from innards.generator.layout import arrange
+
+    seen = {}
+    for seed in range(120):
+        for level in (3, 4):
+            layout = arrange(random_case(seed, level)[0], np.random.default_rng(seed))
+            for c in layout.mechanism.couplings:
+                if isinstance(c, Mesh):
+                    seen[c.kind] = seen.get(c.kind, 0) + 1
+                    assert np.isclose(ratio_at_the_contact(c, layout), c.ratio), (seed, level, c)
+    assert set(seen) == {"external", "internal", "crown", "belt", "chain", "friction"} and seen["crown"] > 20
