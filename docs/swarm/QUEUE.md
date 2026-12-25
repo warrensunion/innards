@@ -8,12 +8,14 @@ Started at 4:25pm on December 24.
 
 - **The research check is finished.** 41 of 45 claims from sources held, and nothing breaks the design. The numbers that didn't hold are corrected in [RESEARCH.md](../RESEARCH.md).
 - **13 landed: a clip can no longer harm the computer.** Its review found a 3 KB file that used over 1 GB of memory, now fixed. See it: `.venv\Scripts\python -m pytest tests/test_safety.py`. I did it out of order because it needed little CPU, while the other projects had the CPU at 100%.
-- **The ten swarm jobs haven't started.** Your rules say not to start one while the CPU is pinned, and it has been since 4:32pm. All 17 briefs are written, so nothing else holds them up.
+- **The ten swarm jobs haven't started.** Your rules say not to start one while the CPU is pinned, and it has been at almost every check since 4:32pm. All 17 briefs are written.
+- **Why clip 2011 fooled the odds** (synthetic): the prior favours a single pair of gears by about 3,600 to 1 over a train whose second pair is 1:1, and that pair's tone is too faint to argue back. Job 06 starts from this. See it: `benchmarks/belief.py` on the branch `job/06-probabilities`.
+- **What failed:** a first test for hearing the hidden shaft's own rhythm looked good until I ran it on perfectly even gears, where it found the same thing. It only helped with teeth as uneven as our generator assumes, and nobody has measured that on a real machine. Job 04 has to include that control.
 
 ## Waiting on Warren
 
 - **Which phone do you have?** Its camera app may filter out the tones this depends on.
-- **Film one machine when you can.** [FILMING.md](../FILMING.md) says how, and takes about 20 minutes. A bike first, then something with hidden gears.
+- **Film one machine when you can.** [FILMING.md](../FILMING.md) says how, and takes about 20 minutes. A bike first, then something with hidden gears. Not an egg beater: no single camera angle shows both ends.
 
 ## Start gate
 
@@ -32,7 +34,7 @@ Started at 4:25pm on December 24.
 | # | Job | Why it matters | Files | Done when | State |
 |---|---|---|---|---|---|
 | 1 | [01 Generator](01-generator.md) | Every score rests on these clips | `src/innards/generator/`, its test and benchmark | In the job file | Ready |
-| 2 | [06 Probabilities](06-probabilities.md) | Trust. Clip 2011 got 91% odds on a wrong answer | `src/innards/belief/`, its test and benchmark | In the job file | Ready |
+| 2 | [06 Probabilities](06-probabilities.md) | Trust. Clip 2011 got 91% odds on a wrong answer | `src/innards/belief/`, its test and benchmark | In the job file | Started by the lead on `job/06-probabilities`: the cause of the 91% miss is found, the new odds aren't written |
 | 3 | [04 Audio](04-audio.md) | Only the hidden shaft's own rhythm breaks most ties | `src/innards/audio/`, its test and benchmark | In the job file | Ready |
 | 4 | [02 Sound](02-sound.md) | Kind synthetic sound would make every score meaningless | `src/innards/acoustics/`, its test and benchmark | In the job file | Ready |
 | 5 | [03 Video](03-video.md) | Real clips are tilted and shaky. Also most of the running time | `src/innards/video/`, its test and benchmark | In the job file | Ready |
