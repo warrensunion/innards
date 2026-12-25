@@ -11,6 +11,7 @@ This is what people will see first: the clip on one side, the machine's insides 
 - What was measured and what was assumed, in words a visitor understands.
 - The next clip to film, when the run has advice.
 - Every coupling: planetary sets, internal and crown gears, chains, clutches and linkages, with teeth that visibly mesh.
+  - Internal gears don't today, from reading `meshPhase` in `gears.ts` (not checked on screen). The ring's outline has its gaps where a gear has its teeth, so neither gear of an internal pair should get the half-tooth turn. And when gear a is the ring, the contact point is on the side towards gear b, not away from it. Drawn that way, a 50 and a 14 still overlap a little, so the ring's gaps need to be wider too.
 - Turning by mouse, touch and keyboard, with the resistance and play of the real machine.
 - A phone-sized layout, and reduced motion respected.
 - A build that also works as static files from any folder, for the portfolio.

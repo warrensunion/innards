@@ -93,3 +93,11 @@ def test_two_crown_wheels_on_one_side_of_a_lying_shaft_reverse_the_output():
     train = lambda kind: Mechanism((CRANK, OUT, MID), (Mesh("crank", "s1", 48, 16, "crown"), Mesh("s1", "output", 16, 24, kind)))
     assert train("crown_reversed").speeds()["output"] == pytest.approx(output)
     assert train("crown").speeds()["output"] == pytest.approx(-output)
+
+
+def test_an_unknown_rolling_shutter_is_not_the_same_as_none(tmp_path):
+    from innards.clip import read_info
+
+    for written, means in (("", None), (', "readout_s": null', None), (', "readout_s": 0', 0), (', "readout_s": 0.02', 0.02)):
+        (tmp_path / "clip.json").write_text('{"object": "box"' + written + "}")
+        assert read_info(tmp_path / "clip.json").readout_s == means

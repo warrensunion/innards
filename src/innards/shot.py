@@ -22,12 +22,20 @@ class Shot:
 
 @dataclass(frozen=True)
 class Camera:
+    """Phones take frames at uneven times, lose some, and slow down in dim light. Nobody we found has measured how much:
+    https://ar5iv.labs.arxiv.org/html/2107.00987 has gaps that spread like a bell curve and dropped frames, and
+    https://support.apple.com/guide/iphone/change-video-recording-settings-iphc1827d32f/ios has 24 a second in dim light.
+    """
+
     tilt_deg: float = 0.0  # angle away from straight in front of the case
     shake_px: float = 0.0  # rms hand shake
     readout_s: float = 0.0  # rolling shutter, first row to last
     exposure_s: float = 0.0  # motion blur
     brightness: float = 1.0
     crf: int = 23  # H.264 quality; higher is worse
+    jitter_s: float = 0.0  # rms, of when each frame is taken
+    dropped: float = 0.0  # share of the frames that go missing, one or a few at a time
+    slows_at: float | None = None  # seconds into the clip, when it drops to 24 frames a second
 
 
 @dataclass(frozen=True)

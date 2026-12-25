@@ -47,12 +47,12 @@ def _gears(m: Mechanism) -> list[dict]:
     for i, c in enumerate(m.couplings):
         if not isinstance(c, Mesh):
             continue
-        for shaft, teeth, ring in ((c.a, c.teeth_a, False), (c.b, c.teeth_b, c.kind == "internal")):
+        for shaft, teeth in ((c.a, c.teeth_a), (c.b, c.teeth_b)):
             gears.append(
                 {
                     "shaft": shaft,
                     "teeth": teeth,
-                    "internal": ring,
+                    "internal": c.kind == "internal" and teeth == max(c.teeth_a, c.teeth_b),
                     "pitch_radius": m.module * teeth / 2,
                     "face": FACE,
                     "z": -FACE * 1.5 * (i + 0.5),
