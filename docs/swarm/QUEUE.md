@@ -10,9 +10,8 @@ Started at 4:25pm on December 24.
 - **01, clips of every kind of machine,** filmed with a hand, play, friction and a phone's flaws. `.venv\Scripts\python benchmarks\generator.py sheet` draws 20 of them. The pipeline still uses the simple clips until job 03's tracker is in. One flaw is left: the size of the hung weight still says a lot about the hidden parts. [Results](results/01-generator.md).
 - **13, limits on clips and the viewer.** The worst file we know of now costs about 100 MB of memory. [Results](results/13-safety.md).
 - **`innards run` says what's wrong with a clip,** where it used to crash, search for minutes or make up an angle.
-- **The same clip twice is refused.** It took one synthetic clip from 90% to 99% without anything new in it.
-- **Clips that contradict each other are refused.** Two clips of different machines, or of a bike in two gears, were averaged, and got 95% and 98% odds on gears that fitted neither (synthetic).
-- **A results folder holds one run only.** A second machine run into the same folder could show the first one's twin.
+- **Evidence that would mislead is refused or left out:** the same clip twice (it took one clip from 90% to 99%), clips of two different machines (they got 95% and 98% on gears that fitted neither), and the sound of a crank rocked back and forth (it could pull the odds off the true gears). All synthetic.
+- **A results folder holds one run only.** A second machine's run could show the first one's twin.
 - **A film that the phone stored on its side is read upright.** Before, a click on the crank would have pointed somewhere else and the clip would have been refused.
 - **The answer is now the likeliest group of gear trains.** Before, one train at 30% beat four at 15% that nobody can tell apart. On 200 synthetic clips that changed 10 verdicts: 6 for the better and 4 for the worse.
 - **Sound from newer iPhones is read,** tried on made-up files only. They save a second track that only Apple can read, and it can come first.
