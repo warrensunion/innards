@@ -25,7 +25,6 @@ Started at 4:25pm on December 24.
 
 ## For the lead
 
-- **Now that job 01 is in:** give `Camera` the fields `jitter_s`, `dropped` and `slows_at`, and let `ClipInfo.readout_s` be `None` for "not known". Today 0 means both that and "no rolling shutter". Then make the wording changes to SPEC.md listed at the end of its results.
 - **After job 03 merges:** switch `stages.py` to job 01's generator, not before. The simple tracker loses parts when a hand passes in front of them.
 - **After job 02 merges:** delete `_as_gears` and the branch of `_record` that uses it in `generator/clips.py`.
 - **Job 06, after its second round:** switch `stages.py` to `belief` only if it clearly beats the simple version with a tuned "none" prior. Otherwise change that one number in `simple/weigh.py`, after checking it on whole clips.
@@ -43,7 +42,8 @@ Started at 4:25pm on December 24.
 |---|---|---|
 | 04 Audio, started 2:45am | branch `job/04-audio` | `src/innards/audio/`, `tests/test_audio.py`, `benchmarks/audio.py` |
 | 06 Probabilities, second round | branch `job/06-odds` | `src/innards/belief/`, `tests/test_belief.py`, `benchmarks/belief.py` |
-| Messages instead of crashes, by the lead, in review | branch `fix/plain-errors` | `pipeline.py`, `cli.py`, `simple/track.py`, `simple/search.py`, `simple/dynamics.py`, `tests/test_pipeline.py` |
+| Messages instead of crashes, by the lead, in its third review | branch `fix/plain-errors` | `pipeline.py`, `cli.py`, `simple/track.py`, `simple/search.py`, `simple/dynamics.py`, `tests/test_pipeline.py` |
+| The shared changes job 01 asked for, by the lead, in review | branch `fix/shared-fields` | `shot.py`, `clip.py`, `simple/twin.py`, `docs/SPEC.md`, and a few lines of the generator |
 
 ## Next, in order
 
