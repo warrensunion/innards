@@ -39,6 +39,7 @@ def main(argv: list[str] | None = None) -> None:
     view.add_argument("--port", type=_whole(1, 65535), default=8765)
     view.add_argument("--no-open", action="store_true", help="only serve; don't open a browser")
     args = parser.parse_args(argv)
+    sys.stdout.reconfigure(errors="backslashreplace")  # a folder's name can hold letters the terminal can't show
     try:
         _run(args)
     except ClipError as e:

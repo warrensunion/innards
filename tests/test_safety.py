@@ -1,6 +1,7 @@
 """A clip is a file from a stranger, and the viewer is a server any web page can try to reach. These tests attack both."""
 
 import http.client
+import io
 import json
 import os
 import socket
@@ -330,6 +331,14 @@ def test_the_first_sound_track_that_can_be_read_is_used(tmp_path, tracks, level)
     assert np.median(np.abs(samples)) == pytest.approx(level, abs=0.02)
 
 
+def test_a_sound_track_only_apple_knows_is_passed_over(tmp_path):
+    raw = film(tmp_path / "clip.mp4", sound=("aac", "aac")).read_bytes()
+    (tmp_path / "clip.mp4").write_bytes(raw.replace(b"mp4a", b"apac", 1).replace(b"esds", b"dapa", 1))
+    with media.open_media(tmp_path / "clip.mp4") as f:
+        assert f.streams.audio[0].cctx is None
+    assert np.median(np.abs(clip(tmp_path).sound().samples)) == pytest.approx(0.1, abs=0.02)
+
+
 def test_sound_that_cannot_be_read_says_so(tmp_path):
     film(tmp_path / "clip.mp4", sound=("mp2",))
     with pytest.raises(ClipError, match="kind of sound"):
@@ -579,6 +588,20 @@ def test_the_newest_run_can_be_of_a_real_machine(tmp_path, monkeypatch):
         (tmp_path / name / "twin.json").write_text("{}")
         os.utime(tmp_path / name / "twin.json", (1000 - age, 1000 - age))
     assert cli._newest_run() == tmp_path / "predictions" / "bike"
+    (tmp_path / "data/demo-45-15-0/twin.json").touch()
+    assert cli._newest_run() == tmp_path / "data" / "demo-45-15-0"
+
+
+def test_a_name_the_terminal_cannot_show_does_not_stop_a_run(tmp_path, monkeypatch):
+    """Windows gives a program whose output goes to a file or another program an old, small set of letters."""
+    out = io.TextIOWrapper(io.BytesIO(), encoding="cp1252")
+    monkeypatch.setattr(cli.sys, "stdout", out)
+    monkeypatch.setattr(cli, "run", lambda clips, out: print(f"Measuring {clips[0].folder.name}"))
+    monkeypatch.setattr(cli, "report", lambda posterior: None)
+    clip(film(tmp_path / "\u81ea\u884c\u8f66" / "clip.mp4", frames=1).parent)
+    cli.main(["run", str(tmp_path / "\u81ea\u884c\u8f66"), "--out", str(tmp_path / "out")])
+    out.flush()
+    assert out.buffer.getvalue().split() == [b"Measuring", b"\\u81ea\\u884c\\u8f66"]
 
 
 @pytest.fixture
