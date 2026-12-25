@@ -14,11 +14,12 @@ Started at 4:25pm on December 24.
 - **Clips that contradict each other are refused.** Two clips of different machines, or of a bike in two gears, were averaged, and got 95% and 98% odds on gears that fitted neither (synthetic).
 - **A results folder holds one run only.** A second machine run into the same folder could show the first one's twin.
 - **A film that the phone stored on its side is read upright.** Before, a click on the crank would have pointed somewhere else and the clip would have been refused.
+- **The answer is now the likeliest group of gear trains.** Before, one train at 30% beat four at 15% that nobody can tell apart. On 200 synthetic clips that changed 10 verdicts: 6 for the better and 4 for the worse.
 - **Two faults in the viewer:** you couldn't skip through a clip, and a twin with one gear inside another got stuck.
 - **The benchmark can't score old clips as new ones.** You can delete the 187 MB of older clips in `data/bench/`.
 - **The research check:** 41 of 45 claims from sources held, and nothing breaks the design. The wrong numbers are corrected in [RESEARCH.md](../RESEARCH.md).
 
-**Scores before and after:** no change, because the pipeline still uses the simple version of every stage. It now has a firmer baseline: the true gear train was on top in 171 of 200 whole clips (synthetic). It got 90 of 92 single pairs right, and 81 of 108 two-stage trains, so those are the gap to 95%. In 14 of the 27 it missed, the second pair could be heard clearly and it still answered with a single pair.
+**Scores before and after:** no change, because the pipeline still uses the simple version of every stage. It now has a firmer baseline: the true gear train was on top in 171 of 200 whole clips (synthetic), or 169 before the likeliest group became the answer. It got 90 of 92 single pairs right, and 81 of 108 two-stage trains, so those are the gap to 95%. In 14 of the 27 it missed, the second pair could be heard clearly and it still answered with a single pair.
 
 **What failed**
 - **06, the new odds, didn't make it.** They won on made-up measurements and lost on whole clips: 77 of 100 right against 85 for the simple version (synthetic). They had been tuned on made-up measurements only. The simple version stays, and 06 gets a third round, tuned on whole clips, once 02 and 03 have made those clips realistic. [Results](results/06-probabilities.md).
@@ -30,7 +31,7 @@ Started at 4:25pm on December 24.
 
 - **May I start jobs while the CPU is busy?** With five projects running, the "CPU not pinned" rule can hold a job up for an hour or more. My suggestion: go by memory alone, 4 GB free, still at most two jobs. Everything would run slower. Until you say so, I'm keeping to the rule.
 - **Which phone do you have?** Its camera app may filter out the tones this depends on.
-- **Film one machine when you can.** [FILMING.md](../FILMING.md) says how, and takes about 20 minutes. A bike first, then something with hidden gears. Not an egg beater: no single camera angle shows both ends.
+- **Film one machine when you can.** [FILMING.md](../FILMING.md) says how, and takes about 20 minutes. Start with something that has hidden gears. A bike can be filmed too, but innards doesn't know chains until job 05 is done, and would make up hidden gears for it. Not an egg beater: no single camera angle shows both ends.
 
 ## For the lead
 
@@ -67,10 +68,10 @@ Started at 4:25pm on December 24.
 | 8 | [09 Viewer](09-viewer.md) | What people see first | `viewer/` | In the job file, at 60 fps | Ready, with a [design](notes/09-viewer.md) |
 | 9 | [07 Next clip](07-next-clip.md) | The part nobody else has done | `src/innards/nextclip/`, its test and benchmark | In the job file | After 2 and 3 |
 | 10 | [10 Red team](10-red-team.md), then fix what it finds | Finds what would embarrass the write-up | `tests/test_attacks.py`, `benchmarks/attacks.py` | Every real problem has a failing test, then a passing one | After 1 to 9 |
-| 11 | [11 Benchmark](11-benchmark.md) (milestone 2) | One command that says how good this is | `benchmarks/score.py`, its test, `docs/BENCHMARK.md` | Hundreds of machines over five levels, one command, and a block of seeds nobody has tuned on | Ready |
+| 11 | [11 Benchmark](11-benchmark.md) (milestone 2) | One command that says how good this is | `benchmarks/score.py`, its test, `docs/BENCHMARK.md` | Hundreds of machines over five levels, one command, and a block of seeds nobody has tuned on | Ready, with a [design](notes/11-benchmark.md). After 03 and 05 |
 | 12 | [12 Speed](12-speed.md) | Half of today's time per clip | `src/innards/pipeline.py`, `src/innards/cache.py`, `benchmarks/speed.py` | CPU time per clip halved, and `--compare` finds the answers identical | Brief ready, baseline measured. After 03, which may replace the slow part |
 | 13 | ~~[13 Safety](13-safety.md)~~ | A phone clip is an untrusted file | `src/innards/media.py`, `mp4.py`, `clip.py`, `cli.py`, `tests/test_safety.py` | Limits, each with a test that attacks it | **Done**, [results](results/13-safety.md) |
-| 14 | [14 Real clips](14-real-clips.md) | Nothing has met a real machine yet | `src/innards/intake.py`, its test, `docs/FILMING.md` | A drop folder, phone formats, changing frame rates, clear errors, and a one-page filming guide for a bike and a hand-cranked gearbox | Brief ready, after 13 |
+| 14 | [14 Real clips](14-real-clips.md) | Nothing has met a real machine yet | `src/innards/intake.py`, its test, `docs/FILMING.md` | A drop folder, phone formats, changing frame rates, clear errors, and a one-page filming guide for a bike and a hand-cranked gearbox | Ready, with a [design](notes/14-real-clips.md) |
 | 15 | [15 Belts](15-belts.md) | No tone to count, and easy to mistake for gears | `benchmarks/belts.py`, its test, and the stages, for belts only | In the job file | Brief ready, after 11 |
 | 16 | [16 Planetary sets](16-planetary.md) | The strongest tone gives the wrong count for 72% of them (our calculation) | `benchmarks/planetary.py`, its test, and the stages, for these only | In the job file | Brief ready, after 15 |
 | 17 | [17 Linkages](17-linkages.md) | The kickoff wants a real one | `benchmarks/linkages.py`, its test, and the stages, for these only | In the job file | Brief ready, after 16 |

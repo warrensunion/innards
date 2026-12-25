@@ -105,14 +105,16 @@ def describe(m: Mechanism) -> str:
 
 
 def report(p: Posterior) -> None:
-    print(f"Hidden gears: {describe(p.best.mechanism)}  ({p.best.probability:.0%})")
-    same = p.group(p.best.group)
+    best = p.best
+    same, together = p.group(best.group), p.group_probability(best.group)
+    if p.none_of_these > together:
+        print(f"Most likely, it's none of the mechanisms considered ({p.none_of_these:.0%}). The best of those:")
+    print(f"Hidden gears: {describe(best.mechanism)}  ({best.probability:.0%})")
     if len(same) > 1:
-        together = p.group_probability(p.best.group)
         print(f"  One of {len(same)} mechanisms no one could tell apart from these clips, {together:.0%} together:")
         for h in same[1:10]:
             print(f"    {describe(h.mechanism)}  ({h.probability:.0%})")
-    others = [h for h in p.hypotheses if h.group != p.best.group and h.probability >= 0.01][:4]
+    others = [h for h in p.hypotheses if h.group != best.group and h.probability >= 0.01][:4]
     for h in others:
         print(f"  Or: {describe(h.mechanism)}  ({h.probability:.0%})")
     print(f"  None of the mechanisms considered: {p.none_of_these:.1%}")

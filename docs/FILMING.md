@@ -12,24 +12,24 @@ About 20 minutes per machine. innards has only been tried on synthetic clips so 
 
 Pick one where the crank and the output turn facing the same way, so that one camera sees both face on. That rules out egg beaters for now.
 
-- **Bike:** upside down on its saddle. Choose a gear first and don't shift again. Film the chain side from about 70 cm, at the height of the hubs, with the pedals and the rear hub in view.
+- **Bike:** film it whenever you like, but don't run innards on it yet. It doesn't know chains, so it would make up hidden gears. Upside down on its saddle. Choose a gear first and don't shift again. Film the chain side from about 70 cm, at the height of the hubs, with the pedals and the rear hub in view.
 - **Hand-cranked gearbox:** on a folded towel, so that the table doesn't ring. Film from about 25 cm.
 
 1. Pick a quiet, bright room, with fans and music off.
 2. Put a **red, green or blue** sticker on each part that turns, off centre. On the bike, that's the chainring and a rear spoke near the hub. White, grey and black stickers don't show up, because innards ignores brightness.
 3. Prop the phone on something solid, pointing straight at the parts. Don't hold it.
-4. Get close, but leave room at one side for a clap that doesn't cover the parts.
+4. Get close, with every turning part in view all the way round.
 5. Lock focus and exposure. On an iPhone, press and hold until AE/AF Lock appears.
 
 ## Clips
 
-For each one: keep everything still for 2 seconds, clap once in view, do the action, stop, wait until it's still, and clap again.
+For each one: keep everything still for 2 seconds, do the action, stop, and wait 2 seconds more. The still parts hold the sound of the room on its own.
 
 | Clip | What your hand does | How long | `action` |
 |---|---|---|---|
 | steady | One turn a second, always the same way | 30 s | `crank_steady` |
 | slow | One turn every 3 seconds, the same way | 40 s | `crank_slow` |
-| rock | A quarter turn forward and back, slowly. Not for a bike | 15 s | `reverse` |
+| rock | A whole turn forward and a whole turn back, slowly, over and over. Not for a bike | 15 s | `reverse` |
 | coast | Spin it up, let go, and don't touch it. Not for a bike | Until it stops | `coast` |
 | test | Like steady, at whatever speed feels natural | 20 s | `crank_steady` |
 
