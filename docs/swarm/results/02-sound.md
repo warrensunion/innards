@@ -1,16 +1,48 @@
 # 02 Sound
 
-Every number here is synthetic, and none of it says anything about a real machine: we have no recording of one. Checked on working seeds 2100 to 2199. Reported on seeds 2700 to 2999, run once, after the sound was frozen at `FROZEN`. Commands need `PYTHONPATH=src`.
+Every number here is synthetic, and none of it says anything about a real machine: we have no recording of one. Built on seeds 2100 to 2199. The numbers below come from seeds 2700 to 2999, after the sound was frozen at `7c89a91`. Commands need `PYTHONPATH=src`.
 
 **What works.** `innards.acoustics.synthesize` makes a sound for every coupling the generator draws, from the shaft angles it is given.
 
-| Done when | Target | Measured (synthetic) | `python benchmarks/acoustics.py` |
-|---|---|---|---|
+| Done when | Measured (synthetic) | `python benchmarks/acoustics.py` |
+|---|---|---|
+| Lines and sidebands within 0.01 orders, 100 random machines | ORDERS | `orders` |
+| Noise within 0.5 dB | set -25, -10, 0: got -25.01, -10.02, -0.03 | `fields` |
+| Echo time within 10% | set 0.15, 0.3, 0.6 s: got 0.156, 0.302, 0.606. Single clips are off by up to 13% | `fields` |
+| Suppression within 1 dB | set 6, 12, 18: got 5.98, 11.99, 17.98 | `fields` |
+| The other fields | gain 6 and 12 dB: exact. Bumps: 156 where 160 are expected, give or take 25. Bitrate within 1%. Unevenness 0.1, 0.25, 0.4: got 0.105, 0.248, 0.386 | `fields` |
+| Ten seconds in under 3 s | median 0.47 s, worst 0.53 s, with a chain, five planets and a clutch | `speed` |
+| Examples to listen to | 14 files in `data/acoustics/wav/` | `wav` |
 
-**What fools the simple pipeline**
+`delay_s` is left alone, and a test checks that. Unevenness was measured three times: the first two ways mixed neighbouring teeth, so the numbers are from the third, on seeds nobody had looked at (`fields --seed 2720`). All 527 fast tests in the repo pass.
+
+**What fools the simple pipeline** (`traps`, seeds 2900 to 2919). 20 machines, 6 with one mesh and 14 with two, filmed and tracked once. Each row changes one thing about a machine without traps in a quiet room. "Lost" counts machines that were right without the fault. With 20 machines, a difference of 1 or 2 means nothing.
+
+| Synthetic | True train in top group | Lost | Mean confidence |
+|---|---|---|---|
+| The simple generator's sound | 16/20 | 0 | 85% |
+| **This sound, nothing wrong** | **16/20** | | 87% |
+| Off centre by 0.2 teeth; by 0.38 | 2/20; 2/20 | 14; 14 | 35%; 31% |
+| Sound 40 ms late | 5/20 | 11 | 40% |
+| Every other tooth strong (0.7) | 6/20 | 10, of which 8 halve the crank gear | 81% |
+| Two equal contacts per tooth | 7/20 | 10, of which 4 double it | 66% |
+| Second contact at half strength | 16/20 | 1 | 82% |
+| Noise at 0 dB; at -10 dB | 12/20; 16/20 | 4; 0 | 73%; 83% |
+| 2 bumps a second | 14/20 | 2 | 74% |
+| Perfectly even teeth; very uneven (0.4) | 17/20; 15/20 | 1; 1 | 86%; 82% |
+| Echo of 0.7 s | 16/20 | 1 | 87% |
+| 14 dB suppressor; 12 dB automatic gain; AAC at 64 kb/s | 17/20; 16/20; 16/20 | 0; 0; 0 | 88%; 87%; 87% |
+| Case 20 dB louder at twice the tone; machining marks | 16/20; 16/20 | 0; 0 | 86%; 88% |
+| Ordinary machine, quiet room | 16/20 | 0 | 82% |
+| Poor recording: plain machine; ordinary machine | 12/20; 12/20 | 4; 4 | 72%; 68% |
+
+- **The new sound isn't harder by itself.** The simple pipeline does as well on it as on the simple sound. It takes a trap at full strength, a late sound or loud noise to fool it. The ordinary ranges are too mild to, and they are mostly guesses, so good scores on ordinary clips prove little.
+- Strong and weak teeth are the worst kind of wrong: 10 machines lost while the pipeline stays 81% sure. A gear off centre costs more, but the confidence drops with it.
+- The poor recording is noise at -5 dB, 0.5 s of echo, 0.8 bumps a second, 10 dB of suppression and 64 kb/s.
 
 **What doesn't work, or wasn't tested**
-- Nobody has compared this with a real gear. A person should listen to the WAV files first: `wav` writes 14 of them to `data/acoustics/wav/`.
+- Nobody has compared this with a real gear, and nobody has listened to the WAV files yet. I only looked at their spectrograms.
+- The table has only steady cranking on the simple generator's machines: no play, planets, chains or clutches.
 - Most ranges are guesses, marked GUESS in `acoustics/voice.py`: how strong a second contact is, how loud the hum is, the case, the rattle, and the phone's curve and suppressor. Only spacing and off-centre errors were measured on moulded gears, and those weren't hand-cranked. So the table says which faults matter, not how common they are.
 - The suppressor uses WebRTC's gain rule with a simpler guess of the noise. No camera app's suppressor has been measured.
 - Left out: linkage knocks, toothed belts, speech, reflections off the table, stereo, phones that change their gain on a bump, and different loads at different meshes.
