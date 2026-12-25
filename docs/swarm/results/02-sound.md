@@ -16,7 +16,7 @@ Every number here is synthetic, and none of it says anything about a real machin
 
 `delay_s` is left alone, and a test checks that. Unevenness was measured three times: the first two ways mixed neighbouring teeth, so the numbers are from the third, on seeds nobody had looked at (`fields --seed 2720`).
 
-One machine's clips share its teeth and case, but not their noise, bumps or first tooth. A review found that the tests missed leaks there. Now a test fails for each of these faults, put in one at a time: `machine_seed` ignored, one machine for all, one background for all clips or for all clips of a machine, the same for bumps, every clip starting on the same tooth, the start fixed by the machine, and a stream used twice.
+One machine's clips share its teeth and case, but not their noise, bumps or first tooth. A review found that the tests missed leaks there. Now a test fails for each of these faults, put in one at a time: `machine_seed` ignored, one machine for all, one background for all clips, one background or one set of bumps for all clips of a machine, every clip starting on the same tooth, the start fixed by the machine, and a stream used twice.
 
 **What fools the simple pipeline** (`traps`, seeds 2900 to 2919). 20 machines, 6 with one mesh and 14 with two, filmed and tracked once. Each row changes one thing about a machine without traps in a quiet room. "Lost" counts machines that were right without the fault. Confidence is averaged over all 20 machines, right and wrong. With so few, a difference of 1 or 2 means nothing, and losing 0 of 16 still allows a real loss of up to 17% (95% limit).
 
