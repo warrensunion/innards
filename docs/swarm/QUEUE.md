@@ -44,6 +44,7 @@ Started at 4:25pm on December 24.
 | 04 Audio, started 2:45am | branch `job/04-audio` | `src/innards/audio/`, `tests/test_audio.py`, `benchmarks/audio.py` |
 | 01 Generator, second review | branch `job/01-generator` | read-only |
 | 06 Probabilities, first review | branch `job/06-odds` | read-only |
+| Messages instead of crashes, by the lead, in review | branch `fix/plain-errors` | `pipeline.py`, `cli.py`, `simple/track.py`, `simple/search.py`, `simple/dynamics.py`, `tests/test_pipeline.py` |
 
 ## Next, in order
 
