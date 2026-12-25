@@ -194,6 +194,22 @@ def test_what_is_too_fast_to_be_teeth_does_not_fold_into_the_spectrum():
     assert p.level_at(150) < 12
 
 
+def test_only_one_stroke_of_a_rocking_crank_is_used():
+    """It creeps forward a little every time, so the lowest and the highest angle are many strokes apart."""
+    t = np.arange(20 * 60) / 60
+    angle = np.interp(t, np.arange(0, 21, 2.5), 2 * np.pi * np.array([0, 3.0, 0.2, 3.2, 0.4, 3.4, 0.6, 3.6, 0.8]))
+    angle += np.random.default_rng(0).normal(0, 0.01, len(t))
+    (kept,), _ = _one_way([AngleTrack("crank", t, angle, np.full(len(t), 0.01))], Sound(np.zeros(20 * 100, np.float32), 100, 0.0))
+    assert kept.turns > 2.5
+    assert np.ptp(kept.t) < 3
+
+
+def test_a_clip_that_rocks_the_crank_is_left_out():
+    clip, e = _steady_hand(constant=False, back=True)
+    e = replace(e, action="reverse")
+    assert listen(clip, e) is e
+
+
 def test_a_very_long_clip_uses_only_what_it_needs():
     """Ten minutes would need several gigabytes, and two minutes already say everything."""
     t = np.arange(600 * 60) / 60

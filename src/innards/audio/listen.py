@@ -18,6 +18,7 @@ from .recording import complaints
 from .tones import find_tones
 
 SILENT = 1e-4  # a phone's quietest noise moves more than this
+TURNED_BACK = 0.6  # radians. Less than this is an unsteady hand or a tracking error
 ENOUGH = 120  # seconds used of a long clip. Ten minutes would need gigabytes
 MOST_KNOCKS = 8000  # of one mesh, for the same reason: these take 250 MB. The hidden shaft has had its say long before
 PAD = 4  # so a line can't fall between two bins
@@ -40,6 +41,8 @@ def listen(clip: Clip, evidence: Evidence) -> Evidence:
 
 
 def hear(clip: Clip, evidence: Evidence) -> Heard:
+    if evidence.action == "reverse":
+        return Heard(evidence)  # rocked back and forth for its play, a stroke too short to hear teeth in
     turning = [t for t in evidence.tracks if t.turns >= 2]
     if not turning:
         return Heard(replace(evidence, warnings=(*evidence.warnings, "No part turned twice, so the sound wasn't used.")))
@@ -69,7 +72,11 @@ def _one_way(tracks: list[AngleTrack], sound: Sound) -> tuple[list[AngleTrack], 
     heard = np.flatnonzero((first.t >= sound.start + LONGEST) & (first.t <= end - LONGEST))
     if not len(heard):
         return [], sound
-    ends = heard[np.sort([first.angle[heard].argmin(), first.angle[heard].argmax()])]
+    angle = first.angle[heard]
+    back = [find_peaks(way * angle, prominence=TURNED_BACK)[0] for way in (1, -1)]
+    corners = np.concatenate([[0], np.sort(np.concatenate(back)), [len(heard) - 1]])
+    longest = np.abs(np.diff(angle[corners])).argmax()
+    ends = heard[corners[longest : longest + 2]]
     since, until = first.t[ends]
     until = min(until, since + ENOUGH)
     # Where only the sound's own ends cut the stretch short, a delay may have left it a little more.

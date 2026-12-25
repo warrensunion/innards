@@ -30,6 +30,7 @@ SPREAD = 0.5
 UNHEARD = 0.3  # chance that a hidden wheel leaves no trace even so
 SHARES = (0.0, 0.003, 0.01, 0.03, 0.1, 0.3, 1.0, 3.0)  # sizes of a pattern tried, against the noise
 BEATS = 5  # cycles per knock up to which another tone's harmonics leak in strongly, and rise and fall with the hand
+DRIFT = 2  # slow changes allowed in each of those. Left in, they sit beside the beat and look like whichever wheel is nearest
 MOST_BEATS = PARTNERS[-1] // 2  # harmonics that make up any pattern that comes round within a hidden wheel's teeth
 
 
@@ -162,14 +163,14 @@ def _whitener(rest: np.ndarray, order: int = 4) -> csr_array:
 
 def _steady(shafts: list[np.ndarray], beside: list[np.ndarray], rest: list[np.ndarray], most: int) -> np.ndarray:
     """What would be there if every tooth were perfect: slow changes, the hand's own rhythm, and the other meshes, which
-    get a little louder and quieter as the hand does."""
+    get a little louder and quieter as the hand does and over the clip."""
     x = np.linspace(0, np.pi, len(shafts[0]))
     turns = max(abs(s[-1] - s[0]) for s in shafts[:1])
     columns = [np.cos(k * x) for k in range(1 + max(2, int(turns / 2)))]
-    phases = [k * s for s in shafts for k in (1, 2)] + beside
-    phases += [b + sign * s for b in beside for s in shafts for sign in (-1, 1)] + rest
-    for phase in phases[: max(0, most - len(columns)) // 2]:
-        columns += [np.cos(2 * np.pi * phase), np.sin(2 * np.pi * phase)]
+    waves = [(k * s, 0) for s in shafts for k in (1, 2)] + [(b, k) for b in beside for k in range(1 + DRIFT)]
+    waves += [(b + sign * s, 0) for b in beside for s in shafts for sign in (-1, 1)] + [(r, 0) for r in rest]
+    for phase, k in waves[: max(0, most - len(columns)) // 2]:
+        columns += [np.cos(k * x) * np.cos(2 * np.pi * phase), np.cos(k * x) * np.sin(2 * np.pi * phase)]
     return np.array(columns).T
 
 
