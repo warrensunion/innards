@@ -1,4 +1,4 @@
-"""Time every stage on clips that already exist, and fingerprint the answers.
+"""Time every stage on the simple generator's clips, and fingerprint the answers.
 
     python benchmarks/speed.py --save data/speed-before.json
     python benchmarks/speed.py --compare data/speed-before.json
@@ -23,6 +23,7 @@ import numpy as np
 from innards import stages
 from innards.clip import Clip
 from innards.heavy import heavy_job
+from innards.simple.generate import make_clip
 from score import film
 
 STAGES = ("track", "listen", "measure_dynamics", "candidates", "weigh", "fit_dynamics", "build")
@@ -63,7 +64,8 @@ def main() -> None:
     parser.add_argument("--compare", type=Path)
     args = parser.parse_args()
     seeds = range(args.seed, args.seed + args.clips)
-    clips = {s: Clip.open(film(s)) for s in seeds}
+    # Always the simple generator, whichever one is in service, so before and after are timed on the same clips.
+    clips = {s: Clip.open(film(s, make_clip)) for s in seeds}
     with heavy_job():
         run_once(clips[args.seed])  # the first run also pays for imports and cold files
         started, busy = time.perf_counter(), time.process_time()
