@@ -2,20 +2,24 @@
 
 import json
 
+import av
+import cv2
 import mujoco
 import numpy as np
 import pytest
 
 from innards import pipeline
 from innards.cli import main
-from innards.clip import Clip
-from innards.evidence import Evidence
+from innards.clip import Clip, Sound
+from innards.evidence import AngleTrack, Evidence
 from innards.media import ClipError
 from innards.pipeline import run
 from innards.posterior import Posterior
 from innards.shot import Shot
 from innards.simple.generate import make_clip, one_mesh
-from innards.simple.search import combined_ratio
+from innards.simple.dynamics import measure_dynamics
+from innards.simple.listen import order_spectrum
+from innards.simple.search import candidates, combined_ratio
 
 
 @pytest.mark.slow
@@ -42,7 +46,7 @@ def test_a_clip_becomes_a_working_twin(tmp_path):
 
 def test_scoring_clips_are_refused(tmp_path):
     (tmp_path / "clip.json").write_text(json.dumps({"object": "box", "use": "score"}))
-    with pytest.raises(ValueError, match="kept for scoring"):
+    with pytest.raises(ClipError, match="kept for scoring"):
         run([Clip.open(tmp_path)], tmp_path / "out")
 
 
@@ -77,3 +81,239 @@ def test_no_answer_reaches_the_command_line_without_a_traceback(nothing_fits, mo
 def test_a_clip_with_no_steady_turning_says_what_to_film():
     with pytest.raises(ClipError, match="turning one way"):
         combined_ratio([Evidence("clip", "coast")])
+
+
+def picture_of(crank, output, label=False, half=False, hand=None, nudge=0, light=1.0):
+    """Two wheels with a blue patch each. A red label can sit still behind them, or a whole red half with the patch in
+    pink, which is hard to tell from red. A hand can pass over them, and the light can fade."""
+    image = np.full((160, 240, 3), 200, np.uint8)
+    for x, angle in ((60, crank), (180, output)):
+        cv2.circle(image, (x + nudge, 80), 40, (150, 140, 120), -1)
+        if label:
+            cv2.rectangle(image, (x - 30, 50), (x, 62), (230, 20, 20), -1)
+        if half:
+            cv2.ellipse(image, (x, 80), (40, 40), 0, 0, 180, (230, 20, 20), -1)
+        tip = (int(x + nudge + 25 * np.cos(angle)), int(80 - 25 * np.sin(angle)))
+        cv2.circle(image, tip, 10, (200, 60, 160) if half else (30, 60, 220), -1)
+    if hand is not None:
+        cv2.circle(image, (hand, 95), 30, (220, 170, 140), -1)
+    return (image * light).astype(np.uint8)
+
+
+def film(folder, action, crank, output, **others):
+    """A small clip of the two wheels, from an angle for every frame. It has no sound."""
+    rng = np.random.default_rng(0)
+    folder.mkdir()
+    with av.open(str(folder / "clip.mp4"), "w") as f:
+        stream = f.add_stream("h264", rate=30)
+        stream.codec_context.width, stream.codec_context.height, stream.codec_context.pix_fmt = 240, 160, "yuv420p"
+        for i, angles in enumerate(zip(crank, output)):
+            image = picture_of(*angles, **{name: values[i] for name, values in others.items()})
+            noisy = np.clip(image + rng.normal(0, 3, image.shape), 0, 255).astype(np.uint8)
+            f.mux(stream.encode(av.VideoFrame.from_ndarray(noisy, format="rgb24")))
+        f.mux(stream.encode())
+    parts = [{"name": n, "centre": [x, 80], "radius": 40} for n, x in (("crank", 60), ("output", 180))]
+    (folder / "clip.json").write_text(json.dumps({"object": "box", "action": action, "parts": parts}))
+    return Clip.open(folder)
+
+
+FRAMES = 30
+STILL = np.zeros(FRAMES)
+TURNING = np.linspace(0, 6 * np.pi, FRAMES)
+SLOWLY = np.linspace(0, 2 * np.pi / 3, FRAMES)
+ROCKING = np.radians(45) * np.sin(np.linspace(0, 4 * np.pi, FRAMES))
+LABEL = {"label": [True] * FRAMES}
+HALF = {"half": [True] * FRAMES}
+HAND = {"hand": [16 * (i - 7) if 7 < i < 18 else None for i in range(FRAMES)]}
+NUDGE = {"nudge": [4 * (i > 12) for i in range(FRAMES)]}
+FADE = {"light": 0.75 + 0.25 * np.cos(np.linspace(0, np.pi, FRAMES))}  # to half, and both parts seem to turn in step
+
+
+@pytest.fixture(autouse=True)
+def quick_centring(request, monkeypatch):
+    """Finding a wheel's centre takes most of the time, and in these small clips clip.json already has it right."""
+    if not request.node.get_closest_marker("slow"):
+        monkeypatch.setattr("innards.simple.track.SAMPLES", 10)
+
+
+@pytest.mark.parametrize("others", [{}, LABEL, HAND], ids=["plain", "red label behind", "hand crosses"])
+@pytest.mark.parametrize("output", [TURNING, SLOWLY], ids=["turning", "slowly"])
+def test_parts_that_turn_are_followed(tmp_path, output, others):
+    seen = pipeline.stages.track(film(tmp_path / "clip", "crank_steady", TURNING, output, **others))
+    for name, true in (("crank", TURNING), ("output", output)):
+        error = seen.track(name).angle - true
+        assert np.median(np.abs(error - np.median(error))) < np.radians(5)  # made-up angles are further out than this
+
+
+@pytest.mark.parametrize("output", [TURNING, SLOWLY], ids=["turning", "slowly"])
+def test_a_sticker_that_blends_in_still_gives_the_ratio(tmp_path, output):
+    """The angle wobbles by several degrees as pink crosses red, but the two parts plainly turn in step."""
+    from innards.simple.search import WIDTH, measure_ratio
+
+    seen = pipeline.stages.track(film(tmp_path / "clip", "crank_steady", TURNING, output, **HALF))
+    ratio, sigma = measure_ratio(seen.track("crank"), seen.track("output"))
+    assert abs(ratio - output[-1] / TURNING[-1]) < WIDTH * sigma  # so the search still looks at the true gears
+
+
+@pytest.mark.parametrize("action", ["hold_output", "crank_steady"])
+@pytest.mark.parametrize(
+    "others", [{}, LABEL, HALF, HAND, NUDGE, FADE], ids=["plain", "red label behind", "pink on red", "hand crosses", "nudged", "light fades"]
+)
+def test_parts_that_stand_still_get_no_made_up_angle(tmp_path, others, action):
+    seen = pipeline.stages.track(film(tmp_path / "clip", action, STILL, STILL, **others))
+    assert seen.tracks == ()
+    assert "crank" in seen.warnings[0] and "output" in seen.warnings[1]
+
+
+def followed(action, agreement, **angles):
+    from innards.simple.track import _followed
+
+    t = np.arange(200) / 30
+    return _followed(action, [AngleTrack(k, t, v, np.full(200, 0.01)) for k, v in angles.items()], agreement)
+
+
+def test_an_angle_is_trusted_when_it_turns_in_step_with_another():
+    crank = np.linspace(0, 60, 200) + 0.3 * np.sin(np.linspace(0, 60, 200))
+    noise = np.cumsum(np.random.default_rng(0).normal(0, 0.5, 200))
+    slipped = -2 * crank + 2 * np.pi * (np.arange(200) > 90)  # a turn went missing on the way, so the ratio is wrong
+    for action in ("crank_steady", "crank_slow", "reverse"):
+        assert followed(action, [0.3, 0.3], crank=crank, output=-2 * crank) == {"crank", "output"}  # however poor the picture
+        assert followed(action, [0.3, 0.3], crank=crank, output=noise) == set()
+        assert followed(action, [0.98, 0.3], crank=crank, output=noise) == {"crank"}
+    for steady in ("crank_steady", "crank_slow"):  # gears keep the parts in step, so one of these is wrong
+        assert followed(steady, [0.67, 0.99], crank=noise, output=crank) == {"output"}
+        assert followed(steady, [0.84, 0.77], crank=crank, output=slipped) == {"crank"}
+    # The others may differ for a reason: play, a clutch, or an output that is held.
+    assert followed("reverse", [0.98, 0.7], crank=crank, output=noise) == {"crank", "output"}
+    assert followed("crank_steady", [0.98], crank=crank) == {"crank"}
+
+
+def test_how_far_off_step_is_too_far():
+    crank = np.linspace(0, 60, 200)
+    wobble = np.radians(58) * np.sqrt(2) * np.sin(3 * crank)  # an arm in the way did this much, and the ratio was right
+    missed = 2 * np.pi * (np.arange(200) > 100)
+    poor = [0.3, 0.3]
+    assert followed("crank_steady", poor, crank=crank, output=2 * crank + wobble) == {"crank", "output"}
+    assert followed("crank_steady", poor, crank=crank, output=2 * crank + missed) == set()
+    assert followed("crank_steady", poor, crank=crank + missed, output=crank / 12) == set()  # only 7 degrees of the output
+    # Over a short clip that's few degrees whatever happens, so there it's the straight line that counts.
+    short = np.linspace(0, 2.2 * np.pi, 200)
+    assert followed("crank_steady", poor, crank=short, output=0.3 * short + 0.1 * np.sin(5 * short)) == set()
+    assert followed("crank_steady", poor, crank=short, output=0.3 * short + 0.03 * np.sin(5 * short)) == {"crank", "output"}
+
+
+def test_turning_in_step_counts_once_the_crank_has_gone_round():
+    turn = np.linspace(0, 2 * np.pi, 200)
+    for action in ("crank_steady", "reverse"):
+        assert followed(action, [0.3, 0.3], crank=0.9 * turn, output=1.8 * turn) == set()  # a fading light can do this
+        assert followed(action, [0.3, 0.3], crank=1.1 * turn, output=0.25 * turn) == {"crank", "output"}
+    assert followed("crank_steady", [0.99, 0.9], crank=0.9 * turn, output=1.8 * turn) == {"output"}  # too short for a ratio
+    assert followed("reverse", [0.98, 0.98], crank=0.9 * turn, output=1.8 * turn) == {"crank", "output"}
+
+
+def test_an_angle_that_hardly_changes_is_not_trusted():
+    turn = np.linspace(0, 2 * np.pi, 200)
+    assert followed("reverse", [0.98, 0.98], crank=turn, output=0.15 * turn) == {"crank"}
+    assert followed("coast", [0.98, 0.98], crank=0 * turn, output=0 * turn) == set()
+
+
+def test_a_read_only_copy_from_an_older_run_is_replaced(tmp_path, monkeypatch):
+    clip = film(tmp_path / "clip", "crank_steady", TURNING, TURNING)
+    out = tmp_path / "run"
+    out.mkdir()
+    (out / "clip.mp4").write_bytes(b"old")
+    (out / "clip.mp4").chmod(0o444)
+    monkeypatch.setattr("innards.cli.run", lambda clips, out: None)
+    monkeypatch.setattr("innards.cli.report", lambda posterior: None)
+    monkeypatch.setattr("sys.argv", ["innards", "run", str(clip.folder), "--out", str(out)])
+    main()
+    assert (out / "clip.mp4").read_bytes() == clip.media.read_bytes()
+
+
+@pytest.mark.parametrize("action, crank, output, lost", [("crank_steady", STILL, STILL, "crank and the output"), ("crank_slow", TURNING, STILL, "output")])
+def test_a_clip_that_cannot_give_the_ratio_is_refused(tmp_path, action, crank, output, lost):
+    with pytest.raises(ClipError, match=f"can't see the {lost} turn"):
+        run([film(tmp_path / "clip", action, crank, output)], tmp_path / "run")
+
+
+@pytest.mark.parametrize("action, crank", [("reverse", ROCKING), ("reverse", STILL), ("coast", STILL)])
+def test_a_side_measurement_that_fails_is_skipped_with_a_warning(tmp_path, action, crank):
+    seen = pipeline.observe(film(tmp_path / "clip", action, crank, crank / 12))  # so the other clips still get an answer
+    assert seen.lost_motion is None and seen.coast_viscous is None
+    assert any("output" in w for w in seen.warnings)
+
+
+def test_a_crank_that_only_speeds_up_has_no_friction_to_measure():
+    t = np.linspace(0, 4, 240)
+    seen = measure_dynamics(Evidence("clip", "coast", (AngleTrack("crank", t, t**2, np.full(240, 1e-3)),)))
+    assert seen.coast_viscous is None and "never slows down" in seen.warnings[0]
+
+
+def test_warnings_are_shown(nothing_fits, monkeypatch, capsys):
+    monkeypatch.setattr(pipeline, "observe", lambda clip: Evidence("clip", "crank_steady", warnings=("Too dark.",)))
+    with pytest.raises(ClipError):
+        run([Clip.open(nothing_fits / "clip")], nothing_fits / "run")
+    assert "Note on clip: Too dark." in capsys.readouterr().out
+
+
+def test_too_few_turns_to_narrow_the_gears_down_says_to_film_more():
+    t = np.linspace(0, 4, 240)
+    tracks = [AngleTrack(n, t, 0.1 * r * t, np.full(240, 1e-3), drift=0.01) for n, r in (("crank", 1), ("output", 1.5))]
+    with pytest.raises(ClipError, match="more turns"):
+        candidates([Evidence("clip", "crank_steady", tuple(tracks))])
+
+
+@pytest.mark.parametrize("holds", [("clip.json", "clip.mov"), ("clip.mp4",), ("clip.json",)])
+def test_results_never_go_where_a_clip_is(nothing_fits, holds):
+    out = nothing_fits / "another"
+    out.mkdir()
+    for name in holds:
+        (out / name).write_text("mine")
+    with pytest.raises(ClipError, match="folder of their own"):
+        run([Clip.open(nothing_fits / "clip")], nothing_fits / "clip" / ".." / "another")
+    assert {p.name: p.read_text() for p in out.iterdir()} == dict.fromkeys(holds, "mine")
+
+
+@pytest.mark.parametrize("out", ["notes.txt", "notes.txt/run", "what?"])
+def test_a_folder_that_cannot_be_made_is_said_plainly(nothing_fits, out):
+    (nothing_fits / "notes.txt").write_text("mine")
+    with pytest.raises(ClipError, match="can't be made"):
+        run([Clip.open(nothing_fits / "clip")], nothing_fits / out)
+
+
+def test_a_read_only_clip_can_be_run_twice(tmp_path, monkeypatch):
+    (tmp_path / "clip.json").write_text(json.dumps({"object": "box"}))
+    (tmp_path / "clip.mp4").write_bytes(b"film")
+    (tmp_path / "clip.mp4").chmod(0o444)
+    (tmp_path / "run").mkdir()
+    monkeypatch.setattr("innards.cli.run", lambda clips, out: None)
+    monkeypatch.setattr("innards.cli.report", lambda posterior: None)
+    for _ in range(2):
+        main(["run", str(tmp_path), "--out", str(tmp_path / "run")])
+    assert (tmp_path / "run" / "clip.mp4").read_bytes() == b"film"
+
+
+@pytest.mark.parametrize(
+    "option", ["--teeth=" + t for t in ("0,15", "a,b", "-20,15", "45", "45,15,20", "45,,15", "7,15", "45,81", "4.5,15")]
+    + ["--seed=-1", "--seed=1.5", "--seed=x"],
+)
+def test_an_impossible_demo_says_what_works(option, capsys, monkeypatch):
+    monkeypatch.setattr(pipeline.stages, "make_clip", lambda *_, **__: pytest.fail("it went ahead and filmed"))
+    with pytest.raises(SystemExit):
+        main(["demo", "--no-view", option])
+    assert ("numbers from 8 to 80" if "teeth" in option else "whole number from 0") in capsys.readouterr().err
+
+
+def test_an_impossible_port_is_refused(tmp_path, capsys):
+    with pytest.raises(SystemExit):
+        main(["view", str(tmp_path), "--port", "99999"])
+    assert "from 1 to 65535" in capsys.readouterr().err
+
+
+def test_sound_recorded_coarsely_still_gives_the_tooth_count():
+    t = np.arange(8 * 8000) / 8000  # 8 kHz, as some voice formats have it
+    noise = np.random.default_rng(0).normal(0, 0.1, len(t))
+    samples = noise * (1 + np.sin(2 * np.pi * 45 * 1.25 * t))
+    turning = AngleTrack("crank", t[::100], 2 * np.pi * 1.25 * t[::100], np.full(len(t[::100]), 1e-3))
+    heard = order_spectrum(Sound(samples.astype(np.float32), 8000.0, 0.0), turning)
+    assert max(heard.peaks, key=lambda p: p.snr_db).order == pytest.approx(45, abs=0.1)

@@ -10,14 +10,19 @@ from ..evidence import Evidence, Measured
 from ..posterior import Posterior
 
 
+NO_COAST = "The crank never slows down, so there's no friction to measure. Spin it, let go, and film until it stops."
+
+
 def measure_dynamics(e: Evidence) -> Evidence:
     """Fill in lost_motion or the coast numbers when the clip's action shows them. Other clips pass through."""
     names = {t.part for t in e.tracks}
     if e.action == "reverse" and {"crank", "output"} <= names:
         return replace(e, lost_motion=_lost_motion(e))
     if e.action == "coast" and "crank" in names:
-        viscous, coulomb = _coast(e)
-        return replace(e, coast_viscous=viscous, coast_coulomb=coulomb)
+        measured = _coast(e)
+        if measured is None:
+            return replace(e, warnings=e.warnings + (NO_COAST,))
+        return replace(e, coast_viscous=measured[0], coast_coulomb=measured[1])
     return e
 
 
@@ -45,7 +50,7 @@ def _lost_motion(e: Evidence) -> Measured:
     return Measured(float(-2 * side / ratio), max(abs(2 * sigma / ratio) / np.sqrt(moving.sum() / 10), 1e-4))
 
 
-def _coast(e: Evidence) -> tuple[Measured, Measured]:
+def _coast(e: Evidence) -> tuple[Measured, Measured] | None:
     """Fit acceleration = -(coulomb + viscous x speed) while the crank runs down."""
     crank = e.track("crank")
     even = np.linspace(crank.t[0], crank.t[-1], len(crank.t))
@@ -53,6 +58,8 @@ def _coast(e: Evidence) -> tuple[Measured, Measured]:
     speed = np.abs(np.gradient(np.convolve(crank.at(even), np.ones(width) / width, "valid"), even[1] - even[0]))
     peak, turning = int(speed.argmax()), speed > 0.05 * speed.max()
     turning[:peak] = False
+    if turning.sum() < 5:
+        return None
     slowing = -np.gradient(speed, even[1] - even[0])
     columns = np.stack([speed, np.ones_like(speed)], axis=1)[turning]
     solution, left, *_ = np.linalg.lstsq(columns, slowing[turning], rcond=None)
