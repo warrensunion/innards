@@ -8,7 +8,7 @@ Started at 4:25pm on December 24.
 
 - **The research check is finished.** 41 of 45 claims from sources held, and nothing breaks the design. The numbers that didn't hold are corrected in [RESEARCH.md](../RESEARCH.md).
 - **13 landed: clips and the viewer have limits.** Three reviews found seven ways to make a small file use a lot of memory, and all are fixed. The worst file we know of now costs about 100 MB. See it: `.venv\Scripts\python -m pytest tests/test_safety.py`.
-- **01 has passed its second review, and merges once its slow tests have run.** They're waiting for the heavy-job lock. The two reviews found crown gears turning the wrong way, wrong friction and inertia for clutches, and three ways the clips gave the answer away. All are fixed but one: the size of the hung weight still says a lot about the hidden parts (synthetic correlation 0.89, was 0.95), though a real clip would show much of that too. Motion, lost motion and coasting meet their targets on unused seeds (synthetic).
+- **01 landed: clips of every kind of machine.** Five levels of random machines, filmed with a hand, play, friction and a phone's flaws. Two reviews found crown gears turning the wrong way, wrong friction and inertia for clutches, and three ways the clips gave the answer away. All are fixed but one: the size of the hung weight still says a lot about the hidden parts (synthetic correlation 0.89, was 0.95), though a real clip would show much of that too. Motion, lost motion and coasting meet their targets on unused seeds (synthetic). The pipeline still uses the simple clips until job 03's tracker is in. See it: `.venv\Scripts\python benchmarks/generator.py sheet` draws 20 of them. [Results](results/01-generator.md).
 - **06 is reviewed and in its second round. Its gain is much smaller than it first looked** (all synthetic). Its numbers are right, but it had tuned how likely "none of these" is, and the simple version hadn't. With both tuned, its log score on 300 unseen machines is 0.92 against 1.15 (lower is better), not against 1.99, and the simple version puts the right answer on top more often, 277 times against 268. The review also found that a second clip can wrongly rule out "none of these". If the second round doesn't clearly beat the tuned simple version, we keep the simple one. See it: `git show job/06-odds:docs/swarm/results/06-probabilities.md`.
 - **A rule was broken:** job 06 ran part of its test without the heavy-job lock while another project held it, in pieces just under two minutes. It slowed that project's job, but no numbers changed. The shared rules now say that splitting a long run doesn't get around the lock.
 - **`innards run` no longer crashes when no gear train fits.** It says what to check.
@@ -25,7 +25,7 @@ Started at 4:25pm on December 24.
 
 ## For the lead
 
-- **After job 01 merges:** give `Camera` the fields `jitter_s`, `dropped` and `slows_at`, and let `ClipInfo.readout_s` be `None` for "not known". Today 0 means both that and "no rolling shutter". Then make the wording changes to SPEC.md listed at the end of its results.
+- **Now that job 01 is in:** give `Camera` the fields `jitter_s`, `dropped` and `slows_at`, and let `ClipInfo.readout_s` be `None` for "not known". Today 0 means both that and "no rolling shutter". Then make the wording changes to SPEC.md listed at the end of its results.
 - **After job 03 merges:** switch `stages.py` to job 01's generator, not before. The simple tracker loses parts when a hand passes in front of them.
 - **After job 02 merges:** delete `_as_gears` and the branch of `_record` that uses it in `generator/clips.py`.
 - **Job 06, after its second round:** switch `stages.py` to `belief` only if it clearly beats the simple version with a tuned "none" prior. Otherwise change that one number in `simple/weigh.py`, after checking it on whole clips.
@@ -42,7 +42,6 @@ Started at 4:25pm on December 24.
 | Job | Where | Files it owns |
 |---|---|---|
 | 04 Audio, started 2:45am | branch `job/04-audio` | `src/innards/audio/`, `tests/test_audio.py`, `benchmarks/audio.py` |
-| 01 Generator, reviewed twice, slow tests waiting for the lock | branch `job/01-generator` | `src/innards/generator/`, `tests/test_generator.py`, `benchmarks/generator.py` |
 | 06 Probabilities, second round | branch `job/06-odds` | `src/innards/belief/`, `tests/test_belief.py`, `benchmarks/belief.py` |
 | Messages instead of crashes, by the lead, in review | branch `fix/plain-errors` | `pipeline.py`, `cli.py`, `simple/track.py`, `simple/search.py`, `simple/dynamics.py`, `tests/test_pipeline.py` |
 
@@ -50,17 +49,17 @@ Started at 4:25pm on December 24.
 
 | # | Job | Why it matters | Files | Done when | State |
 |---|---|---|---|---|---|
-| 1 | [01 Generator](01-generator.md) | Every score rests on these clips | `src/innards/generator/`, its test and benchmark | In the job file | **Reviewed, merging after its slow tests** |
+| 1 | ~~[01 Generator](01-generator.md)~~ | Every score rests on these clips | `src/innards/generator/`, its test and benchmark | In the job file | **Done**, [results](results/01-generator.md) |
 | 2 | [06 Probabilities](06-probabilities.md) | Trust. Clip 2011 got 91% odds on a wrong answer | `src/innards/belief/`, its test and benchmark | In the job file | **Second round running** |
 | 3 | [04 Audio](04-audio.md) | Only the hidden shaft's own rhythm breaks most ties | `src/innards/audio/`, its test and benchmark | In the job file | **Running** |
 | 4 | [02 Sound](02-sound.md) | Kind synthetic sound would make every score meaningless | `src/innards/acoustics/`, its test and benchmark | In the job file | Ready |
 | 5 | [03 Video](03-video.md) | Real clips are tilted and shaky. Also most of the running time | `src/innards/video/`, its test and benchmark | In the job file | Ready |
 | 6 | [05 Search](05-search.md) | Finds only four layouts today | `src/innards/search/`, its test and benchmark | In the job file | Ready |
-| 7 | [08 Twin](08-twin.md) | The twin gets the ratio right and little else | `src/innards/twin/`, its test and benchmark | In the job file | After 1 |
+| 7 | [08 Twin](08-twin.md) | The twin gets the ratio right and little else | `src/innards/twin/`, its test and benchmark | In the job file | Ready |
 | 8 | [09 Viewer](09-viewer.md) | What people see first | `viewer/` | In the job file, at 60 fps | Ready |
 | 9 | [07 Next clip](07-next-clip.md) | The part nobody else has done | `src/innards/nextclip/`, its test and benchmark | In the job file | After 2 and 3 |
 | 10 | [10 Red team](10-red-team.md), then fix what it finds | Finds what would embarrass the write-up | `tests/test_attacks.py`, `benchmarks/attacks.py` | Every real problem has a failing test, then a passing one | After 1 to 9 |
-| 11 | [11 Benchmark](11-benchmark.md) (milestone 2) | One command that says how good this is | `benchmarks/score.py`, its test, `docs/BENCHMARK.md` | Hundreds of machines over five levels, one command, and a block of seeds nobody has tuned on | Brief ready, after 1 |
+| 11 | [11 Benchmark](11-benchmark.md) (milestone 2) | One command that says how good this is | `benchmarks/score.py`, its test, `docs/BENCHMARK.md` | Hundreds of machines over five levels, one command, and a block of seeds nobody has tuned on | Ready |
 | 12 | [12 Speed](12-speed.md) | Half of today's time per clip | `src/innards/pipeline.py`, `src/innards/cache.py`, `benchmarks/speed.py` | CPU time per clip halved, and `--compare` finds the answers identical | Brief ready, baseline measured. After 03, which may replace the slow part |
 | 13 | ~~[13 Safety](13-safety.md)~~ | A phone clip is an untrusted file | `src/innards/media.py`, `mp4.py`, `clip.py`, `cli.py`, `tests/test_safety.py` | Limits, each with a test that attacks it | **Done**, [results](results/13-safety.md) |
 | 14 | [14 Real clips](14-real-clips.md) | Nothing has met a real machine yet | `src/innards/intake.py`, its test, `docs/FILMING.md` | A drop folder, phone formats, changing frame rates, clear errors, and a one-page filming guide for a bike and a hand-cranked gearbox | Brief ready, after 13 |
