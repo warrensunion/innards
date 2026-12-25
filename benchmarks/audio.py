@@ -86,17 +86,18 @@ def delay_of(seed: int) -> float:
     return float(np.random.default_rng([seed, 40]).uniform(-LONGEST_DELAY, LONGEST_DELAY))
 
 
-def quick(seed: int, shot: Shot | None = None, machine: Mechanism | None = None, spoil=None, **recording) -> Scene:
+def quick(seed: int, shot: Shot | None = None, machine: Mechanism | None = None, spoil=None, draw: tuple[int, ...] = (), **recording) -> Scene:
+    """draw: any whole numbers, to have other teeth, noise and tracking errors for the same seed."""
     rng = np.random.default_rng(seed)
     m = machine or random_mechanism(rng)
     noise = Recording(noise_db=float(rng.uniform(-25, 0)), echo_s=float(rng.uniform(0.1, 0.6)), delay_s=delay_of(seed))
     noise, shot = replace(noise, **recording), shot or Shot(crank_hz=usual_speed(m))
     t, angles = simulate(place(m), shot.seconds, shot.crank_hz, seed)
-    samples = synthesize(m, t, angles, noise, seed + 1)
+    samples = synthesize(m, t, angles, noise, [seed + 1, *draw] if draw else seed + 1)
     if spoil:
         samples = spoil(samples)
     frames = np.arange(int(shot.seconds * shot.fps)) / shot.fps
-    more = np.random.default_rng([seed, 4])
+    more = np.random.default_rng([seed, 4, *draw])
     tracks = tuple(_filmed(name, frames, np.interp(frames, t, angles[name]), more) for name in ("crank", "output"))
     info = ClipInfo(object="quick", action=shot.action, synthetic=True)
     clip = Tape(Path("."), info, Sound(samples, RATE, noise.delay_s))
@@ -331,7 +332,10 @@ def hidden(job: tuple[int, float, float, float]) -> dict:
     # told from the two meshes knocking together.
     m = machine_with(rng, lambda m: len(m.couplings) == 1 if seed < 0 else len(m.couplings) == 2 and len(tie(m)) > 1)
     speed = usual_speed(m)
-    s = quick(abs(seed), Shot(seconds=turns / speed, crank_hz=speed), m, unevenness=OnlyVisible(-unevenness) if unevenness < 0 else unevenness, noise_db=noise)
+    uneven = OnlyVisible(-unevenness) if unevenness < 0 else unevenness
+    # Each setting has its own noise. With one for all of them, a single unlucky draw broke the same tie wrongly 8 times.
+    draw = int(turns), int(abs(1000 * unevenness)), int(unevenness < 0), int(-noise)
+    s = quick(abs(seed), Shot(seconds=turns / speed, crank_hz=speed), m, draw=draw, unevenness=uneven, noise_db=noise)
     h = listened(s)
     out = {"seed": seed, "turns": turns, "unevenness": unevenness, "noise": noise}
     if seed < 0:
