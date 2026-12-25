@@ -8,6 +8,8 @@ One command that says how good innards is, on hundreds of machines from easy to 
 
 **Build**
 - Five levels from job 01's `random_case`, plus today's distribution as level 0, so old numbers can still be compared.
+- To score several clips of one machine, give `make_clip` the same `machine_seed` for all of them and each its own `seed`. Without it, the case, the looks and the inertia change from clip to clip.
+- Never score or tune on when frames arrive. Only level 1 has perfectly even ones, and level 1 means one mesh.
 - One command that films what's missing, scores everything, and prints one table per level: in the top group, exactly right, how often answers near 90% are right, log score, and clips it refused. Every table says "synthetic".
 - 95% intervals beside every rate. With 24 clips, 88% means anywhere from 68 to 97%.
 - Three blocks of seeds with different rules: tuning, reporting, and final. The final block needs a flag, and every use of it is appended to `docs/BENCHMARK.md` with the date and commit, so nobody can quietly run it twice.
