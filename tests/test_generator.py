@@ -469,7 +469,7 @@ def ratio_at_the_contact(c: Mesh, layout) -> float:
     at = {n: np.array([*m.shaft(n).position, 0.0]) for n in (c.a, c.b)}
     axis = {n: np.array(m.shaft(n).axis) for n in (c.a, c.b)}
     radius = {c.a: m.module * c.teeth_a / 2, c.b: m.module * c.teeth_b / 2}
-    if c.kind == "crown":
+    if c.kind in ("crown", "crown_reversed"):
         wheel, pinion = (c.b, c.a) if abs(axis[c.a][2]) < 0.5 else (c.a, c.b)
         lying = {s.slot for s in layout.solids if s.gear and s.axes == {pinion}}
         flat = {s.slot for s in layout.solids if s.gear and s.axes == {wheel} and np.isclose(s.radius, radius[wheel] + m.module)}
@@ -495,15 +495,18 @@ def test_wheels_turn_the_way_their_teeth_push_them():
     from innards.generator import random_case
     from innards.generator.layout import arrange
 
-    seen = {}
-    for seed in range(120):
+    seen, pairs = {}, []
+    for seed in range(300):
         for level in (3, 4):
             layout = arrange(random_case(seed, level)[0], np.random.default_rng(seed))
             for c in layout.mechanism.couplings:
                 if isinstance(c, Mesh):
                     seen[c.kind] = seen.get(c.kind, 0) + 1
                     assert np.isclose(ratio_at_the_contact(c, layout), c.ratio), (seed, level, c)
-    assert set(seen) == {"external", "internal", "crown", "belt", "chain", "friction"} and seen["crown"] > 20
+                    pairs += [(c.kind, d.kind) for d in layout.mechanism.couplings if isinstance(d, Mesh) and {c.kind, d.kind} <= {"crown", "crown_reversed"} and d.a == c.b]
+    assert set(seen) == {"external", "internal", "crown", "crown_reversed", "belt", "chain", "friction"}
+    same, opposite = pairs.count(("crown", "crown_reversed")), pairs.count(("crown", "crown"))
+    assert len(pairs) == same + opposite > 30 and 0.3 < same / len(pairs) < 0.7  # as often on one side of the shaft as on both
 
 
 @pytest.mark.parametrize("kind", ["gear and clutch", "salad spinner", "no clutch"])

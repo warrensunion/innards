@@ -102,7 +102,7 @@ def _mixed(rng, level: int) -> tuple[tuple[Coupling, ...], float]:
         kinds[2] = "crown"
     elif crowns < 0.26:  # down a shaft lying on its side and back up to the front
         i = int(rng.integers(0, 2))
-        kinds[i] = kinds[i + 1] = "crown"
+        kinds[i], kinds[i + 1] = "crown", str(rng.choice(["crown", "crown_reversed"]))  # wheels on both sides of it, or on one
     pairs = [_pair_for(rng, k) for k in kinds]
     if crowns >= 0.26 and rng.random() < 0.45:
         i = int(rng.integers(0, 2))

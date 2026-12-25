@@ -19,6 +19,7 @@ FRONT = -1  # the slot of the case's front wall
 CLEARANCE = 0.0008  # metres between things that must not touch
 TRIES = 400
 MARGIN = 0.002, 0.022  # metres between the gears and each side of the case. A fixed one would give the module away
+CROWNS = "crown", "crown_reversed"
 BICYCLE = 0.0035  # a chain with a module above this is a bicycle's
 
 
@@ -94,7 +95,7 @@ def _beside(c: Mesh, module: float, at: np.ndarray, lying, forwards: bool, rng) 
     a, b = module * c.teeth_a / 2, module * c.teeth_b / 2
     old, new = (a, b) if forwards else (b, a)
     angle = rng.uniform(0, 2 * np.pi)
-    if c.kind == "crown":
+    if c.kind in CROWNS:
         if lying is not None:  # back to facing the front, at the far end of the lying shaft
             return at + lying * (new + rng.uniform(6, 14) * module), None
         lying = np.array([(1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)][int(rng.integers(4))])
@@ -155,7 +156,7 @@ def _solids(m: Mechanism, axes: dict[str, str], rng) -> tuple[tuple[Solid, ...],
     lying = {s.name: np.array(s.axis[:2]) for s in m.shafts if abs(s.axis[2]) < 0.5}
     solids, meshing, on = [], set(), {}  # on: the slots each shaft has something in
     groups = _share_slots(m)
-    crowned = {g for c, g in zip(m.couplings, groups) if isinstance(c, Mesh) and c.kind == "crown"}
+    crowned = {g for c, g in zip(m.couplings, groups) if isinstance(c, Mesh) and c.kind in CROWNS}
     slots, free = {}, 0
     for g in rng.permutation(sorted(set(groups))):
         slots[int(g)], free = free, free + (4 if g in crowned else 2)  # a crown gear may be in front of its pinion or behind
@@ -168,7 +169,7 @@ def _solids(m: Mechanism, axes: dict[str, str], rng) -> tuple[tuple[Solid, ...],
         slot = slots[group]
         for n in _ends(c):
             on.setdefault(n, [])
-            if not (isinstance(c, Mesh) and c.kind == "crown"):
+            if not (isinstance(c, Mesh) and c.kind in CROWNS):
                 on[n].append(slot)
         if isinstance(c, Planetary):
             add(_ends(c)[0], slot, at[_ends(c)[0]], module * (c.teeth_ring / 2 + 3))
@@ -209,10 +210,11 @@ def _add_mesh(c: Mesh, m: Mechanism, slot: int, at: dict, lying: dict, on: dict,
         add(ring, slot, at[ring], radius[ring] + 3 * module, hole=radius[ring] - module)
         add(ring, web, at[ring], radius[ring] + 3 * module)
         add(pinion, slot, at[pinion], radius[pinion] + module)
-    elif c.kind == "crown":
+    elif c.kind in CROWNS:
         wheel, pinion = (c.b, c.a) if c.a in lying else (c.a, c.b)
         away = (at[pinion] - at[wheel]) @ lying[pinion] > 0  # the pinion's axis points away from the wheel
-        place = slot + 2 if away else slot  # seen along that axis, a pinion in front turns the way the wheel does
+        behind = away == (c.ratio > 0)  # a wheel behind its pinion turns it the positive way about an axis pointing away
+        place = slot + 2 if behind else slot
         on[wheel].append(place)
         on[pinion].append(slot + 1)
         outward = lying[pinion] if away else -lying[pinion]
@@ -238,7 +240,7 @@ def _share_slots(m: Mechanism) -> list[int]:
     plain = lambda c: isinstance(c, Mesh) and c.kind in ("external", "internal", "friction")
     for j, c in enumerate(m.couplings):
         for i, d in enumerate(m.couplings[:j]):
-            if all(isinstance(x, Mesh) and x.kind == "crown" for x in (c, d)) and c.a == d.b:
+            if all(isinstance(x, Mesh) and x.kind in CROWNS for x in (c, d)) and c.a == d.b:
                 groups[j] = groups[i]
             toothed = plain(c) and plain(d) and (c.kind == "friction") == (d.kind == "friction")
             if toothed and d.b == c.a and d.teeth_b == c.teeth_a and not _is_ring(d, d.b) and not _is_ring(c, c.a):
