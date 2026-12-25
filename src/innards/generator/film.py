@@ -15,7 +15,7 @@ from typing import Iterator
 import cv2
 import numpy as np
 
-from ..shot import Camera
+from ..shot import Camera, Shot
 
 WIDTH, HEIGHT = 640, 400
 FOCAL = HEIGHT / 2 / np.tan(0.35)  # 60 degrees across, a phone's main camera filming video
@@ -23,6 +23,37 @@ MIDDLE = np.array([(WIDTH - 1) / 2, (HEIGHT - 1) / 2])
 OVERSCAN, SHARP = 48, 2  # the still scene is kept larger and finer than the frame, so shake can move it
 COARSE = 4
 SMEAR_STEP = np.log(1.12)  # blurred pictures are kept for reuse, in lengths 12% apart
+
+
+@dataclass(frozen=True)
+class Phone(Camera):
+    """A camera that keeps uneven time. These fields belong in shot.Camera, which isn't this folder's to change.
+
+    Phones do all three, but nobody we found has measured how much, so the amounts are guesses:
+    https://ar5iv.labs.arxiv.org/html/2107.00987 for gaps that spread like a bell curve and for dropped frames, and
+    https://support.apple.com/guide/iphone/change-video-recording-settings-iphc1827d32f/ios for 24 a second in dim light.
+    """
+
+    jitter_s: float = 0.0  # rms, of when each frame is taken
+    dropped: float = 0.0  # share of the frames that go missing, one or a few at a time
+    slows_at: float | None = None  # seconds into the clip
+
+
+def frame_times(camera: Camera, shot: Shot, rng: np.random.Generator) -> np.ndarray:
+    """When the first row of each frame is read. The first frame is at 0."""
+    t = np.arange(int(round(shot.seconds * shot.fps))) / shot.fps
+    if not isinstance(camera, Phone):
+        return t
+    if camera.slows_at is not None and shot.fps > 24:
+        t = t[t <= max(camera.slows_at, 0)]
+        t = np.concatenate([t, np.arange(t[-1] + 1 / 24, shot.seconds, 1 / 24)])
+    gap = np.diff(t, append=t[-1] + 1 / shot.fps)
+    t = t + (np.clip(rng.normal(0, camera.jitter_s, len(t)), -0.4 * gap, 0.4 * gap) if camera.jitter_s else 0.0)
+    kept, runs = np.ones(len(t), bool), rng.geometric(0.6, len(t))
+    for i in np.flatnonzero(rng.random(len(t)) < camera.dropped * 0.6):  # a run is 1 / 0.6 frames long on average
+        kept[i : i + runs[i]] = False
+    kept[0] = True
+    return t[kept] - t[0]
 
 
 @dataclass(frozen=True)

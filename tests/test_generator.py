@@ -260,16 +260,19 @@ ACTIONS = ("crank_steady", "crank_slow", "reverse", "coast", "hold_output", "han
 
 
 @pytest.mark.slow
-def test_a_tracker_that_never_saw_this_code_reads_the_true_angles(tmp_path):
+@pytest.mark.parametrize("uneven", [False, True])
+def test_a_tracker_that_never_saw_this_code_reads_the_true_angles(uneven, tmp_path):
     """The simple tracker was written for the simple clips. It should agree on which way things turn, and how far."""
     from innards.clip import Clip
     from innards.generator import make_clip
+    from innards.generator.film import Phone
     from innards.generator.look import Look
     from innards.simple.track import track
 
     dressed = Look.random(np.random.default_rng(0), Camera())
     dressed = replace(dressed, output="solid", mark="sticker", output_colour="white", mark_colour="blue", crank="arm", crank_mark=True, hand=False, sheen=0.0)
-    make_clip(train(Mesh("crank", "output", 40, 20)), tmp_path, Shot(seconds=4, crank_hz=1.0), seed=1, look=dressed)
+    camera = Phone(jitter_s=0.004, dropped=0.05) if uneven else Camera()  # 4 ms is 3 degrees of the output
+    make_clip(train(Mesh("crank", "output", 40, 20)), tmp_path, Shot(seconds=4, crank_hz=1.0), camera, seed=1, look=dressed)
     truth = json.loads((tmp_path / "truth.json").read_text())
     for part in track(Clip.open(tmp_path)).tracks:
         true = np.array(truth["angles"][part.part])
@@ -570,3 +573,46 @@ def test_a_person_hangs_the_lightest_ordinary_weight_that_moves_it():
             lighter = simulate(run.mechanism, Shot("hang_weight", 5.0, weight_kg=ordinary[ordinary.index(kg) - 1], weight_radius_m=radius), seed)
             assert turned(lighter) < 1.05
     assert len(picked) >= 3
+
+
+def test_frames_come_at_uneven_times_and_the_file_says_when(tmp_path):
+    from innards.generator import make_clip
+    from innards.generator.film import Phone
+
+    clip = make_clip(train(Mesh("crank", "output", 40, 20)), tmp_path, Shot(seconds=1.5), Phone(jitter_s=0.002, dropped=0.08), seed=3)
+    stamped, true = np.array([t for t, _ in clip.frames(gray=True)]), np.array(json.loads((tmp_path / "truth.json").read_text())["t"])
+    assert len(stamped) == len(true) < 88
+    assert np.abs(stamped - true).max() < 1e-4
+    gaps = np.diff(stamped)
+    assert gaps.min() > 0 and gaps.max() > 1.5 / 60 and np.std(gaps[gaps < 1.4 / 60]) > 0.001
+
+
+def test_a_phone_in_the_dark_can_slow_down_to_24_frames_a_second():
+    from innards.generator.film import Phone, frame_times
+
+    t = frame_times(Phone(slows_at=2.0), Shot(seconds=5.0, fps=60), np.random.default_rng(0))
+    assert np.allclose(np.diff(t[t < 1.9]), 1 / 60) and np.allclose(np.diff(t[t > 2.1]), 1 / 24) and t[-1] < 5
+    assert np.allclose(np.diff(frame_times(Camera(), Shot(seconds=5.0), np.random.default_rng(0))), 1 / 60)
+
+
+def test_time_gets_less_even_from_level_to_level():
+    from innards.generator import random_case
+
+    cameras = {level: [random_case(seed, level)[2] for seed in range(40)] for level in (1, 3, 5)}
+    assert all(c.jitter_s == c.dropped == 0 and c.slows_at is None for c in cameras[1])
+    for field in ("jitter_s", "dropped"):
+        size = {k: np.mean([getattr(c, field) for c in v]) for k, v in cameras.items()}
+        assert 0 < size[3] < size[5]
+    assert any(c.slows_at is not None for c in cameras[5])
+
+
+def test_the_readout_time_in_clip_json_is_only_what_a_person_could_know():
+    from innards.generator.clips import looked_up
+
+    rng = np.random.default_rng(0)
+    given = np.array([[true, looked_up(true, rng)] for true in np.random.default_rng(1).uniform(0.003, 0.032, 400)])
+    said = given[given[:, 1] > 0]
+    assert 0.3 < len(said) / len(given) < 0.7  # often nobody knows
+    assert set(said[:, 1]) == {0.006, 0.02}  # one for iPhones and one for the others
+    assert np.median(np.abs(said[:, 1] / said[:, 0] - 1)) > 0.15
+    assert looked_up(0.0, rng) == 0.0

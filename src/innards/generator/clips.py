@@ -14,12 +14,13 @@ from ..clip import Clip, ClipInfo, VisiblePart
 from ..mechanism import GROUND, Linkage, Mechanism, Mesh, Planetary, Shaft
 from ..shot import Camera, Recording, Shot
 from . import look as looks
-from .film import FOCAL, HEIGHT, WIDTH, Drum, Flat, Path as Way, Scene, Shake, View, one_thread, shoot
+from .film import FOCAL, HEIGHT, WIDTH, Drum, Flat, Path as Way, Scene, Shake, View, frame_times, one_thread, shoot
 from .layout import Layout, arrange
 from .look import Look
 from .simulate import STEP, Run, simulate
 
 RATE = 48_000
+TICKS = 90_000  # the file's clock for pictures, per second
 CLICK = 0.1  # a person's click is off by up to this much of the radius
 
 
@@ -40,20 +41,20 @@ def make_clip(
 
 def _make(m: Mechanism, folder: Path, shot: Shot, camera: Camera, recording: Recording, seed: int, name: str | None, look: Look | None) -> Clip:
     folder.mkdir(parents=True, exist_ok=True)
-    streams = [np.random.default_rng(s) for s in np.random.SeedSequence(seed).spawn(4)]
+    streams = [np.random.default_rng(s) for s in np.random.SeedSequence(seed).spawn(5)]
     layout = arrange(m, streams[0])
     run = simulate(layout.mechanism, shot, seed)
     look = look or Look.random(streams[1], camera)
     stage = Stage(layout, run, look, camera, streams[2])
     shake = Shake.of(camera, shot.seconds, streams[3])
-    times = np.arange(int(round(shot.seconds * shot.fps))) / shot.fps
+    times = frame_times(camera, shot, streams[4])
     sound, recording = _record(run, shot.seconds, recording, seed)
-    _write(folder / "clip.mp4", shoot(stage.scene, stage.view, camera, shake, times, seed), shot.fps, camera.crf, sound, recording.bitrate)
+    _write(folder / "clip.mp4", shoot(stage.scene, stage.view, camera, shake, times, seed), times, shot.fps, camera.crf, sound, recording.bitrate)
     parts = stage.parts(shake)
     kg, radius = run.weight or (None, None)
     info = ClipInfo(
         object=name or folder.name, action=shot.action, parts=tuple(_clicked(p, streams[2]) for p in parts), synthetic=True,
-        readout_s=camera.readout_s, weight_kg=kg, weight_radius_m=radius,
+        readout_s=looked_up(camera.readout_s, streams[2]), weight_kg=kg, weight_radius_m=radius,
     )
     clip = Clip(folder, info)
     clip.save_info()
@@ -285,6 +286,14 @@ def _clicked(p: VisiblePart, rng: np.random.Generator) -> VisiblePart:
     return replace(p, centre=centre, radius=round(float(p.radius * rng.uniform(1 - CLICK, 1 + CLICK)), 1))
 
 
+def looked_up(readout_s: float, rng: np.random.Generator) -> float:
+    """The rolling shutter as the person filming could give it: not at all, which is 0, or a typical figure for their
+    kind of phone. Recent iPhones take 3 to 9 ms and the Android phones in docs/RESEARCH.md 12 to 32."""
+    if readout_s == 0 or rng.random() < 0.5:
+        return 0.0
+    return 0.006 if readout_s < 0.0105 else 0.02
+
+
 def _record(run: Run, seconds: float, recording: Recording, seed: int) -> tuple[np.ndarray, Recording]:
     """The sound, and the settings that really went into it."""
     from .. import stages
@@ -318,14 +327,15 @@ def _as_gears(m: Mechanism, t: np.ndarray, angles: dict) -> tuple[Mechanism, np.
     return Mechanism(tuple(Shaft(k, False) for k in seen), tuple(pairs), input=next(iter(seen))), t, seen
 
 
-def _write(path: Path, frames, fps: int, crf: int, sound: np.ndarray, bitrate: int) -> None:
+def _write(path: Path, frames, times: np.ndarray, fps: int, crf: int, sound: np.ndarray, bitrate: int) -> None:
     with av.open(str(path), "w") as f:
         video = f.add_stream("libx264", rate=fps, options={"crf": str(crf), "preset": "veryfast"})
         video.cctx.width, video.cctx.height, video.cctx.pix_fmt = WIDTH, HEIGHT, "yuv420p"
+        video.cctx.time_base = Fraction(1, TICKS)
         audio = f.add_stream("aac", rate=RATE, layout="mono", bit_rate=bitrate)
-        for i, picture in enumerate(frames):
+        for start, picture in zip(times, frames):
             frame = av.VideoFrame.from_ndarray(picture, format="rgb24")
-            frame.pts, frame.time_base = i, Fraction(1, fps)
+            frame.pts, frame.time_base = round(start * TICKS), Fraction(1, TICKS)
             f.mux(video.encode(frame))
         f.mux(video.encode(None))
         for start in range(0, len(sound), 1024):
