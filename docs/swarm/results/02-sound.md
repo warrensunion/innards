@@ -1,12 +1,12 @@
 # 02 Sound
 
-Every number here is synthetic, and none of it says anything about a real machine: we have no recording of one. Built on seeds 2100 to 2199. The numbers below come from seeds 2700 to 2999, after the sound was frozen at `7c89a91`. Commands need `PYTHONPATH=src`.
+Every number here is synthetic, and none of it says anything about a real machine: we have no recording of one. Built on seeds 2100 to 2199. The numbers below come from seeds 2700 to 2999, after the sound was frozen at `7c89a91`. The code has changed since, but the sound hasn't: 24 clips of 6 machines, with planetary sets, a chain, clutches and every phone effect among them, are identical sample for sample. Commands need `PYTHONPATH=src`.
 
 **What works.** `innards.acoustics.synthesize` makes a sound for every coupling the generator draws, from the shaft angles it is given.
 
 | Done when | Measured (synthetic) | `python benchmarks/acoustics.py` |
 |---|---|---|
-| Lines and sidebands within 0.01 orders, 100 random machines | ORDERS | `orders` |
+| Lines and sidebands within 0.01 orders, 100 random machines | **Not run yet**, waiting for the lock. On 16 working seeds, 2100 to 2115: 133 lines, all those over 10 dB within 0.0051 orders, and one faint line at 4 dB within 0.0018 | `orders` |
 | Noise within 0.5 dB | set -25, -10, 0: got -25.01, -10.02, -0.03 | `fields` |
 | Echo time within 10% | set 0.15, 0.3, 0.6 s: got 0.156, 0.302, 0.606. Single clips are off by up to 13% | `fields` |
 | Suppression within 1 dB | set 6, 12, 18: got 5.98, 11.99, 17.98 | `fields` |
@@ -14,9 +14,11 @@ Every number here is synthetic, and none of it says anything about a real machin
 | Ten seconds in under 3 s | median 0.47 s, worst 0.53 s, with a chain, five planets and a clutch | `speed` |
 | Examples to listen to | 14 files in `data/acoustics/wav/` | `wav` |
 
-`delay_s` is left alone, and a test checks that. Unevenness was measured three times: the first two ways mixed neighbouring teeth, so the numbers are from the third, on seeds nobody had looked at (`fields --seed 2720`). All 527 fast tests in the repo pass.
+`delay_s` is left alone, and a test checks that. Unevenness was measured three times: the first two ways mixed neighbouring teeth, so the numbers are from the third, on seeds nobody had looked at (`fields --seed 2720`).
 
-**What fools the simple pipeline** (`traps`, seeds 2900 to 2919). 20 machines, 6 with one mesh and 14 with two, filmed and tracked once. Each row changes one thing about a machine without traps in a quiet room. "Lost" counts machines that were right without the fault. With 20 machines, a difference of 1 or 2 means nothing.
+One machine's clips share its teeth and case, but not their noise, bumps or first tooth. A review found that the tests missed leaks there. Now a test fails for each of these faults, put in one at a time: `machine_seed` ignored, one machine for all, one background for all clips or for all clips of a machine, the same for bumps, every clip starting on the same tooth, the start fixed by the machine, and a stream used twice.
+
+**What fools the simple pipeline** (`traps`, seeds 2900 to 2919). 20 machines, 6 with one mesh and 14 with two, filmed and tracked once. Each row changes one thing about a machine without traps in a quiet room. "Lost" counts machines that were right without the fault. Confidence is averaged over all 20 machines, right and wrong. With so few, a difference of 1 or 2 means nothing, and losing 0 of 16 still allows a real loss of up to 17% (95% limit).
 
 | Synthetic | True train in top group | Lost | Mean confidence |
 |---|---|---|---|
@@ -36,8 +38,8 @@ Every number here is synthetic, and none of it says anything about a real machin
 | Ordinary machine, quiet room | 16/20 | 0 | 82% |
 | Poor recording: plain machine; ordinary machine | 12/20; 12/20 | 4; 4 | 72%; 68% |
 
-- **The new sound isn't harder by itself.** The simple pipeline does as well on it as on the simple sound. It takes a trap at full strength, a late sound or loud noise to fool it. The ordinary ranges are too mild to, and they are mostly guesses, so good scores on ordinary clips prove little.
-- Strong and weak teeth are the worst kind of wrong: 10 machines lost while the pipeline stays 81% sure. A gear off centre costs more, but the confidence drops with it.
+- **The new sound by itself isn't visibly harder.** The simple pipeline gets 16 of 20 on it and on the simple sound, and none of the 16 is lost, so it's harder by 17% at most. The same goes for ordinary machines in a quiet room. What clearly fools it is a trap at full strength, a late sound or loud noise. The ordinary ranges are mostly guesses, so good scores on ordinary clips prove little.
+- Strong and weak teeth are the worst kind of wrong: 10 machines lost, and on the 14 it gets wrong the pipeline is still 73% sure on average. A gear off centre costs more, but there it's only 27% sure when wrong.
 - The poor recording is noise at -5 dB, 0.5 s of echo, 0.8 bumps a second, 10 dB of suppression and 64 kb/s.
 
 **What doesn't work, or wasn't tested**
@@ -63,8 +65,14 @@ Every number here is synthetic, and none of it says anything about a real machin
 5. A clap in the room: echo. Ten seconds of nothing: background.
 6. A clutch running on, such as a salad spinner's or a bike's: clicks per turn and how loud they are.
 
-**Changes wanted in shared files**
-- `src/innards/stages.py`: `from .acoustics import synthesize` in place of `from .simple.sound import synthesize`. `benchmarks/score.py` won't notice, because `simple/generate.py` imports the simple sound itself.
-- `src/innards/generator/clips.py`: in `_record`, delete the `if stages.synthesize.__module__...` block, then `_as_gears`. In `truth`, after `"recording"`, add `"voice": asdict(Voice.ordinary(seed if machine_seed is None else machine_seed)),` with `from ..acoustics import Voice`.
-- `tests/test_generator.py`: delete `test_a_planetary_set_sounds_at_the_tooth_count_of_its_meshes` and `test_the_truth_lists_only_what_the_sound_really_had`, which are about that block. With this sound switched in, the file's other sound tests pass.
-- `src/innards/mechanism.py`, `mesh_orders`, add to the docstring: "For a planetary set this is how often teeth meet. A still phone hears lines beside it, at multiples of the number of planets."
+**Changes wanted in shared files.** With these, and nothing else changed, 12 tests of `test_generator.py` about sound, delay, truth and shared random numbers pass, `test_no_two_things_in_a_clip_share_their_random_numbers` among them. The whole file is waiting for the lock. The coordinator has them as a patch, `02-shared.patch`.
+- `stages.py`: `from .acoustics import synthesize` in place of `from .simple.sound import synthesize`. `benchmarks/score.py` won't notice, because `simple/generate.py` imports the simple sound itself.
+- `generator/clips.py`: add `from ..acoustics import Voice`, and import only `Linkage, Mechanism` from `..mechanism`. In `_make`, draw the voice once and hand it on:
+  ```python
+  which = seed if machine_seed is None else machine_seed
+  voice = Voice.ordinary(which)
+  sound = _record(run, shot.seconds, recording, seed, which, voice)
+  ```
+  In `truth`, add `"voice": asdict(voice),` after `"recording"`, and use `"machine_seed": which,`. `_record` takes `voice: Voice | None = None` last and returns only the sound. In it, delete `machine, used = ...`, the `if stages.synthesize.__module__...` block, and then all of `_as_gears`. The call becomes `stages.synthesize(run.mechanism, t, angles, replace(recording, delay_s=0.0), seed + 1, machine_seed, voice)`.
+- `tests/test_generator.py`: delete `test_a_planetary_set_sounds_at_the_tooth_count_of_its_meshes` and `test_the_truth_lists_only_what_the_sound_really_had`, which are about the deleted code. Drop the `[0]` after `_record(...)` in the two delay tests. `test_the_sound_is_told_which_machine_it_is` now also checks that `truth.json` lists the voice that was used.
+- `mechanism.py`, `mesh_orders`, add to the docstring: "For a planetary set this is how often teeth meet. A still phone hears lines beside it, at multiples of the number of planets."
