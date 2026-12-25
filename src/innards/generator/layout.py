@@ -1,13 +1,36 @@
-"""Where everything sits inside the case, and how big the parts outside it are."""
+"""Where everything sits inside the case, and how big the parts outside it are.
+
+A machine is a stack of slots, front to back. Even slots hold gears, odd ones hold what has to pass behind or in front of
+them: the web of a ring gear, or a pinion lying on its side against a crown gear. A shaft runs through every slot between
+its gears, and on to the front if it can be seen. Two things in the same slot on different axes may not touch, unless
+they mesh. Directions, slot orders and centre distances are drawn at random until everything fits.
+"""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 
-from ..mechanism import Mechanism
-from ..simple.mjcf import place
+from ..mechanism import GROUND, Clutch, Linkage, Mechanism, Mesh, Planetary
+
+FRONT = -1  # the slot of the case's front wall
+CLEARANCE = 0.0008  # metres between things that must not touch
+TRIES = 400
+
+
+@dataclass(frozen=True)
+class Solid:
+    """Everything within `radius` of a line, minus everything within `hole` of it. A gear is a line of no length."""
+
+    axes: frozenset  # the centre lines it belongs to, each named after one of its shafts
+    slot: int
+    start: np.ndarray
+    end: np.ndarray
+    radius: float
+    hole: float = 0.0
+    gear: bool = True  # False for a bare shaft, which may not run through anything
+    leaves: bool = False  # a shaft on its way out through the side of the case
 
 
 @dataclass(frozen=True)
@@ -18,14 +41,255 @@ class Layout:
     case_half: np.ndarray  # half width and half height; both the radius when it is round
     round: bool
     depth: float
+    solids: tuple[Solid, ...] = ()
+    meshing: frozenset = frozenset()  # (slot, pair of axes) for teeth that reach into each other
+    fits: bool = True
 
 
-def arrange(m: Mechanism, rng: np.random.Generator) -> Layout:
-    m = place(m)
-    at = {s.name: np.array(s.position) for s in m.shafts}
-    gap = float(np.hypot(*(at["output"] - at[m.input])))
-    outside = {m.input: gap * rng.uniform(0.4, 0.56), "output": gap * rng.uniform(0.32, 0.42)}
-    reach = {k: m.module * (max(t for c in m.couplings for n, t in ((c.a, c.teeth_a), (c.b, c.teeth_b)) if n == k) / 2 + 3) for k in at}
-    lo = np.min([at[k] - max(reach[k], 1.1 * outside.get(k, 0)) for k in at], axis=0)
-    hi = np.max([at[k] + max(reach[k], 1.1 * outside.get(k, 0)) for k in at], axis=0)
-    return Layout(m, outside, (lo + hi) / 2, (hi - lo) / 2, False, 0.009 * len(m.couplings) + 0.006)
+def arrange(m: Mechanism, rng: np.random.Generator, tries: int = TRIES) -> Layout:
+    """Place the shafts unless they are placed already. When nothing fits, the last try comes back with `fits` False."""
+    if m.module is None:
+        m = replace(m, module=float(rng.uniform(0.0009, 0.0022)))
+    placed = all(s.position is not None for s in m.shafts)
+    order_rng = np.random.default_rng(0) if placed else rng  # a placed machine always gets the same insides
+    for _ in range(tries):
+        at = m if placed else _place(m, order_rng)
+        axes = _axes(at)
+        solids, meshing = _solids(at, axes, order_rng)
+        fits = not _clash(solids, meshing)
+        if fits:
+            break
+    return _outside(at, solids, meshing, fits, axes, rng)
+
+
+def _place(m: Mechanism, rng) -> Mechanism:
+    at, lying = {m.input: np.zeros(2)}, {}  # lying: the direction of each shaft that isn't facing the front
+    for c in _in_order(m):
+        if isinstance(c, Planetary):
+            known = next(at[n] for n in (c.sun, c.ring, c.carrier) if n in at)
+            at |= {n: known for n in (c.sun, c.ring, c.carrier) if n != GROUND and n not in at}
+            continue
+        old, new = (c.a, c.b) if c.a in at else (c.b, c.a)
+        if isinstance(c, Clutch):
+            at[new] = at[old]
+            lying |= {new: lying[old]} if old in lying else {}
+        elif isinstance(c, Linkage):
+            at[new] = at[old] + ([c.lengths[0], 0.0] if c.kind == "four_bar" else [0.0, c.lengths[2]])
+        else:
+            at[new], turned = _beside(c, m.module, at[old], lying.get(old), old == c.a, rng)
+            lying |= {new: turned} if turned is not None else {}
+    shafts = tuple(
+        replace(s, position=tuple(float(v) for v in at[s.name]), axis=(*(float(v) for v in lying[s.name]), 0.0) if s.name in lying else s.axis)
+        for s in m.shafts
+    )
+    return replace(m, shafts=shafts)
+
+
+def _beside(c: Mesh, module: float, at: np.ndarray, lying, forwards: bool, rng) -> tuple[np.ndarray, np.ndarray | None]:
+    """Where the other shaft of a mesh goes, and which way it lies if it doesn't face the front."""
+    a, b = module * c.teeth_a / 2, module * c.teeth_b / 2
+    old, new = (a, b) if forwards else (b, a)
+    angle = rng.uniform(0, 2 * np.pi)
+    if c.kind == "crown":
+        if lying is not None:  # back to facing the front, at the far end of the lying shaft
+            return at + lying * (new + rng.uniform(4, 12) * module), None
+        lying = np.array([(1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)][int(rng.integers(4))])
+        return at + lying * old, lying
+    if lying is not None:
+        raise NotImplementedError(f"only a crown gear can follow a shaft that lies on its side, not {c}")
+    way = np.array([np.cos(angle), np.sin(angle)])
+    if c.kind == "worm":
+        return at + way * (_worm(c, module) + b), np.array([-way[1], way[0]])
+    if c.kind == "internal":
+        return at + way * abs(b - a), None
+    if c.kind in ("chain", "belt"):
+        return at + way * (a + b) * rng.uniform(1.15, 2.4), None
+    return at + way * (a + b), None
+
+
+def _worm(c: Mesh, module: float) -> float:
+    return module * (4 + 2 * c.teeth_a)
+
+
+def _in_order(m: Mechanism) -> list:
+    """The couplings, each after the one that holds it."""
+    known, waiting, out = {m.input}, list(m.couplings), []
+    while waiting:
+        c = next((c for c in waiting if known & set(_ends(c))), None)
+        if c is None:
+            raise ValueError(f"nothing connects {waiting[0]} to the input")
+        waiting.remove(c)
+        out.append(c)
+        known |= set(_ends(c))
+    return out
+
+
+def _ends(c) -> tuple[str, ...]:
+    ends = (c.sun, c.ring, c.carrier) if isinstance(c, Planetary) else (c.a, c.b)
+    return tuple(n for n in ends if n != GROUND)
+
+
+def _axes(m: Mechanism) -> dict[str, str]:
+    """The name of the centre line each shaft turns on."""
+    axes = {s.name: s.name for s in m.shafts}
+    for c in m.couplings:
+        if isinstance(c, Planetary | Clutch):
+            ends = _ends(c)
+            keep = m.input if m.input in {axes[n] for n in ends} else axes[ends[0]]
+            axes = {k: keep if v in {axes[n] for n in ends} else v for k, v in axes.items()}
+    return axes
+
+
+def _solids(m: Mechanism, axes: dict[str, str], rng) -> tuple[tuple[Solid, ...], frozenset]:
+    module, at = m.module, {s.name: np.array(s.position) for s in m.shafts}
+    lying = {s.name: np.array(s.axis[:2]) for s in m.shafts if abs(s.axis[2]) < 0.5}
+    solids, meshing, on = [], set(), {}  # on: the slots each shaft has something in
+    groups = _share_slots(m)
+    slots = {g: 2 * int(k) for g, k in zip(sorted(set(groups)), rng.permutation(len(set(groups))))}
+
+    def add(names, slot, start, radius, end=None, **more):
+        on_axes = frozenset(axes[n] for n in ([names] if isinstance(names, str) else names))
+        solids.append(Solid(on_axes, slot, np.asarray(start), np.asarray(start if end is None else end), radius, **more))
+
+    for c, group in zip(m.couplings, groups):
+        slot = slots[group]
+        for n in _ends(c):
+            on.setdefault(n, []).append(slot)
+        if isinstance(c, Planetary):
+            add(_ends(c)[0], slot, at[_ends(c)[0]], module * (c.teeth_ring / 2 + 3))
+        elif isinstance(c, Clutch):
+            add(c.a, slot, at[c.a], 6 * module)
+        elif isinstance(c, Linkage):
+            pin = 0.003
+            if c.kind == "four_bar":
+                add((c.a, c.b), slot, at[c.a], max(c.lengths[1], c.lengths[3]) + pin, at[c.b])
+            else:
+                crank, rod, offset = c.lengths
+                add((c.a, c.b), slot, at[c.a], crank + abs(offset) + pin, at[c.a] + [crank + rod, 0.0])
+        else:
+            meshing.add((slot, frozenset((axes[c.a], axes[c.b]))))
+            _add_mesh(c, m, slot, at, lying, on, add, rng)
+    shaft = max(0.0015, 1.5 * module)
+    slides = {c.b for c in m.couplings if isinstance(c, Linkage) and c.kind == "crank_slider"}
+    for s in m.shafts:
+        if s.name in slides:
+            continue
+        used = on.get(s.name, [0])
+        if s.name in lying:
+            if s.visible:
+                add(s.name, max(used) + 1, at[s.name], shaft, at[s.name] + lying[s.name], gear=False, leaves=True)
+            continue
+        for k in range(FRONT if s.visible else min(used), max(used) + 1):
+            add(s.name, k, at[s.name], shaft, gear=False)
+    return tuple(solids), frozenset(meshing)
+
+
+def _add_mesh(c: Mesh, m: Mechanism, slot: int, at: dict, lying: dict, on: dict, add, rng) -> None:
+    module = m.module
+    radius = {c.a: module * c.teeth_a / 2, c.b: module * c.teeth_b / 2}
+    if c.kind == "internal":
+        ring, pinion = (c.a, c.b) if c.teeth_a > c.teeth_b else (c.b, c.a)
+        web = slot + int(rng.choice([-1, 1]))
+        on[ring].append(web)
+        add(ring, slot, at[ring], radius[ring] + 3 * module, hole=radius[ring] - module)
+        add(ring, web, at[ring], radius[ring] + 3 * module)
+        add(pinion, slot, at[pinion], radius[pinion] + module)
+    elif c.kind == "crown":
+        wheel, pinion = (c.b, c.a) if c.a in lying else (c.a, c.b)
+        add(wheel, slot, at[wheel], radius[wheel] + module)
+        outward = lying[pinion] if (at[pinion] - at[wheel]) @ lying[pinion] > 0 else -lying[pinion]
+        edge = at[wheel] + outward * radius[wheel]
+        others = [d for d in m.couplings if d is not c and pinion in _ends(d)]
+        far = max((abs((at[n] - edge) @ outward) - module * t / 2 for d in others if isinstance(d, Mesh) for n, t in ((d.a, d.teeth_a), (d.b, d.teeth_b)) if n != pinion), default=4 * module)
+        add(pinion, slot + 1, edge - outward * 2 * module, radius[pinion] + module, edge + outward * max(far + 2 * module, 2 * module))
+    elif c.kind == "worm":
+        way = (at[c.b] - at[c.a]) / np.linalg.norm(at[c.b] - at[c.a])
+        add(c.a, slot, at[c.a], _worm(c, module))
+        add(c.b, slot, at[c.b] - way * radius[c.b], 3 * module, at[c.b] + way * radius[c.b])
+    else:
+        for name in (c.a, c.b):
+            add(name, slot, at[name], radius[name] + module)
+        if c.kind in ("chain", "belt"):  # a cautious outline: nothing may stand between the runs either
+            add((c.a, c.b), slot, at[c.a], min(radius.values()) + module, at[c.b])
+
+
+def _share_slots(m: Mechanism) -> list[int]:
+    """Which couplings lie in the same slot: those joined by an idler, one gear that meshes with two others, and the
+    crown gears at the two ends of a shaft that lies on its side."""
+    groups = list(range(len(m.couplings)))
+    plain = lambda c: isinstance(c, Mesh) and c.kind in ("external", "internal", "friction")
+    for j, c in enumerate(m.couplings):
+        for i, d in enumerate(m.couplings[:j]):
+            if all(isinstance(x, Mesh) and x.kind == "crown" for x in (c, d)) and c.a == d.b:
+                groups[j] = groups[i]
+            toothed = plain(c) and plain(d) and (c.kind == "friction") == (d.kind == "friction")
+            if toothed and d.b == c.a and d.teeth_b == c.teeth_a and not _is_ring(d, d.b) and not _is_ring(c, c.a):
+                groups[j] = groups[i]
+    return groups
+
+
+def _is_ring(c: Mesh, name: str) -> bool:
+    return c.kind == "internal" and name == (c.a if c.teeth_a > c.teeth_b else c.b)
+
+
+def _clash(solids: tuple[Solid, ...], meshing: frozenset) -> bool:
+    for i, a in enumerate(solids):
+        for b in solids[:i]:
+            if a.slot != b.slot or a.axes & b.axes:
+                continue
+            if a.gear and b.gear and (a.slot, a.axes | b.axes) in meshing:
+                continue
+            gap = _apart(a, b)
+            if a.hole and gap + b.radius + CLEARANCE < a.hole or b.hole and gap + a.radius + CLEARANCE < b.hole:
+                continue  # one sits inside the other's ring
+            if gap < a.radius + b.radius + CLEARANCE:
+                return True
+    return False
+
+
+def _apart(a: Solid, b: Solid) -> float:
+    """Shortest distance between two lines in the plane, sampled finely enough for gears."""
+    if not np.any(a.start - a.end) and not np.any(b.start - b.end):
+        return float(np.hypot(*(a.start - b.start)))
+    part = np.linspace(0, 1, 25)[:, None]
+    p, along = a.start + part * (a.end - a.start), b.end - b.start
+    s = np.clip((p - b.start) @ along / max(along @ along, 1e-15), 0, 1)[:, None]
+    return float(np.linalg.norm(p - b.start - s * along, axis=1).min())
+
+
+def _outside(m: Mechanism, solids, meshing, fits: bool, axes: dict, rng) -> Layout:
+    inside = [s for s in solids if not s.leaves]
+    lo = np.min([np.minimum(s.start, s.end) - s.radius for s in inside], axis=0) - 0.003
+    hi = np.max([np.maximum(s.start, s.end) + s.radius for s in inside], axis=0) + 0.003
+    centre, half = (lo + hi) / 2, (hi - lo) / 2
+    seen = [s for s in m.shafts if s.visible]
+    crank = m.shaft(m.input)
+    others = [s for s in seen if s.name != m.input]
+    outside, round_ = {}, False
+    size = float(np.hypot(*half))
+    for s in others:
+        apart = float(np.hypot(*np.subtract(s.position, crank.position)))
+        link = next((c for c in m.couplings if isinstance(c, Linkage) and c.b == s.name), None)
+        if link is not None and link.kind == "crank_slider":
+            outside[s.name] = float(np.clip(0.35 * link.lengths[0], 0.006, 0.02))
+            outside[m.input] = float(np.clip(0.3 * size, 0.018, 0.06))
+        elif axes[s.name] == axes[m.input]:  # one behind the other, like a salad spinner's bowl behind its handle
+            round_ = True
+            reach = max(float(np.linalg.norm(np.maximum(abs(lo - crank.position), abs(hi - crank.position)))) * 0.75, 0.03)
+            centre, half = np.array(crank.position), np.full(2, max(np.abs([lo - crank.position, hi - crank.position]).max() * 1.0, reach))
+            outside[s.name] = float(half[0] * rng.uniform(0.8, 0.95))
+            outside[m.input] = float(outside[s.name] * rng.uniform(0.45, 0.62))
+        elif abs(s.axis[2]) < 0.5:  # pointing out of the side of the case
+            outside[s.name] = float(np.clip(0.28 * size * rng.uniform(0.8, 1.2), 0.012, 0.05))
+            outside[m.input] = float(np.clip(0.45 * size * rng.uniform(0.8, 1.1), 0.02, 0.09))
+        else:
+            sweeps_over = apart < 0.035 or rng.random() < 0.12  # a crank long enough to pass in front of the output
+            outside[s.name] = apart * rng.uniform(0.32, 0.42) if not sweeps_over else apart * rng.uniform(0.5, 0.7)
+            outside[m.input] = apart * rng.uniform(0.42, 0.55) if not sweeps_over else max(apart * rng.uniform(0.75, 1.1), 0.02)
+    outside.setdefault(m.input, 0.4 * size)
+    if round_:
+        half = np.full(2, max(half[0], max(np.linalg.norm(e - centre) + s.radius for s in inside for e in (s.start, s.end)) + 0.002))
+    slots = max(s.slot for s in solids) + 2
+    lying = [s.radius for s in inside if s.slot % 2 and np.any(s.start != s.end)]
+    depth = 0.004 + 0.0045 * slots + 2 * sum(lying)
+    return Layout(m, outside, centre, half, round_, depth, solids, meshing, fits)

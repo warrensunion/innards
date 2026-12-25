@@ -259,3 +259,101 @@ def test_every_action_makes_a_clip_that_opens(action, tmp_path):
     for clicked, true in zip(clip.info.parts, truth["parts"]):
         off = np.hypot(*np.subtract(clicked.centre, true["centre"]))
         assert off <= 0.1 * true["radius"] + 0.1
+
+
+# The layout and the random machines
+
+
+def masks(layout, cells=260):
+    """Each solid painted on a grid, so overlaps are found by counting cells and not by the layout's own sums."""
+    lo, hi = layout.case_centre - layout.case_half, layout.case_centre + layout.case_half
+    x, y = np.meshgrid(np.linspace(lo[0], hi[0], cells), np.linspace(lo[1], hi[1], cells))
+    for s in layout.solids:
+        (x0, y0), (x1, y1) = s.start, s.end
+        along = np.array([x1 - x0, y1 - y0])
+        part = np.clip(((x - x0) * along[0] + (y - y0) * along[1]) / max(along @ along, 1e-12), 0, 1)
+        far = np.hypot(x - x0 - part * along[0], y - y0 - part * along[1])
+        yield s, (far < s.radius) & (far >= s.hole)
+
+
+def overlaps(layout) -> list:
+    painted, bad = list(masks(layout)), []
+    for i, (a, pa) in enumerate(painted):
+        for b, pb in painted[:i]:
+            shared = (pa & pb).sum()
+            # Teeth that mesh reach into each other by up to two modules, which is a sliver and not an overlap.
+            mesh = a.gear and b.gear and (a.slot, a.axes | b.axes) in layout.meshing
+            if a.slot == b.slot and not a.axes & b.axes and shared > (0.25 * min(pa.sum(), pb.sum()) + 4 if mesh else 0):
+                bad.append((a, b, shared))
+    return bad
+
+
+def machines(level, count, start=0):
+    from innards.generator import random_case
+
+    return [random_case(seed, level) for seed in range(start, start + count)]
+
+
+@pytest.mark.parametrize("level", [1, 2, 3, 4, 5])
+def test_random_machines_fit_in_their_case(level):
+    from innards.generator.layout import arrange
+
+    for i, (m, *_) in enumerate(machines(level, 25)):
+        layout = arrange(m, np.random.default_rng(i))
+        assert layout.fits
+        assert layout.mechanism == m  # a placed mechanism stays where it was put
+        assert not overlaps(layout), m
+        at = {s.name: np.array(s.position) for s in m.shafts}
+        for c in m.couplings:
+            if isinstance(c, Mesh) and c.kind in ("external", "internal", "friction"):
+                apart = c.teeth_b - c.teeth_a if c.kind == "internal" else c.teeth_a + c.teeth_b
+                assert np.hypot(*(at[c.a] - at[c.b])) == pytest.approx(abs(apart) * m.module / 2, rel=1e-6)
+        for end, s in ((e, s) for s in layout.solids for e in (s.start, s.end) if not s.leaves):
+            off = np.abs(end - layout.case_centre)
+            assert np.all((np.hypot(*off) if layout.round else off) + s.radius <= layout.case_half + 1e-9)
+
+
+def test_the_overlap_check_can_fail():
+    from innards.generator.layout import arrange
+
+    at = {"crank": (0.0, 0.0), "s1": (0.048, 0.0), "output": (0.024, 0.0)}  # the output runs through both gears
+    m = replace(TWO, module=0.0015, shafts=tuple(replace(s, position=at[s.name]) for s in TWO.shafts))
+    layout = arrange(m, np.random.default_rng(0))
+    assert not layout.fits and overlaps(layout)
+
+
+def test_levels_hold_what_they_promise():
+    kinds = lambda m: {c.kind if isinstance(c, Mesh | Linkage) else type(c).__name__ for c in m.couplings}
+    one, two, three, four, five = ([case[0] for case in machines(level, 60)] for level in (1, 2, 3, 4, 5))
+    assert all(kinds(m) == {"external"} and len(m.couplings) == 1 for m in one)
+    assert all(kinds(m) == {"external"} and len(m.couplings) == 2 for m in two)
+    assert all(len(m.couplings) == 3 for m in three)
+    assert set().union(*map(kinds, three)) >= {"external", "internal", "crown", "chain", "belt", "friction"}
+    assert any(a.b == b.a and a.teeth_b == b.teeth_a for m in three for a, b in zip(m.couplings, m.couplings[1:]))
+    assert set().union(*map(kinds, four)) >= {"Planetary", "Clutch", "crown", "chain"}
+    assert set().union(*map(kinds, five)) >= {"crank_slider", "four_bar"}
+    assert all(kinds(m) & {"crank_slider", "four_bar"} for m in five)
+
+
+def test_round_ratios_are_as_common_as_odd_ones():
+    simple = lambda c: max(c.teeth_a, c.teeth_b) // np.gcd(c.teeth_a, c.teeth_b) <= 5
+    pairs = [c for m, *_ in machines(2, 150) for c in m.couplings]
+    assert 0.38 < np.mean([simple(c) for c in pairs]) < 0.66
+    assert np.mean([np.gcd(c.teeth_a, c.teeth_b) > 1 for c in pairs]) > 0.45
+
+
+def test_a_case_comes_out_the_same_twice_and_different_with_another_seed():
+    from innards.generator import random_case
+
+    assert random_case(11, 3) == random_case(11, 3)
+    assert random_case(11, 3) != random_case(12, 3)
+    with pytest.raises(ValueError, match="level"):
+        random_case(0, 6)
+
+
+def test_higher_levels_are_filmed_worse():
+    cameras = [[case[2] for case in machines(level, 40)] for level in (1, 2, 5)]
+    for name in ("tilt_deg", "shake_px", "readout_s", "exposure_s", "crf"):
+        means = [np.mean([getattr(c, name) for c in some]) for some in cameras]
+        assert means[0] < means[1] < means[2] or (name != "tilt_deg" and means[0] <= means[1] < means[2])
+    assert all(c.shake_px == 0 for c in cameras[0])
