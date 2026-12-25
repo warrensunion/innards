@@ -8,7 +8,9 @@ Started at 4:25pm on December 24.
 
 - **The research check is finished.** 41 of 45 claims from sources held, and nothing breaks the design. The numbers that didn't hold are corrected in [RESEARCH.md](../RESEARCH.md).
 - **13 landed: clips and the viewer have limits.** Three reviews found seven ways to make a small file use a lot of memory, and all are fixed. The worst file we know of now costs about 100 MB. See it: `.venv\Scripts\python -m pytest tests/test_safety.py`.
-- **01 and 06 are running again.** The 5-hour usage limit stopped them from 6:51pm to 9:43pm. Their work so far is on `job/01-generator` and `job/06-odds`, not reviewed or merged.
+- **01 is written and was reviewed. It isn't merged.** The review found crown gears turning the wrong way, friction stated wrongly for clutches, and two ways the clips gave the answer away. It's fixing those now.
+- **06 is still building.** Both jobs lost 6:51pm to 9:43pm to the usage limit.
+- **`innards run` no longer crashes when no gear train fits.** It says what to check.
 - **How jobs run:** the app only lets me start sessions on a turn you begin, so they run as helpers inside the lead session, each in its own worktree.
 - **Why clip 2011 fooled the odds** (synthetic): the prior favours a single pair of gears by about 3,600 to 1 over a train whose second pair is 1:1, and that pair's tone is too faint to argue back. Job 06 starts from this. See it: `benchmarks/belief.py` on the branch `job/06-probabilities`.
 - **What failed:** a first test for hearing the hidden shaft's own rhythm looked good until I ran it on perfectly even gears, where it found the same thing. It only helped with teeth as uneven as our generator assumes, and nobody has measured that on a real machine. Job 04 has to include that control.
@@ -21,7 +23,8 @@ Started at 4:25pm on December 24.
 
 ## For the lead
 
-- **Before job 01 merges:** make `benchmarks/score.py` stop reusing old clips and evidence. Otherwise it would score the simple generator's clips and call them the new one's. Job 11's brief has the details.
+- **Before job 01 merges:** `fix/stale-clips` has to merge. It stops `benchmarks/score.py` from scoring old clips and calling them new.
+- **Before job 05 starts:** give a crown pair a direction in `mechanism.py`. Two crown wheels on the same side of a lying shaft reverse the output, and on opposite sides they don't. The type only knows the second kind, so a real machine of the first kind would have no right answer in the list.
 
 ## Start gate
 
