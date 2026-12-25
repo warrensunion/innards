@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import ast
 import hashlib
-import time
 from collections.abc import Callable
 from importlib.util import find_spec, resolve_name
 from pathlib import Path
 
-STARTED = time.time()
+import innards
+
 # This module imports every stage, only to say which are in service. Whoever asks names the stages that matter to them.
 NOT_FOLLOWED = {"innards.stages"}
 
@@ -21,16 +21,16 @@ class CodeChanged(RuntimeError):
 def code_of(*functions: Callable) -> str:
     """A short fingerprint of the modules these functions live in and everything those import from the same package.
 
-    It doesn't cover installed packages such as OpenCV.
+    It doesn't cover installed packages such as OpenCV, or notice an edit that keeps the file's old time.
     """
-    digest = hashlib.sha256()
+    digest = hashlib.sha256(repr([(f.__module__, f.__qualname__) for f in functions]).encode())
     for name, source in sorted(modules_of(*functions).items()):
         digest.update(name.encode() + hashlib.sha256(source).digest())
     return digest.hexdigest()[:12]
 
 
 def check_unedited(file: Path) -> None:
-    if file.stat().st_mtime > STARTED:
+    if file.stat().st_mtime > innards.STARTED:
         raise CodeChanged(f"{file} was edited after this program started, so its work can't be labelled. Start it again.")
 
 

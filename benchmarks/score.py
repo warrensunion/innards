@@ -20,6 +20,7 @@ import time
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
+import innards  # noqa: F401  first, because it notes when the program started
 import numpy as np
 
 from innards import stages
@@ -67,7 +68,7 @@ def film(seed: int, make_clip=None) -> Path:
     check_unedited(Path(__file__))
     recipe = repr(ROUND) + inspect.getsource(random_mechanism) + inspect.getsource(film)
     recipe = hashlib.sha256(recipe.encode()).hexdigest()[:4]
-    folder = BENCH / f"{code_of(make_clip, stages.synthesize)}-{recipe}" / f"{seed:05d}"
+    folder = BENCH / f"{code_of(make_clip, stages.synthesize, one_mesh, two_mesh)}-{recipe}" / f"{seed:05d}"
     if not folder.exists():
         rng = np.random.default_rng(seed)
         m = random_mechanism(rng)
@@ -80,14 +81,14 @@ def film(seed: int, make_clip=None) -> Path:
     return folder
 
 
-def _put(half: Path, folder: Path) -> None:
-    """Move a finished clip into place in one step, so a clip that is there is always whole."""
+def _put(half: Path, whole: Path) -> None:
+    """Move a finished clip or file into place in one step, so whatever is there is always whole."""
     for wait in (0.1, 0.5, 2, None):
         try:
-            return half.rename(folder)
-        except OSError:  # another program finished the same clip first, or a virus scanner still has a file open
-            if folder.exists():
-                return shutil.rmtree(half)
+            return os.replace(half, whole)
+        except OSError:  # another program has it open, or finished the same clip first
+            if whole.is_dir():
+                return shutil.rmtree(half, ignore_errors=True)
             if wait is None:
                 raise
             time.sleep(wait)
@@ -99,7 +100,7 @@ def measured(folder: Path, fresh: bool = False) -> Evidence:
     if fresh or not saved.exists():
         half = saved.with_suffix(f".{os.getpid()}.part")
         observe(Clip.open(folder)).save(half)
-        os.replace(half, saved)
+        _put(half, saved)
     return Evidence.load(saved)
 
 

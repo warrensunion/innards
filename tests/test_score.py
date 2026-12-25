@@ -2,10 +2,13 @@
 
 import importlib
 import json
+import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
+import innards
 import score
 from innards import version
 from innards.evidence import Evidence
@@ -22,7 +25,7 @@ def package(tmp_path, monkeypatch):
     (folder / "other.py").write_text("SIZE = 1\n")
     (folder / "stage.py").write_text("import json\nfrom .helper import SIZE\n\ndef make():\n    return SIZE\n")
     monkeypatch.syspath_prepend(tmp_path)
-    monkeypatch.setattr(version, "STARTED", float("inf"))  # as if this program started after every edit below
+    monkeypatch.setattr(innards, "STARTED", float("inf"))  # as if this program started after every edit below
     importlib.invalidate_caches()
     yield folder, importlib.import_module("toy.stage").make
     for name in [n for n in sys.modules if n.split(".")[0] == "toy"]:
@@ -47,11 +50,26 @@ def test_code_of_follows_modules_imported_by_name(package):
     assert code_of(make) != before
 
 
+def test_code_of_tells_two_functions_in_one_file_apart(package):
+    folder, make = package
+    (folder / "stage.py").write_text("def make():\n    return 1\n\ndef remake():\n    return 2\n")
+    stage = importlib.reload(sys.modules["toy.stage"])
+    assert code_of(stage.make) != code_of(stage.remake)
+
+
+def test_the_start_is_noted_before_any_stage_loads():
+    """An edit made while the program is still loading has to count too."""
+    code = "import innards, sys; assert innards.STARTED; print([m for m in sys.modules if m.startswith('innards.')])"
+    here = Path(innards.__file__).parents[1]
+    done = subprocess.run([sys.executable, "-c", code], cwd=here, capture_output=True, text=True)
+    assert done.stdout.strip() == "[]", done.stderr
+
+
 def test_code_edited_while_the_program_runs_is_refused(package, monkeypatch):
     """The program still runs what it loaded, so the file's new fingerprint would be put on old code's work."""
     folder, make = package
     code_of(make)
-    monkeypatch.setattr(version, "STARTED", (folder / "helper.py").stat().st_mtime - 1)
+    monkeypatch.setattr(innards, "STARTED", (folder / "helper.py").stat().st_mtime - 1)
     with pytest.raises(CodeChanged, match="Start it again"):
         code_of(make)
 
@@ -78,8 +96,8 @@ def test_line_endings_do_not_count_as_a_change(package):
 def bench(tmp_path, monkeypatch):
     """A benchmark whose generator only writes the answer, and counts how often it was asked to."""
     monkeypatch.setattr(score, "BENCH", tmp_path)
-    monkeypatch.setattr(score, "code_of", lambda *functions: bench.code)
-    bench.code, bench.filmed, bench.dies = "first", [], False
+    monkeypatch.setattr(score, "code_of", lambda *functions: bench.asked.append(functions) or bench.code)
+    bench.code, bench.filmed, bench.dies, bench.asked = "first", [], False, []
 
     def make_clip(m, folder, **_):
         folder.mkdir(parents=True, exist_ok=True)
@@ -131,9 +149,49 @@ def test_two_programs_filming_the_same_clip_do_not_mix_their_files(bench, monkey
 
 
 def test_the_benchmark_edited_while_it_runs_is_refused(bench, monkeypatch):
-    monkeypatch.setattr(version, "STARTED", 0)
+    monkeypatch.setattr(innards, "STARTED", 0)
     with pytest.raises(CodeChanged, match="score.py"):
         score.film(5)
+
+
+def test_a_clips_label_covers_everything_that_shapes_it(bench, monkeypatch):
+    folder = score.film(5)
+    assert set(bench.asked[-1]) == {score.stages.make_clip, score.stages.synthesize, score.one_mesh, score.two_mesh}
+    monkeypatch.setattr(score, "ROUND", score.ROUND[:-1])
+    assert score.film(5) != folder
+
+
+def test_the_evidences_label_covers_everything_that_measures(bench, monkeypatch):
+    monkeypatch.setattr(score.Clip, "open", staticmethod(lambda folder: folder))
+    monkeypatch.setattr(score, "observe", lambda clip: Evidence(clip.name, "crank_steady"))
+    score.measured(score.film(5))
+    wanted = (score.observe, score.stages.track, score.stages.listen, score.stages.measure_dynamics)
+    assert set(bench.asked[-1]) == set(wanted)
+
+
+def test_evidence_cut_off_while_saving_is_measured_again(bench, monkeypatch):
+    class Dies(Evidence):
+        def save(self, path):
+            path.write_text("{")
+            raise KeyboardInterrupt
+
+    monkeypatch.setattr(score.Clip, "open", staticmethod(lambda folder: folder))
+    monkeypatch.setattr(score, "observe", lambda clip: Dies(clip.name, "crank_steady"))
+    folder = score.film(5)
+    with pytest.raises(KeyboardInterrupt):
+        score.measured(folder)
+    monkeypatch.setattr(score, "observe", lambda clip: Evidence(clip.name, "crank_steady"))
+    assert score.measured(folder).clip == "00005"
+
+
+def test_a_busy_file_is_waited_for(tmp_path, monkeypatch):
+    """Windows refuses to replace a file that another program is reading."""
+    (tmp_path / "new").write_text("new")
+    (tmp_path / "old").write_text("old")
+    reader = (tmp_path / "old").open()
+    monkeypatch.setattr(score.time, "sleep", lambda _: reader.close())
+    score._put(tmp_path / "new", tmp_path / "old")
+    assert (tmp_path / "old").read_text() == "new"
 
 
 def test_the_seed_names_the_folder(bench):
