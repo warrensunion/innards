@@ -134,7 +134,19 @@ def limit(sound: np.ndarray) -> np.ndarray:
 
 
 def through_aac(sound: np.ndarray, bitrate: int = 128_000) -> np.ndarray:
-    """Encode and decode, as the file writer and then the listener do. The same length comes back."""
+    """What is left after the file writer has encoded a sound and a listener has decoded it. The length stays the same."""
+    out = np.zeros(len(sound) + 4096, np.float32)
+    with av.open(encode_aac(sound, bitrate)) as f:
+        for frame in f.decode(audio=0):
+            at, piece = round(frame.time * RATE), frame.to_ndarray()[0]
+            if at < 0:
+                at, piece = 0, piece[-at:]
+            piece = piece[: max(0, len(out) - at)]
+            out[at : at + len(piece)] = piece
+    return out[: len(sound)]
+
+
+def encode_aac(sound: np.ndarray, bitrate: int) -> BytesIO:
     file = BytesIO()
     with av.open(file, "w", format="mp4") as f:
         voice = f.add_stream("aac", rate=RATE, layout="mono", bit_rate=bitrate)
@@ -144,11 +156,4 @@ def through_aac(sound: np.ndarray, bitrate: int = 128_000) -> np.ndarray:
             f.mux(voice.encode(block))
         f.mux(voice.encode(None))
     file.seek(0)
-    out = np.zeros(len(sound) + 4096, np.float32)
-    with av.open(file) as f:
-        for frame in f.decode(audio=0):
-            at, piece = round(frame.time * RATE), frame.to_ndarray()[0]
-            if at < 0:
-                at, piece = 0, piece[-at:]
-            out[at : at + len(piece)] = piece[: len(out) - at]
-    return out[: len(sound)]
+    return file

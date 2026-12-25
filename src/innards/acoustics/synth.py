@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 from scipy import fft
+from scipy.signal import resample_poly
 
 from ..mechanism import Mechanism
 from ..shot import Recording
@@ -57,7 +58,7 @@ def _machine(m, t, angles, rec, voice, seed, machine, n) -> tuple[np.ndarray, fl
     sound = fft.irfft(total, size)[:n]
     usual = np.sqrt(100 / RATE) * case.loudness(voice.pulse_s)
     if hum.any():
-        sound += usual / HUM_RMS * fft.irfft(fft.rfft(hum) * (RATE // HUM_RATE), len(hum) * (RATE // HUM_RATE))[:n]
+        sound += usual / HUM_RMS * resample_poly(hum, RATE // HUM_RATE, 1)[:n]
     if voice.twice_db:
         sound = louder_at(sound, 2 * contacts.usual_tone(), voice.twice_db)
     return sound, usual

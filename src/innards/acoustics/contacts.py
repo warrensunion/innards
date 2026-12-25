@@ -60,7 +60,7 @@ class Contacts:
         # Every shaft reads 0 when the clip starts, but nobody starts at the same tooth each time.
         turned = m.motion(TURN * stream(seed, "start").uniform(0, 1000))
         rest = m.motion(0.0)
-        self.angles = {k: np.asarray(v, float) + float(turned[k] - rest[k]) for k, v in angles.items()}
+        self.angles = {k: np.asarray(angles[k], float) + float(turned[k] - rest[k]) for k in turned}
         self.angles[GROUND] = np.zeros(len(t))
         self.wheels: dict[tuple, Wheel] = {}
         self.first_rate: np.ndarray | None = None  # teeth a second at the first place where teeth meet
