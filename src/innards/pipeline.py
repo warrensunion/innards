@@ -52,7 +52,10 @@ def run(clips: list[Clip], out: Path) -> Posterior:
             raise ClipError(f"clip.json in {c.folder} has to say where the crank and the output are. Missing: {', '.join(sorted(missing))}.")
     _all_different(clips)
     _make_room(out)
-    evidence = [observe(c) for c in clips]
+    evidence = []
+    for number, c in enumerate(clips, 1):
+        print(f"Measuring {c.folder.name}, {number} of {len(clips)}. This can take a few minutes.", flush=True)
+        evidence.append(observe(c))
     for e in evidence:
         for warning in e.warnings:
             print(f"Note on {e.clip}: {warning}")

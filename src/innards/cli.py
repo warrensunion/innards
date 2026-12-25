@@ -227,7 +227,9 @@ def make_server(run_folder: Path, port: int = 8765, page: Path = VIEWER / "dist"
 
 
 def _newest_run() -> Path:
-    runs = sorted((ROOT / "data").glob("**/twin.json"), key=lambda p: p.stat().st_mtime)
+    """FILMING.md puts runs of real machines in predictions/, and everything else is in data/."""
+    found = (f for folder in ("data", "predictions") for f in (ROOT / folder).glob("**/twin.json"))
+    runs = sorted(found, key=lambda p: p.stat().st_mtime)
     return runs[-1].parent if runs else sys.exit("No runs yet. Try `innards demo`.")
 
 

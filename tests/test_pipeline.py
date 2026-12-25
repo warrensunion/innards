@@ -449,7 +449,7 @@ def test_warnings_are_shown(nothing_fits, monkeypatch, capsys):
     monkeypatch.setattr(pipeline, "observe", lambda clip: Evidence("clip", "crank_steady", warnings=("Too dark.",)))
     with pytest.raises(ClipError):
         run([Clip.open(nothing_fits / "clip")], nothing_fits / "run")
-    assert "Note on clip: Too dark." in capsys.readouterr().out
+    assert capsys.readouterr().out == "Measuring clip, 1 of 1. This can take a few minutes.\nNote on clip: Too dark.\n"
 
 
 def test_too_few_turns_to_narrow_the_gears_down_says_to_film_more():
