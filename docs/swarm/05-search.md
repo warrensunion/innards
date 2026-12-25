@@ -12,6 +12,7 @@ List every machine that could explain the clips, without missing the true one. T
 - Prune in this order: direction of rotation, ratio, tones, then whether it fits in the case. Ratio alone leaves about 4,000 two-mesh trains and tens of millions with three meshes, so the third mesh needs the tones.
 - Survive missing and extra tones. A real recording will lose one.
 - Priors that add up to 1 over the whole space, with what you cut off accounted for. Mild preferences only: real tools use round ratios, small pinions and shared factors.
+  - Settle how likely idlers and ring gears are, and say what that rests on. Job 06 measured how much it matters (synthetic, 321 listed tuning machines): claims of 90% and up were right 95% of the time with the simple search's prior, and 99% with the benchmark's own, which has no idlers or ring gears. Real machines do have them, so leaving them out isn't the answer. Report your scores for both.
 - Use where the visible shafts are. If the crank and output share an axis and both stages use the same tooth size, the pairs must have equal sums, which settles most ties. Spacing between shafts limits the rest. If you need the video stage to report positions, ask the lead for a field.
 - Every alias the video stage lists.
 

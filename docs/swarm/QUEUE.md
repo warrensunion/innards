@@ -27,10 +27,9 @@ Started at 4:25pm on December 24.
 
 - **After job 01 merges:** give `Camera` the fields `jitter_s`, `dropped` and `slows_at`, and let `ClipInfo.readout_s` be `None` for "not known". Today 0 means both that and "no rolling shutter".
 - **After job 03 merges:** switch `stages.py` to job 01's generator, not before. The simple tracker loses parts when a hand passes in front of them.
-
+- **After job 02 merges:** delete `_as_gears` and the branch of `_record` that uses it in `generator/clips.py`.
 - **Job 06, next round:** review it first. Then fix "none of these" beating easy single pairs, by paying a real pair for the faint lines that "none" gets paid for. Tune on seeds below 1000. Its held-out seeds 6100 to 6249, 6500 to 6649 and 6900 to 6999 are read, so report the fix on others, after checking that nobody has read those. Switch `stages.py` to `belief` only once easy single pairs are no worse than with the simple version.
 - **`simple/track.py`, line 105:** job 06 suggests `drift=np.radians(0.03)`. The ratio's stated error is 18 times too wide (synthetic). Job 03 replaces this file, and its brief already asks for an honest error.
-- **Job 05:** its brief should make it settle how likely idlers and ring gears are. That prior is behind the simple version's false 97% claims (synthetic).
 
 ## Start gate
 

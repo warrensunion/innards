@@ -18,7 +18,7 @@ Turn sound into evidence about teeth, including teeth on shafts no one can see. 
 
 If the evidence type needs a new field, for sidebands or click counts, ask the lead early, because job 06 reads it.
 
-**Done when,** on 60 held-out clips from the simple generator, with delays of up to ±60 ms and noise up to the level of the machine
+**Done when,** on 60 held-out clips from the simple generator, with delays of up to ±60 ms and noise up to the level of the machine. That generator ignores `delay_s` and `suppression_db`, so shift the sound and add the suppression in your own benchmark
 - The true mesh order is the strongest explanation of its own harmonics in at least 95% of clips, with half, double and off-by-one errors counted separately.
 - The delay is within 5 ms whenever you report one.
 - You report how often the hidden shaft is found, against turns filmed, tooth unevenness and noise. If it only works when the gears are unrealistically uneven, say so. That changes the plan.

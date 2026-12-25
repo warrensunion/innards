@@ -11,8 +11,9 @@ Clean synthetic sound flatters us. If the fake recordings are too kind, every sc
 - A ringing case with many damped modes, and a smooth hum from the changing stiffness of the mesh.
 - Rattle while the load is light enough for the teeth to separate.
 - Sound for every coupling: planetary sets, chains, clutch clicks, and silence from belts.
+  - Job 01's generator can already make every coupling in `src/innards/mechanism.py`, with play, uneven cranking and clutches that let the output run on. It calls you with the angle of every shaft, so use those and don't work the motion out again. Until you land, it can only pass on pairs of toothed gears.
 - The traps that fool tooth counting, each one adjustable: two contacts per tooth, alternating strong and weak teeth, eccentric gears, a case that rings at twice the mesh tone, and extra tones from rough machining.
-- The recording chain, obeying every `Recording` field: room, background noise, bumps, delay, a noise suppressor, automatic gain, a phone microphone's response, and real AAC encoding.
+- The recording chain, obeying every `Recording` field: room, background noise, bumps, delay, a noise suppressor, automatic gain, a phone microphone's response, and real AAC encoding. The simple version ignores `delay_s` and `suppression_db`, so job 01's generator adds the delay itself for now. Apply both yourself, and the lead will remove that workaround.
 
 No published recordings of hand-cranked plastic gears turned up, so mark every parameter as measured, taken from a paper, or guessed. Write a short list of recordings that would replace the guesses.
 
