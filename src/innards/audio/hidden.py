@@ -35,7 +35,11 @@ MOST_BEATS = PARTNERS[-1] // 2  # harmonics of it that make up any pattern that 
 
 @dataclass(frozen=True)
 class Rhythm:
-    """What the knocks of one mesh say about the wheel on its far side."""
+    """What the knocks of one mesh say about the wheel on its far side.
+
+    Only for choosing between tooth counts that the tones allow. The count the tones settle on their own scores about 0,
+    and counts they rule out can score higher.
+    """
 
     reference: str  # the visible shaft whose wheel is in the mesh
     teeth: int  # on that wheel, so the order of the tone
