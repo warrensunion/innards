@@ -1,6 +1,6 @@
 """Check the generator on many random machines, time it, and draw a contact sheet to look at. All of it is synthetic.
 
-    python benchmarks/generator.py sheet --seed 0          20 cases over all levels, to data/generator/sheet.png
+    python benchmarks/generator.py sheet --seed 0          20 cases over all levels, to data/generator/sheet-0.png
     python benchmarks/generator.py motion --seed 1100      200 cases: does every shaft follow the equations?
     python benchmarks/generator.py play --seed 1100        lost motion and coasting against sums done by hand
     python benchmarks/generator.py simple --seed 1100      how far the simple version strays on one and two meshes
@@ -33,17 +33,17 @@ DATA = Path(__file__).resolve().parents[1] / "data" / "generator"
 
 
 def sheet(seed: int, count: int) -> None:
-    """One frame of each clip, a third of the way in, with the parts circled where a person is said to have clicked."""
+    """One frame from the file of each clip, with the parts circled where a person is said to have clicked. The clips are
+    cut to 4 seconds, which is long enough for everything to be moving."""
     tiles = []
     for i in range(count):
         level = 1 + i * 5 // count
         m, shot, camera, recording = random_case(seed + i, level)
         folder = DATA / f"{seed + i:05d}-{level}"
         if not (folder / "truth.json").exists():
-            make_clip(m, folder, shot, camera, recording, seed + i)
+            make_clip(m, folder, replace(shot, seconds=4.0), camera, recording, seed + i)
         clip = Clip.open(folder)
-        third = shot.seconds / 3
-        frame = next(f for t, f in clip.frames() if t >= third).copy()
+        frame = next(f for t, f in clip.frames() if t >= 2.0).copy()
         for p in clip.info.parts:
             cv2.circle(frame, tuple(int(v) for v in p.centre), int(p.radius), (255, 0, 255), 1, cv2.LINE_AA)
         kinds = "+".join(getattr(c, "kind", type(c).__name__.lower()) for c in m.couplings)
@@ -54,8 +54,9 @@ def sheet(seed: int, count: int) -> None:
         print(f"{seed + i} level {level}: {kinds}, {shot.action}", flush=True)
     rows = [cv2.hconcat(tiles[i : i + 4]) for i in range(0, len(tiles), 4)]
     DATA.mkdir(parents=True, exist_ok=True)
-    cv2.imwrite(str(DATA / "sheet.png"), cv2.vconcat(rows)[:, :, ::-1])
-    print(DATA / "sheet.png")
+    path = DATA / f"sheet-{seed}.png"
+    cv2.imwrite(str(path), cv2.vconcat(rows)[:, :, ::-1])
+    print(path)
 
 
 def without_play(m: Mechanism) -> Mechanism:

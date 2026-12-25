@@ -280,8 +280,8 @@ def _outside(m: Mechanism, solids, meshing, fits: bool, axes: dict, rng) -> Layo
             outside[m.input] = float(np.clip(0.3 * size, 0.018, 0.06))
         elif axes[s.name] == axes[m.input]:  # one behind the other, like a salad spinner's bowl behind its handle
             round_ = True
-            reach = max(float(np.linalg.norm(np.maximum(abs(lo - crank.position), abs(hi - crank.position)))) * 0.75, 0.03)
-            centre, half = np.array(crank.position), np.full(2, max(np.abs([lo - crank.position, hi - crank.position]).max() * 1.0, reach))
+            corner = np.maximum(abs(lo - crank.position), abs(hi - crank.position))
+            centre, half = np.array(crank.position), np.full(2, max(corner.max(), 0.75 * np.hypot(*corner), 0.03))
             outside[s.name] = float(half[0] * rng.uniform(0.8, 0.95))
             outside[m.input] = float(outside[s.name] * rng.uniform(0.45, 0.62))
         elif abs(s.axis[2]) < 0.5:  # pointing out of the side of the case
@@ -294,7 +294,7 @@ def _outside(m: Mechanism, solids, meshing, fits: bool, axes: dict, rng) -> Layo
             outside[s.name] = apart * rng.uniform(0.32, 0.42) if not sweeps_over else apart * rng.uniform(0.5, 0.7)
             outside[m.input] = apart * rng.uniform(0.42, 0.55) if not sweeps_over else max(apart * rng.uniform(0.75, 1.1), 0.02)
     outside.setdefault(m.input, 0.4 * size)
-    if round_:
+    if round_:  # a circle has to go round the corners as well
         half = np.full(2, max(half[0], max(np.linalg.norm(e - centre) + s.radius for s in inside for e in (s.start, s.end)) + 0.002))
     slots = max(s.slot for s in solids) + 2
     lying = [s.radius for s in inside if s.slot % 2 and np.any(s.start != s.end)]
