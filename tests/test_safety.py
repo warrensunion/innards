@@ -2,6 +2,7 @@
 
 import http.client
 import json
+import time
 import threading
 from pathlib import Path
 
@@ -157,42 +158,99 @@ def boxes(raw: bytes, at: int, end: int, path: tuple[bytes, ...]):
         at += size
 
 
-@pytest.fixture
-def sound_tables(tmp_path):
-    """Overwrite the sound track's tables, past each one's size, name and version, without FFmpeg ever opening it."""
-    monster = film(tmp_path / "clip.mp4")
-
-    def write(**values: list[int]):
-        raw = bytearray(monster.read_bytes())
-        for name, numbers in values.items():
-            way = (b"moov", b"trak", b"mdia", b"minf", b"stbl", name.encode())
-            at = list(boxes(raw, 0, len(raw), way))[1] + 12
-            data = b"".join(n.to_bytes(4, "big") for n in numbers)
-            raw[at : at + len(data)] = data
-        monster.write_bytes(raw)
-        return clip(tmp_path)
-
-    return write
+SOUND = (b"moov", b"trak", b"mdia", b"minf", b"stbl")
+MANY = 100_000_000
 
 
-@pytest.mark.parametrize(
-    "tables",
-    [
-        {"stsz": [1, 100_000_000], "stts": [1, 100_000_000], "stsc": [1, 1, 100_000_000, 1]},
-        {"stsz": [1, 2**32 - 1]},
-        {"stts": [1, 100_000_000]},
-        {"stts": [2**31]},
-        {"stsc": [2**28]},
-        {"stco": [2**30]},
-    ],
-)
-def test_a_tiny_file_that_claims_millions_of_samples(sound_tables, monkeypatch, tables):
+def words(*numbers: int) -> bytes:
+    return b"".join(n.to_bytes(4, "big") for n in numbers)
+
+
+def box(name: bytes, *numbers: int, size: int | None = None) -> bytes:
+    """A box holding a version and then some numbers. It can lie about its size."""
+    body = words(0, *numbers)
+    return words(len(body) + 8 if size is None else size) + name + body
+
+
+def put(raw: bytes, way: tuple[bytes, ...], new: bytes, instead_of: bytes | None = None) -> bytes:
+    """Add a box at the end of a nested one in the sound track, or in place of one there, and grow every parent."""
+    raw, start, end = bytearray(raw), 0, len(raw)
+    parents = []
+    for name in way:
+        parents.append(list(boxes(raw, start, end, (name,)))[-1])
+        start, end = parents[-1] + 8, parents[-1] + int.from_bytes(raw[parents[-1] :][:4], "big")
+    old = b""
+    if instead_of:
+        end = next(boxes(raw, start, end, (instead_of,)))
+        old = raw[end : end + int.from_bytes(raw[end : end + 4], "big")]
+    for at in parents:
+        raw[at : at + 4] = words(int.from_bytes(raw[at : at + 4], "big") + len(new) - len(old))
+    return bytes(raw[:end] + new + raw[end + len(old) :])
+
+
+ONE_TICK = box(b"stts", 1, 1000, 1)  # sound with a sample per tick, which FFmpeg counts by chunk
+TRAK = b"trak" + words(0) + b"stbl" + box(b"stsz", 1, MANY) + box(b"stts", 1, MANY, 2)
+ATTACKS = {
+    "fixed-size samples": lambda raw: put(raw, SOUND, box(b"stsz", 1, MANY), b"stsz"),
+    "a long run of samples": lambda raw: put(raw, SOUND, box(b"stts", 1, MANY, 2), b"stts"),
+    "huge chunks": lambda raw: put(put(raw, SOUND, ONE_TICK, b"stts"), SOUND, box(b"stsc", 1, 1, 2**31, 1), b"stsc"),
+    "huge chunks that turn out to be video": lambda raw: put(
+        put(put(raw, SOUND, ONE_TICK, b"stts"), SOUND, box(b"stsz", 1, MANY), b"stsz"),
+        SOUND[:4],
+        words(33) + b"hdlr" + words(0, 0) + b"vide" + bytes(13),
+    ),
+    **{
+        f"{name.decode()} claims more than it holds": lambda raw, name=name: put(raw, SOUND, box(name, MANY, 1), old)
+        for name, old in ((b"stts", b"stts"), (b"stsc", b"stsc"), (b"stco", b"stco"), (b"stss", None), (b"stps", None), (b"ctts", None))
+    },
+    "sbgp claims more than it holds": lambda raw: put(raw, SOUND, words(28) + b"sbgp" + words(0) + b"rap " + words(MANY, 1, 1)),
+    "a second table": lambda raw: put(raw, SOUND, box(b"stsz", 1, MANY)),
+    "a table outside the sample tables": lambda raw: put(raw, SOUND[:2], box(b"stsz", 1, MANY)),
+    "a table inside the notes": lambda raw: put(raw, SOUND[:1], words(36) + b"udta" + box(b"stsz", 1, MANY)),
+    "a table with a 64-bit size": lambda raw: put(raw, SOUND, words(1) + b"stsz" + words(0, 28, 0, 1, MANY), b"stsz"),
+    "a table that runs to the end": lambda raw: put(raw, SOUND, box(b"stsz", 1, MANY, size=0), b"stsz"),
+    "a size that spells another table": lambda raw: put(raw, SOUND, b"\0stsstsz" + words(0, 1, MANY) + bytes(0x737473 - 20), b"stsz"),
+    "a track after the end": lambda raw: raw + words(2**31) + TRAK,
+    "a track after a thousand boxes": lambda raw: raw + (words(8) + b"free") * 1000 + words(len(TRAK) + 4) + TRAK,
+    "a header inside free space": lambda raw: raw + words(8 + 108 + len(TRAK) + 4) + b"free" + words(108) + b"mvhd" + bytes(100) + words(len(TRAK) + 4) + TRAK,
+    "a second header": lambda raw: raw + words(len(TRAK) + 12) + b"moov" + words(len(TRAK) + 4) + TRAK,
+}
+
+
+@pytest.mark.parametrize("attack", ATTACKS)
+def test_a_tiny_file_that_claims_millions_of_samples(tmp_path, monkeypatch, attack):
     """FFmpeg makes room for every sample a header claims while it opens the file, so it must never get to open this."""
-    c = sound_tables(**tables)
+    path = film(tmp_path / "clip.mov")
+    path.write_bytes(ATTACKS[attack](path.read_bytes()))
+    c = clip(tmp_path)
     monkeypatch.setattr(media.av, "open", lambda *_, **__: pytest.fail("the file reached FFmpeg"))
+    started = time.perf_counter()
     for read in (lambda: watch(c), c.sound):
         with pytest.raises(ClipError, match="phone"):
             read()
+    assert time.perf_counter() - started < 5
+
+
+def test_a_header_made_of_a_million_boxes_is_refused_quickly(tmp_path, monkeypatch):
+    path = film(tmp_path / "clip.mov")
+    path.write_bytes(put(path.read_bytes(), SOUND, (words(8) + b"abcd") * 1_000_000))
+    monkeypatch.setattr(media.av, "open", lambda *_, **__: pytest.fail("the file reached FFmpeg"))
+    started = time.perf_counter()
+    with pytest.raises(ClipError, match="phone"):
+        clip(tmp_path).sound()
+    assert time.perf_counter() - started < 5
+
+
+def test_three_minutes_of_uncompressed_sound(tmp_path):
+    """One claimed sample per tick looks like millions, but FFmpeg reads such sound by the chunk."""
+    with av.open(str(tmp_path / "clip.mov"), "w") as f:
+        voice = f.add_stream("pcm_s16le", rate=48_000, layout="mono")
+        for i in range(180):
+            chunk = av.AudioFrame.from_ndarray(np.zeros((1, 48_000), np.int16), format="s16", layout="mono")
+            chunk.sample_rate, chunk.pts = 48_000, i * 48_000
+            f.mux(voice.encode(chunk))
+        f.mux(voice.encode(None))
+    assert len(clip(tmp_path).sound().samples) == 180 * 48_000
 
 
 def test_a_video_in_pieces_could_hide_its_tables(tmp_path):

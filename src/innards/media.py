@@ -4,20 +4,19 @@ A clip is a file from a stranger. It can claim any length, hold pictures that fi
 sends the decoder off to read other files. So the format and the codecs are named and not guessed, only this one file
 can be read, and what comes out is counted while it comes out, because a header can say anything.
 
-Opening alone can be an attack: 3 KB can claim a hundred million samples, and FFmpeg makes room for all of them. So the
-header's tables are read here first, and FFmpeg never sees a file that claims more than a phone could record.
+Opening alone can be an attack, so mp4.py reads the header before FFmpeg does.
 """
 
 from __future__ import annotations
 
-import re
 import time
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Iterator
 
 import av
-import numpy as np
+
+from .mp4 import CutShort, Strange, check_header
 
 MAX_BYTES = 2_000_000_000
 MAX_SECONDS = 600  # as stored in the file, so stretched slow motion counts at its stretched length
@@ -26,8 +25,6 @@ MAX_PIXELS = 4096 * 2304  # 4K, either way up
 MAX_SOUND_RATE = 96_000
 MAX_CHANNELS = 16
 MAX_DECODE_SECONDS = 900
-MAX_HEADER_BYTES = 32_000_000
-MAX_SAMPLES = 10_000_000  # claimed by all tables together; FFmpeg uses about 36 bytes for each
 
 VIDEO_CODECS = ("h264", "hevc")
 SOUND_CODECS = ("aac", "alac", "opus", "pcm_s16le", "pcm_s16be", "pcm_s24le")
@@ -102,56 +99,12 @@ def _check_file(path: Path) -> None:
     size = path.stat().st_size
     if size > MAX_BYTES:
         raise ClipError(f"This file is too big ({size / 1e9:.1f} GB, at most {MAX_BYTES / 1e9:.0f} GB). Film a shorter clip, or in 1080p.")
-    kinds, header, at = [], b"", 0
-    with path.open("rb") as f:
-        while at < size and len(kinds) < 1000:
-            f.seek(at)
-            head = f.read(16)
-            length, kind = int.from_bytes(head[:4], "big"), head[4:8]
-            if not kinds and kind not in (b"ftyp", b"moov", b"mdat", b"wide", b"free", b"skip"):
-                raise ClipError(NOT_FROM_A_PHONE)
-            length = {0: size - at, 1: int.from_bytes(head[8:], "big")}.get(length, length)
-            if length < 8 or at + length > size:
-                if b"moov" in kinds and b"mdat" in kinds:
-                    break  # some apps leave a few bytes of their own at the end
-                raise ClipError(DAMAGED)
-            kinds.append(kind)
-            if kind not in (b"mdat", b"free", b"skip", b"wide"):  # FFmpeg looks inside everything else
-                if len(header) + length > MAX_HEADER_BYTES:
-                    raise ClipError(NOT_FROM_A_PHONE)
-                f.seek(at)
-                header += f.read(length)
-            at += length
-    if b"moov" not in kinds or b"mdat" not in kinds:
-        raise ClipError(DAMAGED)
-    _check_tables(header)
-
-
-# Tables in an MP4 header, and the bytes each entry takes. Their names are searched for and not reached box by box,
-# because FFmpeg finds them wherever they are nested.
-_TABLES = {b"stts": 8, b"ctts": 8, b"stsc": 12, b"stco": 4, b"co64": 8, b"stss": 4, b"elst": 12}
-
-
-def _check_tables(header: bytes) -> None:
-    number = lambda at: int.from_bytes(header[at : at + 4], "big")
-    samples, edits = 0, 1
-    for found in re.finditer(rb"stsz|stz2|moof|cmov|" + b"|".join(_TABLES), header):
-        name, start = found[0], found.end() + 4  # past the version
-        end = found.start() - 4 + number(found.start() - 4)
-        if name in (b"moof", b"cmov"):  # a file in pieces, or a packed header, could hide more tables
-            raise ClipError(NOT_FROM_A_PHONE)
-        if name in (b"stsz", b"stz2"):
-            samples += number(start + 4)
-            continue
-        entries = number(start)
-        if start + 4 + entries * _TABLES[name] > min(end, len(header)):
-            raise ClipError(DAMAGED)
-        if name == b"elst":
-            edits = max(edits, entries)
-        elif name in (b"stts", b"ctts"):  # runs of samples: how many, and how long each lasts
-            samples += int(np.frombuffer(header, ">u4", 2 * entries, start + 4)[::2].sum(dtype=np.uint64))
-    if samples * edits > MAX_SAMPLES:
-        raise ClipError(NOT_FROM_A_PHONE)
+    try:
+        check_header(path)
+    except CutShort as e:
+        raise ClipError(DAMAGED) from e
+    except Strange as e:
+        raise ClipError(NOT_FROM_A_PHONE) from e
 
 
 def _check_header(f: av.container.InputContainer) -> None:
