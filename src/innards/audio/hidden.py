@@ -5,7 +5,7 @@ every turn of the visible wheel and, separately, every turn of the hidden one: a
 each knock is measured, and each tooth count the hidden wheel could have is asked how much of the strengths it explains.
 
 Things that repeat without any hidden unevenness have to go first, or they look like an answer:
-- the visible shafts' own turns;
+- the visible shafts' own turns, whose uneven teeth are heard in both meshes;
 - the other mesh. Its knocks fall between these ones at places that repeat as well, even if every tooth is perfect. If
   the two tooth counts on the hidden shaft share no factor, those places repeat exactly as an uneven wheel would, so the
   whole pattern has to go, and such a wheel can't be heard this way. The tones alone settle its tooth count.
@@ -30,7 +30,7 @@ SPREAD = 0.5
 UNHEARD = 0.3  # chance that a hidden wheel leaves no trace even so
 SHARES = (0.0, 0.003, 0.01, 0.03, 0.1, 0.3, 1.0, 3.0)  # sizes of a pattern tried, against the noise
 BEATS = 5  # cycles per knock up to which another tone's harmonics leak in strongly, and rise and fall with the hand
-MOST_BEATS = PARTNERS[-1] // 2  # harmonics of it that make up any pattern that comes round within a wheel
+MOST_BEATS = PARTNERS[-1] // 2  # harmonics that make up any pattern that comes round within a hidden wheel's teeth
 
 
 @dataclass(frozen=True)
@@ -105,7 +105,7 @@ def rhythm(knock: np.ndarray, shafts: list[tuple[np.ndarray, int | None]], other
             near.append(_places(np.arange(len(knock)), teeth))
         else:
             per_turn = len(knock) / abs(turns[-1] - turns[0])
-            far.append(_waves(turns, int(np.clip(per_turn / 2, 1, 60))))
+            far.append(_waves(turns, int(np.clip(per_turn / 2, MOST_BEATS, 60))))
     kinds = [np.column_stack(x) for x in (near, far, faint) if x]
     scale = float(np.std(knock))
     y, white = knock / scale, None

@@ -147,6 +147,15 @@ def machine_with(rng: np.random.Generator, fits) -> Mechanism:
             return m
 
 
+class OnlyVisible(float):
+    """Unevenness for the visible wheels of a two-stage train, with perfect hidden ones. The generator has one number for
+    all wheels and asks for it once per wheel: crank, hidden, hidden, output."""
+
+    def __mul__(self, noise):
+        self.asked = getattr(self, "asked", 0) + 1
+        return float(self) * noise * (self.asked in (1, 4))
+
+
 # Ways a phone can spoil the sound
 
 
@@ -305,14 +314,15 @@ def _lead(score: dict, true: tuple[int, int]) -> float:
 
 
 def hidden(job: tuple[int, float, float, float]) -> dict:
-    """job: seed, crank turns filmed, unevenness of the teeth, noise in dB. A negative seed is a machine with one mesh."""
+    """job: seed, crank turns filmed, unevenness of the teeth, noise in dB. A negative seed is a machine with one mesh, and a
+    negative unevenness is for the visible wheels only."""
     seed, turns, unevenness, noise = job
     rng = np.random.default_rng(abs(seed))
     # Only machines whose tones leave a choice. In the others the tones settle the hidden wheels, and their rhythm can't be
     # told from the two meshes knocking together.
     m = machine_with(rng, lambda m: len(m.couplings) == 1 if seed < 0 else len(m.couplings) == 2 and len(tie(m)) > 1)
     speed = usual_speed(m)
-    s = quick(abs(seed), Shot(seconds=turns / speed, crank_hz=speed), m, unevenness=unevenness, noise_db=noise)
+    s = quick(abs(seed), Shot(seconds=turns / speed, crank_hz=speed), m, unevenness=OnlyVisible(-unevenness) if unevenness < 0 else unevenness, noise_db=noise)
     h = hear(s.clip, s.evidence)
     out = {"seed": seed, "turns": turns, "unevenness": unevenness, "noise": noise}
     if seed < 0:
@@ -436,10 +446,11 @@ def main() -> None:
         show_whole(run(partial(whole, crank_hz=5.0 if args.what == "fast" else None), list(seeds), args.workers, args.save))
     elif args.what == "hidden":
         sweep = [(t, u, n) for t in (6, 12, 24, 48) for u in (0.25, 0.1, 0.03, 0.0) for n in (-20.0, 0.0)]
+        sweep += [(t, -0.25, -20.0) for t in (12, 48)]
         rows = run(hidden, [(s, *x) for x in sweep for s in seeds] + [(-s, t, u, -20.0) for t in (12, 48) for u in (0.25, 0.0) for s in seeds], args.workers, args.save)
         for x in sweep:
             some = [r for r in rows if r["seed"] >= 0 and (r["turns"], r["unevenness"], r["noise"]) == x]
-            show_wheels(f"{x[0]:2d} turns, {x[1]:4.0%} uneven, noise {x[2]:3.0f} dB", some)
+            show_wheels(f"{x[0]:2d} turns, {abs(x[1]):4.0%} uneven{', visible wheels only' * (x[1] < 0)}, noise {x[2]:3.0f} dB", some)
         for t in (12, 48):
             for u in (0.25, 0.0):
                 odds = [o for r in rows if r["seed"] < 0 and (r["turns"], r["unevenness"]) == (t, u) for o in r["odds"]]

@@ -117,6 +117,13 @@ def test_a_long_clip_of_perfect_teeth_still_says_nothing():
     assert all(r.log_odds.max() < bench.SURE for r in h.rhythms)
 
 
+def test_uneven_visible_wheels_are_not_blamed_on_a_hidden_one():
+    """Here 27 knocks of the second mesh are two turns of the crank, so the crank's own teeth once looked like 27 hidden ones."""
+    s = bench.filmed(106, None)
+    h = hear(s.clip, s.evidence)
+    assert bench._wheels(s, h)["lead"] > -bench.TOLD_APART
+
+
 def test_slow_clicks_are_counted():
     s = bench.quick(9, Shot("crank_slow", seconds=15, crank_hz=0.33), one_mesh(24, 18), **QUIET)
     clicks = {c.reference: c for c in hear(s.clip, s.evidence).clicks}
