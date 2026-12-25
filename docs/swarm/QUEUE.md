@@ -6,6 +6,11 @@ Kept by the lead session. At most two jobs run at once. A job starts only with 4
 
 Started at 4:25pm on December 24.
 
+**Paused at 10:55am on December 25,** because all projects together had used 85% of the plan's 5-hour limit. It resets at 12:40pm. Where things stand:
+- **04 (audio):** its review found a serious bug, a normal tone passing for a hidden wheel. It's being fixed. It still has to freeze its code and read its unseen clips.
+- **02 (sound):** its review found the sound correct. It's adding tests for three faults they missed. One measurement still waits for the heavy-job lock.
+- **Next:** land 04 and 02, then start 05 and 03.
+
 **Landed**
 - **01, clips of every kind of machine,** filmed with a hand, play, friction and a phone's flaws. `.venv\Scripts\python benchmarks\generator.py sheet` draws 20 of them. The pipeline still uses the simple clips until job 03's tracker is in. One flaw is left: the size of the hung weight still says a lot about the hidden parts. [Results](results/01-generator.md).
 - **13, limits on clips and the viewer.** The worst file we know of now costs about 100 MB of memory. [Results](results/13-safety.md).
