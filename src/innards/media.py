@@ -15,6 +15,8 @@ from pathlib import Path
 from typing import Iterator
 
 import av
+import cv2
+import numpy as np
 
 from .mp4 import CutShort, Strange, check_header
 
@@ -39,6 +41,7 @@ _OPTIONS = {
 NOT_FROM_A_PHONE = "This isn't a video from a phone. Use the phone's original MP4 or MOV file."
 DAMAGED = "This file is cut short or damaged. Copy it from the phone again."
 UNREADABLE = "Part of this clip can't be read. Copy it from the phone again. If it's larger than 4K, film it in 4K or less."
+LOCKED = "This clip's file can't be read. Another program may still be using it, or copying it. Wait for that or close it, and try again."
 TOO_SLOW = "Reading this clip took too long, so I stopped. Film a shorter clip, or in 1080p."
 
 
@@ -79,12 +82,39 @@ def video_frames(f: av.container.InputContainer) -> Iterator[av.VideoFrame]:
         yield frame
 
 
+def turned(frame: av.VideoFrame) -> tuple[bool, bool, bool]:
+    """How a player shows this frame: swap rows with columns, then flip left to right, then flip top to bottom.
+
+    Phones store an upright film lying on its side, and note in the file how to turn it. The camera reads the stored rows
+    one after another. So when the first is True, what a player shows was read column by column, and backwards if the
+    second is True too. Otherwise it was read row by row, and backwards if the third is True.
+    """
+    note = frame.side_data.get("DISPLAYMATRIX")
+    if note is None:
+        return False, False, False
+    a, b, _, c, d = np.frombuffer(bytes(note), np.int32)[:5].tolist()  # stored (x, y) is shown at (ax + cy, bx + dy)
+    swap = abs(b) + abs(c) > abs(a) + abs(d)
+    return swap, (c if swap else a) < 0, (b if swap else d) < 0
+
+
+def upright(frame: av.VideoFrame, format: str, way: tuple[bool, bool, bool]) -> np.ndarray:
+    """The picture the way a player shows it. `way` is what `turned` says about the film's first frame."""
+    image = frame.to_ndarray(format=format)
+    swap, across, down = way
+    if swap:
+        image = cv2.transpose(image)
+    if across or down:
+        image = cv2.flip(image, -1 if across and down else 1 if across else 0)
+    return image
+
+
 def sound_frames(f: av.container.InputContainer) -> Iterator[av.AudioFrame]:
     if not f.streams.audio:
         raise ClipError("This clip has no sound. Film it again with the microphone on.")
-    stream = f.streams.audio[0]
-    if stream.cctx is None or stream.cctx.name not in SOUND_CODECS:
+    readable = [s for s in f.streams.audio if s.cctx is not None and s.cctx.name in SOUND_CODECS]
+    if not readable:
         raise ClipError("I can't read this clip's kind of sound. Use the phone's original file.")
+    stream = readable[0]
     if not 0 < stream.cctx.rate <= MAX_SOUND_RATE or not 0 < stream.cctx.channels <= MAX_CHANNELS:
         raise ClipError("This clip's sound isn't something a phone records. Use the phone's original file.")
     _check_header(f)
@@ -96,11 +126,13 @@ def sound_frames(f: av.container.InputContainer) -> Iterator[av.AudioFrame]:
 
 
 def _check_file(path: Path) -> None:
-    size = path.stat().st_size
-    if size > MAX_BYTES:
-        raise ClipError(f"This file is too big ({size / 1e9:.1f} GB, at most {MAX_BYTES / 1e9:.0f} GB). Film a shorter clip, or in 1080p.")
     try:
+        size = path.stat().st_size
+        if size > MAX_BYTES:
+            raise ClipError(f"This file is too big ({size / 1e9:.1f} GB, at most {MAX_BYTES / 1e9:.0f} GB). Film a shorter clip, or in 1080p.")
         check_header(path)
+    except OSError as e:
+        raise ClipError(LOCKED) from e
     except CutShort as e:
         raise ClipError(DAMAGED) from e
     except Strange as e:

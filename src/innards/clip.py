@@ -19,7 +19,7 @@ from typing import Iterable, Iterator, Literal, get_args
 import av
 import numpy as np
 
-from .media import ClipError, open_media, sound_frames, video_frames
+from .media import ClipError, open_media, sound_frames, turned, upright, video_frames
 
 MAX_INFO_BYTES = 64_000
 
@@ -28,12 +28,13 @@ Action = Literal["crank_steady", "crank_slow", "reverse", "coast", "hold_output"
 
 @dataclass(frozen=True)
 class VisiblePart:
-    """A moving part someone can point at in the first frame. Coordinates are pixels, x right, y down."""
+    """A moving part someone can point at in the first frame, the way up a player shows it. Pixels, x right, y down."""
 
     name: str  # the shaft it is fixed to, such as "crank" or "output"
     centre: tuple[float, float]
     radius: float
     kind: Literal["rotation", "slide"] = "rotation"
+    tip: tuple[float, float] | None = None  # a spot on it away from the centre, such as the end of the crank's arm
 
 
 @dataclass(frozen=True)
@@ -45,7 +46,7 @@ class ClipInfo:
     use: Literal["fit", "score"] = "fit"  # a "score" clip must never reach inference
     slow_motion: float = 1.0  # file seconds per real second for the picture: 8 for 240 fps stored as 30, 1 for real time
     slow_audio: float = 1.0  # the same for the sound; phones differ on whether they stretch it too
-    readout_s: float = 0.0  # rolling shutter: seconds between reading the first and last row of a frame
+    readout_s: float | None = None  # rolling shutter: seconds from reading a frame's first row to its last, if known
     weight_kg: float | None = None  # hang_weight clips: the mass, and the radius it hangs at
     weight_radius_m: float | None = None
     notes: str = ""
@@ -84,12 +85,14 @@ class Clip:
         raise ClipError(f"There is no clip.mp4 or clip.mov in {self.folder}.")
 
     def frames(self, gray: bool = False) -> Iterator[tuple[float, np.ndarray]]:
-        """(time, image) for each frame, one at a time so long clips don't fill memory. RGB unless gray."""
+        """(time, image) for each frame, the way up a player shows it. One at a time, so long clips don't fill memory.
+        RGB unless gray."""
         with open_media(self.media) as f:
             first = None
             for frame in video_frames(f):
-                first = frame.time if first is None else first
-                yield (frame.time - first) / self.info.slow_motion, frame.to_ndarray(format="gray" if gray else "rgb24")
+                if first is None:
+                    first, way = frame.time, turned(frame)  # for the whole film, because some note it only once
+                yield (frame.time - first) / self.info.slow_motion, upright(frame, "gray" if gray else "rgb24", way)
 
     def sound(self) -> Sound:
         with open_media(self.media) as f:
@@ -138,7 +141,7 @@ def read_info(path: Path) -> ClipInfo:
         "use": lambda v: v in ("fit", "score"),
         "slow_motion": lambda v: _number(v, 0.1, 100),
         "slow_audio": lambda v: _number(v, 0.1, 100),
-        "readout_s": lambda v: _number(v, 0, 0.1),
+        "readout_s": lambda v: v is None or _number(v, 0, 0.1),
         "weight_kg": lambda v: v is None or _number(v, 0, 100),
         "weight_radius_m": lambda v: v is None or _number(v, 0, 5),
         "notes": lambda v: _text(v, 10_000),
@@ -157,9 +160,10 @@ def _part(raw) -> VisiblePart:
         "centre": lambda v: isinstance(v, list) and len(v) == 2 and all(_number(x, -10_000, 10_000) for x in v),
         "radius": lambda v: _number(v, 1, 10_000),
         "kind": lambda v: v in ("rotation", "slide"),
+        "tip": lambda v: v is None or (checks["centre"](v) and v != raw["centre"]),
     }
     _check("clip.json, parts", raw, checks)
-    return VisiblePart(**{**raw, "centre": tuple(raw["centre"])})
+    return VisiblePart(**{**raw, "centre": tuple(raw["centre"]), "tip": tuple(raw["tip"]) if raw.get("tip") else None})
 
 
 def _fields(where: str, raw, kind: type) -> dict:

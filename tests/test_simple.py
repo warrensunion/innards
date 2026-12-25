@@ -1,14 +1,21 @@
 """The simple stages on made-up inputs: no video, so these run in seconds. test_pipeline.py covers the real thing."""
 
+from dataclasses import replace
+
+import mujoco
 import numpy as np
 import pytest
 
+from innards import stages
 from innards.evidence import AngleTrack, Evidence, OrderSpectrum
-from innards.mechanism import Mechanism
-from innards.pipeline import infer
+from innards.mechanism import Mechanism, Mesh, Shaft
+from innards.media import ClipError
+from innards.inference import infer
 from innards.simple.advise import advise
 from innards.simple.dynamics import measure_dynamics
 from innards.simple.generate import one_mesh, simulate, two_mesh
+from innards.simple.mjcf import to_mjcf
+from innards.simple.search import combined_ratio, measure_ratio
 from innards.simple.twin import build
 
 DRIFT = np.radians(0.5)
@@ -29,10 +36,13 @@ def heard(m: Mechanism, reference: str = "output", turns: float = 50, clutter: f
     return OrderSpectrum(reference, orders, level, 1 / turns)
 
 
-def steady(m: Mechanism) -> Evidence:
+def steady(m: Mechanism, name: str = "made-up", late: float = 0.0) -> Evidence:
+    """late: how far the output lags, in radians, because play was taken up during the clip."""
     t = np.arange(480) / 60
-    tracks = [AngleTrack(p, t, 9 * t * m.speeds()[p], np.full(480, 1e-3), DRIFT) for p in ("crank", "output")]
-    return Evidence("made-up", "crank_steady", tuple(tracks), (heard(m),))
+    angle = {p: 9 * t * m.speeds()[p] for p in ("crank", "output")}
+    angle["output"] = angle["output"] - np.sign(m.speeds()["output"]) * late * (t > t[-1] / 2)
+    tracks = [AngleTrack(p, t, angle[p], np.full(480, 1e-3), DRIFT) for p in angle]
+    return Evidence(name, "crank_steady", tuple(tracks), (heard(m),))
 
 
 @pytest.mark.parametrize("a, b", [(45, 15), (30, 10), (60, 20), (17, 41), (24, 24)])
@@ -50,6 +60,44 @@ def test_two_stage_train_leaves_exactly_seven_that_no_one_could_tell_apart():
     assert pairs == {(4 * k, 9 * k) for k in range(2, 9)}  # the hidden shaft's scale is free
     total = sum(h.probability for h in p.hypotheses) + p.none_of_these + p.dropped
     assert total == pytest.approx(1)
+
+
+@pytest.mark.parametrize("other", [one_mesh(60, 20), one_mesh(44, 16), two_mesh(48, 16, 36, 12)])
+@pytest.mark.parametrize("order", [1, -1])
+def test_clips_that_contradict_each_other_are_refused(other, order):
+    """Averaging a bike's ratio over two of its gears gave 95% to a pair of gears that isn't on it."""
+    clips = [steady(one_mesh(45, 16), "low"), steady(one_mesh(45, 16), "low again"), steady(other, "high")]
+    for stage in (stages.candidates, infer):
+        with pytest.raises(ClipError, match="one gear.*low.*high|one gear.*high.*low"):
+            stage(clips[::order])
+
+
+def test_too_many_trains_from_clips_that_disagree_a_little_says_to_leave_one_out():
+    train = two_mesh(20, 30, 15, 30)
+    with pytest.raises(ClipError, match="leave out"):
+        infer([steady(train), steady(train, late=np.radians(6))])
+
+
+def test_the_ratio_uses_the_error_over_the_whole_clip_when_both_parts_give_it():
+    e = steady(one_mesh(45, 15))
+    turned = np.ptp(e.track("crank").angle)
+    crank, output = (replace(e.track(p), end_to_end=x) for p, x in (("crank", 0.01), ("output", 0.04)))
+    assert measure_ratio(crank, output)[1] == pytest.approx(np.hypot(0.04, 3 * 0.01) / turned)
+    assert measure_ratio(e.track("crank"), output) == measure_ratio(*e.tracks)  # one alone isn't enough
+
+
+def test_play_taken_up_in_one_clip_is_not_a_contradiction():
+    p = infer([steady(one_mesh(45, 15)), steady(one_mesh(45, 15), late=np.radians(26))])  # as loose as machines get
+    assert (p.best.mechanism.couplings[0].teeth_a, p.best.mechanism.couplings[0].teeth_b) == (45, 15)
+
+
+def test_clips_that_disagree_a_little_make_the_ratio_less_certain():
+    alone, loose = steady(one_mesh(45, 15)), steady(one_mesh(45, 15), late=np.radians(26))
+    ratio, sigma = combined_ratio([alone, loose])
+    apart = abs(combined_ratio([alone])[0] - combined_ratio([loose])[0])
+    assert sigma == pytest.approx(apart / 2, rel=0.05)
+    agreed = combined_ratio([alone, alone])
+    assert agreed == pytest.approx((-3, combined_ratio([alone])[1] / np.sqrt(2)))  # and no surer than before when they agree
 
 
 def test_silence_leaves_the_tooth_count_open():
@@ -99,6 +147,15 @@ def test_twin_file_says_what_is_assumed(tmp_path):
     assert "friction" in twin["assumed"] and (tmp_path / "twin.xml").exists()
 
 
+@pytest.mark.parametrize("teeth, ring", [((50, 14), "crank"), ((14, 50), "output")])
+def test_the_larger_gear_of_an_internal_pair_is_the_ring(teeth, ring):
+    from innards.mechanism import Mesh
+    from innards.simple.twin import _gears
+
+    m = replace(one_mesh(8, 8), couplings=(Mesh("crank", "output", *teeth, "internal"),), module=0.0015)
+    assert [g["shaft"] for g in _gears(m) if g["internal"]] == [ring]
+
+
 def test_uneven_teeth_do_not_halve_the_count():
     """Every other tooth a bit louder puts faint lines half way between the real ones."""
     e = steady(one_mesh(60, 20))
@@ -109,3 +166,34 @@ def test_uneven_teeth_do_not_halve_the_count():
     p = infer([Evidence("uneven", "crank_steady", e.tracks, (OrderSpectrum("output", s.orders, level, s.resolution),))])
     assert p.best.mechanism.couplings[0].teeth_b == 20
     assert p.best.probability > 0.8
+
+
+@pytest.mark.parametrize("kind", ["external", "internal"])
+def test_a_twin_turns_all_the_way_round(kind):
+    """The gears inside a ring gear touch it all round, and MuJoCo took that for a jam."""
+    small, ring = 14, 50
+    m = Mechanism((Shaft("crank", True), Shaft("output", True)), (Mesh("crank", "output", small, ring, kind),))
+    model = mujoco.MjModel.from_xml_string(to_mjcf(m))
+    data = mujoco.MjData(model)
+    data.ctrl[0] = 2 * np.pi  # one turn a second
+    while data.time < 1.5:
+        mujoco.mj_step(model, data)
+        assert data.ncon == 0
+    crank, output = data.joint("crank").qpos[0], data.joint("output").qpos[0]
+    assert crank > 2 * np.pi
+    assert output / crank == pytest.approx(m.couplings[0].ratio, rel=0.01)
+
+
+def test_a_crank_that_is_let_go_runs_on():
+    """The hand has an actuator group of its own, so switching it off leaves a clutch working."""
+    model = mujoco.MjModel.from_xml_string(to_mjcf(one_mesh(45, 15)))
+    data = mujoco.MjData(model)
+    hand = model.actuator("hand").id
+    data.ctrl[hand] = 6.0
+    mujoco.mj_step(model, data, 1000)
+    data.ctrl[hand] = 0.0
+    group = int(model.actuator_group[hand])
+    model.opt.disableactuator = 1 << group
+    mujoco.mj_step(model, data, 200)
+    assert group != 0  # where MuJoCo puts every actuator that doesn't say
+    assert data.joint("crank").qvel[0] > 3

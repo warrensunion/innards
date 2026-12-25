@@ -1,8 +1,8 @@
 # Status
 
-December 23, 2026
+December 25, 2026
 
-The whole pipeline works from end to end on synthetic clips: it reads a video file with sound, finds the hidden tooth counts, and builds a MuJoCo twin you can crank in the browser. Each stage is in its simplest form. **Nothing has been tried on a real machine or a real phone clip yet.**
+The whole pipeline works from end to end on synthetic clips: it reads a video file with sound, finds the hidden tooth counts, and builds a MuJoCo twin you can crank in the browser. Each stage the pipeline uses is still in its simplest form. **Nothing has been tried on a real machine or a real phone clip yet.**
 
 ## See it
 
@@ -26,6 +26,22 @@ This hides two pairs of gears. Seven gear sets explain that clip equally well, s
 
 This reopens the newest run.
 
+```powershell
+.venv\Scripts\python benchmarks\generator.py sheet
+```
+
+This draws 20 of the new synthetic machines, from easy to nasty: planetary sets, chains, clutches and linkages, filmed with a hand, shake and tilt. The pipeline can't follow these yet, so it still practises on the simple clips.
+
+## New since December 23
+
+- **Clips of every kind of machine** ([job 01](swarm/results/01-generator.md)). They replace the simple ones once job 03 can follow a part behind a hand.
+- **Clear messages for clips it can't use.** It says what's wrong and what to film, where it used to crash or make up an answer. It also refuses to write results into a folder that holds a clip.
+- **Clips it shouldn't combine are refused:** the same video twice, or clips that contradict each other, such as a bike filmed in two gears. Both made it far too sure.
+- **Films that a phone stored on their side, upside down or mirrored** are read the way a player shows them, checked against ffmpeg on small synthetic films. No real phone file has been tried.
+- **A twin with one gear inside another turns.** Before, its crank stuck after 2° at most (synthetic).
+- **You can skip through the clip in the viewer.** Before, it jumped back to the start. `innards view` also builds its page again after an update.
+- **Limits on clips and on the viewer** ([job 13](swarm/results/13-safety.md)), because a clip from someone else could be made to attack the program.
+
 ## How good it is
 
 All of this is synthetic: clean clips, filmed straight on, with one or two hidden meshes, 8 to 80 teeth, and half the trains built from round ratios such as 3:1. The sound and the listening code share the same idea of how gears sound, so expect real clips to do worse.
@@ -40,10 +56,22 @@ All of this is synthetic: clean clips, filmed straight on, with one or two hidde
 | Two meshes, shared factor | 9 | 7 | 4 |
 | **All** | **24** | **21** | **18** |
 
-The three misses:
-- **2011, the worst one:** it gave 91% to a single 24:36 mesh when the truth was 24:36 followed by 11:11. The odds can't be trusted yet. Job 06 is about this.
+The same version on 200 more synthetic clips (seeds 6800 to 6999), a much firmer number:
+
+| 200 synthetic clips | Clips | In the top group |
+|---|---|---|
+| One mesh | 92 | 90 |
+| Two meshes | 108 | 81 |
+| **All** | **200** | **171** |
+
+It's right about its surest answers and too sure of the next ones. Claims of 95% and up were right 131 times in 134, and claims of 85 to 95% only 15 times in 24.
+
+[Job 06](swarm/results/06-probabilities.md) tried to fix the odds. Its version won on made-up measurements and lost on whole clips, 77 right against 85 on the same 100, so it isn't in use. It gets another round once jobs 02 and 03 have made the clips realistic.
+
+The three misses of the first 24:
+- **2011, the worst one:** it gave 91% to a single 24:36 mesh when the truth was 24:36 followed by 11:11. The odds can't be trusted yet.
 - **2005:** it read 21:21 as 22:22, at 32%.
-- **2008:** wrong, at 2%, so at least it knew.
+- **2008:** wrong, at 33% (2% before December 25, when the answer became the likeliest group instead of the group of the likeliest train).
 
 To rerun it:
 
@@ -51,14 +79,14 @@ To rerun it:
 .venv\Scripts\python benchmarks\score.py --clips 24 --seed 2000
 ```
 
-It reuses the clips and results already in `data/bench/`. Add `--fresh` to score them again after changing any code.
+It films and measures each clip again if the code that made it has changed, so the first run after a change is slow.
 
 Shaft angles from video are within 0.1 to 0.3° on clean synthetic clips.
 
 ## Not done
 
 - Tilted, shaky or blurred video, and rolling shutter
-- Realistic gear noise, room echo, and what a phone does to sound
+- Realistic gear noise, and what a phone does to sound
 - Belts, planetary sets, linkages, clutches and more than two meshes. The types exist, but nothing finds them.
 - Friction and play from noisy clips. The simple versions only have tests on clean ones, and the demos use default values for both.
 - A recommendation for the next clip that has been tested. The simple version only picks from a short list.

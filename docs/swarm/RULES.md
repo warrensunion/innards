@@ -22,6 +22,7 @@ Up to ten sessions build this project at once, each in its own worktree. These r
 - Read `CLAUDE.md`, `docs/SPEC.md` and the part of `docs/RESEARCH.md` your job names, then the simple version of your stage.
 - Write each test first and watch it fail. While you work, run your own tests. At the end, run `python -m pytest -m "not slow"` once.
 - Tune on seeds below 1000. Report on your own block of seeds, `NN100` to `NN999`, where NN is your job number (job 06 has 6100 to 6999), and never look at it while tuning. Seeds from 90000 up are for the final score. Never run them.
+- Before you freeze anything, check it on whole clips that went through the real tracking and listening. Job 06 tuned on made-up measurements, won on those, and lost on whole clips.
 - Put the word "synthetic" beside every synthetic number. Never say something works on a real machine until it has.
 - Never read `truth.json` from code that infers anything.
 - Match the code that's there: short modules, plain names, and comments only for reasons the code can't show.

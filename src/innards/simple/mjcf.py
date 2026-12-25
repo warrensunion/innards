@@ -1,4 +1,5 @@
-"""Mechanism -> MuJoCo model. Meshes become joint constraints, not tooth contact.
+"""Mechanism -> MuJoCo model. Meshes become joint constraints, not tooth contact, so nothing in it may collide: a gear
+inside a ring gear would jam.
 
 Frame: metres, z towards the camera, gravity along -y (the case stands upright). Joint names are shaft names.
 Geom groups: 1 case, 2 parts seen from outside, 3 hidden parts (MuJoCo leaves group 3 out of renders by default).
@@ -53,7 +54,7 @@ def to_mjcf(m: Mechanism) -> str:
                     z = -FACE * 1.5 * (i + 0.5)
                     geoms.append(
                         f'<geom type="cylinder" size="{m.module * teeth / 2:.6g} {FACE / 2}" pos="0 0 {z:.6g}" '
-                        f'group="3" rgba=".85 .7 .35 1" density="{DENSITY}"/>'
+                        f'group="3" rgba=".85 .7 .35 1" density="{DENSITY}" contype="0" conaffinity="0"/>'
                     )
         if s.visible:
             geoms.append(_crank(radii[s.name]) if s.name == m.input else _wheel(radii[s.name]))
@@ -79,7 +80,7 @@ def to_mjcf(m: Mechanism) -> str:
 {"".join(bodies)}
 </worldbody>
 <equality>{"".join(ties)}</equality>
-<actuator><velocity name="hand" joint="{m.input}" kv="0.2"/></actuator>
+<actuator><velocity name="hand" group="1" joint="{m.input}" kv="0.2"/></actuator>
 </mujoco>"""
 
 

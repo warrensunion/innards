@@ -28,3 +28,17 @@ When this says 80%, it has to be right 80% of the time. The simple version gets 
 - At least 500 runs of simulation-based calibration pass as a test on made-up features.
 - The comparison table is in your results, split by one mesh, two meshes, round ratios and noise.
 - Feature noise is fitted from whole clips and not chosen by hand. Use the benchmark's clips and take the heavy-job lock.
+
+## Third round, after 02 and 03 are in service
+
+Start from the branch `job/06-odds` and its [results](results/06-probabilities.md). Its fixes are sound. Its weights aren't, because they were fitted on made-up measurements.
+
+- Fit on whole clips from the generator and tracker in service then, seeds below 1000, and make a fifth of them machines the search doesn't list. Keep some of those seeds aside to choose between versions.
+- Compare with the simple version as it is, not only with a refitted one.
+- Start with two-stage trains. On 200 whole clips (synthetic, seeds 6800 to 6999) the simple version got 90 of 92 single pairs and 81 of 108 two-stage trains. The lead went through the 27 misses, measuring how many of a tone's first 12 lines are louder than 95% of random places:
+  - **In 8, the sound can't tell:** one tone's lines are all shared with the other's (5), or under a fifth of them stand out (3). Those should end in honest odds, not a right answer.
+  - **In 14, it answered with a single pair although at least half of the second tone's lines stand out.** The prior favours the single pair by 4.6 to 8.2 nats there, and the sound favours the truth by only -4.1 to 5.6. That's clip 2011's mistake again.
+  - All 18 of its single-pair answers turn the output the same way as the crank, so they need a ring gear or an idler. `score.py` never makes either. Don't fix this by dropping them, because real machines have them. A tone that nothing explains should cost a single pair more than it does.
+- Watch pairs of equal gears, the second round's weak spot.
+- Take job 04's evidence if it has landed.
+- Report once, on seeds 60100 to 60999.

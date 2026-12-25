@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 from ..mechanism import Mechanism, Mesh
@@ -13,7 +14,7 @@ SCHEMA = "innards.twin/1"
 
 
 def build(posterior: Posterior, folder: Path, name: str) -> Path:
-    """Build the most likely mechanism. Returns the path of twin.json."""
+    """Build the likeliest mechanism of the likeliest group. Returns the path of twin.json."""
     best = posterior.best
     m = place(best.mechanism)
     folder.mkdir(parents=True, exist_ok=True)
@@ -37,8 +38,9 @@ def build(posterior: Posterior, folder: Path, name: str) -> Path:
         # Numbers in twin.xml that no evidence supports yet. Whoever imports the twin needs to know which they are.
         "assumed": ["scale", "layout", "mass", "friction", "backlash"],
     }
-    path = folder / "twin.json"
-    path.write_text(json.dumps(twin, indent=1), encoding="utf-8")
+    path, part = folder / "twin.json", folder / "twin.json.part"
+    part.write_text(json.dumps(twin, indent=1), encoding="utf-8")
+    os.replace(part, path)  # so it's there whole or not at all
     return path
 
 
@@ -47,12 +49,12 @@ def _gears(m: Mechanism) -> list[dict]:
     for i, c in enumerate(m.couplings):
         if not isinstance(c, Mesh):
             continue
-        for shaft, teeth, ring in ((c.a, c.teeth_a, False), (c.b, c.teeth_b, c.kind == "internal")):
+        for shaft, teeth in ((c.a, c.teeth_a), (c.b, c.teeth_b)):
             gears.append(
                 {
                     "shaft": shaft,
                     "teeth": teeth,
-                    "internal": ring,
+                    "internal": c.kind == "internal" and teeth == max(c.teeth_a, c.teeth_b),
                     "pitch_radius": m.module * teeth / 2,
                     "face": FACE,
                     "z": -FACE * 1.5 * (i + 0.5),
@@ -63,7 +65,9 @@ def _gears(m: Mechanism) -> list[dict]:
 
 
 def _alternatives(posterior: Posterior, most: int = 12) -> list[dict]:
+    """The one that was built comes first."""
+    best = posterior.best
     return [
         {"probability": h.probability, "group": h.group, "couplings": h.mechanism.to_json()["couplings"]}
-        for h in posterior.hypotheses[:most]
+        for h in [best, *(h for h in posterior.hypotheses if h is not best)][:most]
     ]

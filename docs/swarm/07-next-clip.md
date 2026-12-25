@@ -8,7 +8,7 @@ After each clip, tell the person which one to film next. The search for earlier 
 
 **Build** `advise(posterior, evidence) -> list[Advice]`:
 - A menu of clips a person can film: steady, slow, long, reversing, coasting, output held still, a hung weight, the phone closer, and another angle.
-- A fast model of what each clip would show for each mechanism: tones heard or missed, clicks per turn, ratio, play, and how it coasts. No video and no MuJoCo. Fit its noise from real pipeline runs.
+- A fast model of what each clip would show for each mechanism: tones heard or missed, clicks per turn, ratio, play, and how it coasts. No video and no MuJoCo. Fit its noise from real pipeline runs. When you film one machine several times with job 01's `make_clip`, give every clip the same `machine_seed` and its own `seed`.
 - Score each clip by how much it should narrow down the mechanism, per minute of filming. Look two clips ahead, because some only pay off together.
 - Try two scores: expected drop in uncertainty, and expected cross entropy between the old belief and the new one. Two robotics papers found the first gets stuck when the current belief is confidently wrong, and the second doesn't.
 - Zero gain for clips that can't break a tie. If nothing on the menu can separate the top answers, say so and stop.
