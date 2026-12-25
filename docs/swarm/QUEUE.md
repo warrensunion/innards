@@ -60,9 +60,9 @@ Started at 4:25pm on December 24.
 |---|---|---|
 | 04 Audio, started 2:45am | branch `job/04-audio` | `src/innards/audio/`, `tests/test_audio.py`, `benchmarks/audio.py` |
 
-**04, at 2:57pm:** two reviews each found faults that would have spoiled a freeze. The fixes are in at `6204147` and being checked on tuning machines nobody had read. Then the same reviewer reads the change since `882b44f`, it freezes, and it reads its held-out seeds once. None has been read yet.
-
-**05 is next,** with nothing left to prepare. It only needs room on the laptop.
+**Paused at 3:30pm on December 25,** at 87% of the plan's 5-hour limit, which resets at about 5:40pm.
+- **04:** two reviews each found faults that would have spoiled a freeze. The fixes are in at `9023934`, and one more run on tuning machines is going. Next: the same reviewer reads the change since `882b44f`, it freezes, and it reads its held-out seeds once. None has been read yet.
+- **05 is next,** with nothing left to prepare. It needs room on the laptop, or Warren's OK to go by memory alone.
 
 ## Next, in order
 
