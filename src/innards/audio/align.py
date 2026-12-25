@@ -1,0 +1,139 @@
+"""Line the sound up with the picture, using only how sharp the sound's tones become.
+
+A tone made by teeth keeps a fixed number of cycles per turn. If the sound lags the picture, or the tracked angle is off
+by a little that repeats every turn, the tone wanders whenever the hand speeds up or slows down, and its line smears. So
+the best delay and angle correction are the ones that gather the most power into the lines. A crank turned at a constant
+speed shows nothing about the delay, and doesn't need it.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, replace
+
+import numpy as np
+from scipy.optimize import minimize
+
+from ..evidence import AngleTrack
+from .bands import Bands
+from .orders import even_angles, power_over_floor
+
+LONGEST = 0.1  # seconds of delay searched either way
+USUAL_DELAY = 0.05  # one standard deviation, before listening
+USUAL_WOBBLE = np.radians(0.5)  # the same for each part of the angle error: a centre 1% of the radius off
+LINES = 14  # strongest lines used
+BLOCKS = 16  # pieces per turn
+SLOWEST = 6  # cycles per turn: slower than this, loudness follows the hand and not the teeth
+TRUST = 0.02  # how much a unit of gathered power counts: the noise around a line rises and falls with the line itself
+STARTS = (-0.012, -0.004, 0.004, 0.012)  # seconds either side of the best of the coarse search
+WAVES = (1, 2)  # the error may repeat once and twice per turn
+
+
+@dataclass(frozen=True)
+class Aligned:
+    delay: float
+    sigma: float  # of the delay
+    wobble: dict[str, np.ndarray]  # by part: cosine and sine of the angle error, once per turn, then twice
+    rival: float  # how much worse the best delay somewhere else is, in log odds
+
+    def angle(self, track: AngleTrack) -> tuple[np.ndarray, np.ndarray]:
+        """When each angle was heard, and the corrected angle."""
+        return track.t + self.delay, track.angle + _waves(track.angle) @ self.wobble[track.part]
+
+
+def _waves(angle: np.ndarray) -> np.ndarray:
+    return np.stack([f(k * angle) for k in WAVES for f in (np.cos, np.sin)], axis=-1)
+
+
+class _Reference:
+    """One shaft's tones, cut into short pieces that can be turned and added up again for any delay and correction."""
+
+    def __init__(self, bands: Bands, track: AngleTrack, delay: float):
+        per_turn = 1024
+        self.track = track
+        even, when = even_angles(track.t + delay, track.angle, per_turn, bands.t)
+        orders, over = power_over_floor(bands.signals, bands.t, when, per_turn)
+        total = over.sum(axis=0)
+        peak = np.flatnonzero((total[1:-1] > total[:-2]) & (total[1:-1] >= total[2:])) + 1
+        peak = peak[orders[peak] > SLOWEST]
+        self.lines = orders[peak[np.argsort(-total[peak])][:LINES]]
+        at = np.searchsorted(orders, self.lines)
+        # Work out each line's pieces for its exact order, which may lie between two bins.
+        block = ((even - even[0]) * BLOCKS).astype(int)
+        blocks = block[-1] + 1
+        self.pieces = np.empty((len(self.lines), len(bands.signals), blocks), complex)
+        starts = np.flatnonzero(np.r_[True, np.diff(block) > 0])
+        window = np.hanning(len(even))
+        rows = np.array([np.interp(when, bands.t, s) for s in bands.signals])
+        rows = (rows - rows.mean(axis=1, keepdims=True)) * window
+        for i, order in enumerate(self.lines):
+            turned = rows * np.exp(-2j * np.pi * order * even)
+            self.pieces[i] = np.add.reduceat(turned, starts, axis=1)
+        # Power over noise at these lines is known from the spectrum, which fixes the scale.
+        self.pieces *= np.sqrt(over[:, at].T / np.abs(self.pieces.sum(axis=2)) ** 2)[..., None]
+        middle = when[np.minimum(starts + per_turn // BLOCKS // 2, len(when) - 1)]
+        angle = np.interp(middle - delay, track.t, track.angle)
+        speed = np.gradient(angle, middle)
+        # The sound at `middle` was made when the shaft stood at angle(middle - delay) + wobble.
+        self.effect = np.column_stack([-speed, _waves(angle)]) * np.sign(track.angle[-1] - track.angle[0])
+
+    def gathered(self, change: np.ndarray) -> tuple[float, np.ndarray]:
+        """Power in the lines over noise after changing the delay and wobble, and its slope."""
+        turn = np.exp(-1j * self.lines[:, None] * (self.effect @ change)[None, :])
+        parts = self.pieces * turn[:, None, :]
+        total = parts.sum(axis=2)
+        slope = -1j * self.lines[:, None, None] * (parts @ self.effect)
+        return float((np.abs(total) ** 2).sum()), 2 * (np.conj(total)[..., None] * slope).real.sum(axis=(0, 1))
+
+
+def sharpness(bands: Bands, track: AngleTrack, delay: float, wobble: np.ndarray, top: float = 250, least: float = 25.0) -> float:
+    """Power over noise in every bin that stands out."""
+    angle = track.angle + _waves(track.angle) @ wobble
+    per_turn = 2.4 * top
+    even, when = even_angles(track.t + delay, angle, per_turn, bands.t)
+    orders, over = power_over_floor(bands.signals, bands.t, when, per_turn, top=top)
+    return float(np.maximum(over[:, orders > SLOWEST].sum(axis=0) - least, 0).sum())
+
+
+def align(bands: Bands, tracks: list[AngleTrack]) -> Aligned:
+    grid = np.arange(-LONGEST, LONGEST + 1e-9, _step(tracks))
+    still = np.zeros(2 * len(WAVES))
+    total = np.sum([[sharpness(bands, t, d, still) for d in grid] for t in tracks], axis=0)
+    delay, wobble = float(grid[total.argmax()]), {t.part: still for t in tracks}
+    for _ in range(2):  # the second time, the lines are picked from a spectrum that is already sharp
+        heard = [_Reference(bands, replace(t, angle=t.angle + _waves(t.angle) @ wobble[t.part]), delay) for t in tracks]
+        change, spread, fall = _climb(heard, wobble, delay, grid)
+        delay += change[0]
+        wobble = {t.part: wobble[t.part] + change[1 + i * len(still) :][: len(still)] for i, t in enumerate(tracks)}
+    return Aligned(delay, spread, wobble, fall)
+
+
+def _step(tracks: list[AngleTrack]) -> float:
+    """Seconds of delay that turn a tone of order 60 by about half a radian where the hand's speed is off its average."""
+    change = max(np.std(np.gradient(t.angle, t.t)) * 60 / max(t.turns, 1) * min(x.turns for x in tracks) for t in tracks)
+    return float(np.clip(0.5 / (change + 1e-9), 0.003, 0.008))
+
+
+def _climb(heard: list[_Reference], wobble: dict, delay: float, grid: np.ndarray) -> tuple[np.ndarray, float, float]:
+    """Best change of delay and of every wobble, the delay's spread, and how far behind the best delay elsewhere is."""
+    waves = 2 * len(WAVES)
+    before = np.concatenate([wobble[h.track.part] for h in heard])
+    scale = np.r_[USUAL_DELAY, np.full(len(before), USUAL_WOBBLE)]
+
+    def cost(x):
+        now = np.r_[delay, before] + x * scale
+        value, slope = 0.5 * np.sum((now / scale) ** 2), now / scale
+        for i, h in enumerate(heard):
+            own = np.r_[0, 1 + i * waves + np.arange(waves)]
+            power, up = h.gathered((x * scale)[own])
+            value -= TRUST * power
+            slope[own] = slope[own] - TRUST * up * scale[own]
+        return value, slope
+
+    best = min((minimize(cost, np.r_[d / scale[0], np.zeros(len(before))], jac=True, method="BFGS") for d in STARTS), key=lambda r: r.fun)
+    step = 1e-3
+    bend = np.array([(cost(best.x + step * e)[1] - cost(best.x - step * e)[1]) / (2 * step) for e in np.eye(len(best.x))])
+    try:
+        spread = float(np.sqrt(max(np.linalg.inv((bend + bend.T) / 2)[0, 0], 0)) * scale[0])
+    except np.linalg.LinAlgError:
+        spread = np.inf
+    return best.x * scale, spread, 0.0
