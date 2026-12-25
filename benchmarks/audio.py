@@ -41,11 +41,17 @@ from innards.heavy import heavy_job
 from innards.mechanism import Mechanism
 from innards.shot import Recording, Shot
 from innards.simple import listen as simple
-from innards.simple.generate import make_clip, simulate
+from innards.simple.generate import make_clip, simulate, two_mesh
 from innards.simple.mjcf import place
 from innards.simple.sound import RATE, synthesize
 from innards.simple.track import track
 from innards.simple.weigh import LineScore
+
+try:  # job 06 breaks ties from the levels alone. Compared with here if its package is in the tree.
+    from innards.belief.weigh import Sound as Belief
+    from innards.belief.weigh import look_of
+except ImportError:
+    Belief = None
 
 LONGEST_DELAY = 0.06
 SURE = np.log(20 * 73)  # 20 to 1 after allowing for 73 tries
@@ -285,8 +291,17 @@ def _wheels(s: Scene, h, plain: tuple[OrderSpectrum, ...] | None = None) -> dict
                 total[k] += float(r.log_odds[r.partner == k[i]][0])
         rows.append(row)
     b, c = s.mechanism.couplings[0].teeth_b, s.mechanism.couplings[1].teeth_a
-    lead = total.pop((b, c)) - max(total.values(), default=-np.inf)
-    return {"meshes": rows, "tied": len(total) + 1, "lead": lead}
+    out = {"meshes": rows, "tied": len(total)}
+    if Belief and len(total) > 1:
+        a, d = s.mechanism.couplings[0].teeth_a, s.mechanism.couplings[1].teeth_b
+        looks = [look_of(two_mesh(a, *k, d)) for k in total]
+        _, lines = Belief([h.evidence.spectra], abs(s.mechanism.speeds()["output"])).listed(looks, np.zeros(len(looks)), (0.7, 0.5))
+        out["belief_lead"] = _lead(dict(zip(total, lines.tolist())), (b, c))
+    return out | {"lead": _lead(total, (b, c))}
+
+
+def _lead(score: dict, true: tuple[int, int]) -> float:
+    return score[true] - max((v for k, v in score.items() if k != true), default=-np.inf)
 
 
 def hidden(job: tuple[int, float, float, float]) -> dict:
@@ -396,7 +411,11 @@ def show_wheels(label: str, rows: list[dict]) -> None:
     tied = [r for r in rows if r["tied"] > 1]
     broke, misled = sum(r["lead"] > TOLD_APART for r in tied), sum(r["lead"] < -TOLD_APART for r in tied)
     print(f"{label}: first of 73 in {first} of {len(meshes)} (levels alone {plain}), 20 to 1 and right {sure}, 20 to 1 and wrong {wrong}; "
-          f"ties broken rightly {broke}, wrongly {misled} of {len(tied)}")  # fmt: skip
+          f"ties broken rightly {broke}, wrongly {misled} of {len(tied)}", end="")  # fmt: skip
+    if any("belief_lead" in r for r in tied):
+        leads = np.array([r["belief_lead"] for r in tied])
+        print(f" (job 06 from levels: {np.sum(leads > TOLD_APART)}, {np.sum(leads < -TOLD_APART)})", end="")
+    print()
 
 
 def main() -> None:
