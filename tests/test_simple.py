@@ -1,5 +1,7 @@
 """The simple stages on made-up inputs: no video, so these run in seconds. test_pipeline.py covers the real thing."""
 
+from dataclasses import replace
+
 import numpy as np
 import pytest
 
@@ -97,6 +99,15 @@ def test_twin_file_says_what_is_assumed(tmp_path):
     twin = json.loads(path.read_text())
     assert [g["teeth"] for g in twin["gears"]] == [45, 15]
     assert "friction" in twin["assumed"] and (tmp_path / "twin.xml").exists()
+
+
+@pytest.mark.parametrize("teeth, ring", [((50, 14), "crank"), ((14, 50), "output")])
+def test_the_larger_gear_of_an_internal_pair_is_the_ring(teeth, ring):
+    from innards.mechanism import Mesh
+    from innards.simple.twin import _gears
+
+    m = replace(one_mesh(8, 8), couplings=(Mesh("crank", "output", *teeth, "internal"),), module=0.0015)
+    assert [g["shaft"] for g in _gears(m) if g["internal"]] == [ring]
 
 
 def test_uneven_teeth_do_not_halve_the_count():

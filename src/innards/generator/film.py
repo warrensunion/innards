@@ -25,25 +25,9 @@ COARSE = 4
 SMEAR_STEP = np.log(1.12)  # blurred pictures are kept for reuse, in lengths 12% apart
 
 
-@dataclass(frozen=True)
-class Phone(Camera):
-    """A camera that keeps uneven time. These fields belong in shot.Camera, which isn't this folder's to change.
-
-    Phones do all three, but nobody we found has measured how much, so the amounts are guesses:
-    https://ar5iv.labs.arxiv.org/html/2107.00987 for gaps that spread like a bell curve and for dropped frames, and
-    https://support.apple.com/guide/iphone/change-video-recording-settings-iphc1827d32f/ios for 24 a second in dim light.
-    """
-
-    jitter_s: float = 0.0  # rms, of when each frame is taken
-    dropped: float = 0.0  # share of the frames that go missing, one or a few at a time
-    slows_at: float | None = None  # seconds into the clip
-
-
 def frame_times(camera: Camera, shot: Shot, rng: np.random.Generator) -> np.ndarray:
     """When the first row of each frame is read. The first frame is at 0."""
     t = np.arange(int(round(shot.seconds * shot.fps))) / shot.fps
-    if not isinstance(camera, Phone):
-        return t
     if camera.slows_at is not None and shot.fps > 24:
         t = t[t <= max(camera.slows_at, 0)]
         t = np.concatenate([t, np.arange(t[-1] + 1 / 24, shot.seconds, 1 / 24)])

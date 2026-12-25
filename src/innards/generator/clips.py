@@ -299,12 +299,12 @@ def _clicked(p: VisiblePart, rng: np.random.Generator) -> VisiblePart:
     return replace(p, centre=centre, radius=round(float(p.radius * rng.uniform(1 - CLICK, 1 + CLICK)), 1))
 
 
-def looked_up(readout_s: float, rng: np.random.Generator) -> float:
-    """The rolling shutter as the person filming could give it: not at all, which is 0, or a typical figure for their
-    kind of phone. Recent iPhones take 3 to 9 ms and the Android phones in docs/RESEARCH.md 12 to 32."""
-    if readout_s == 0 or rng.random() < 0.5:
-        return 0.0
-    return 0.006 if readout_s < 0.0105 else 0.02
+def looked_up(readout_s: float, rng: np.random.Generator) -> float | None:
+    """The rolling shutter as the person filming could give it: not at all, or a typical figure for their kind of phone.
+    Recent iPhones take 3 to 9 ms and the Android phones in docs/RESEARCH.md 12 to 32."""
+    if rng.random() < 0.5:
+        return None
+    return 0.0 if readout_s == 0 else 0.006 if readout_s < 0.0105 else 0.02
 
 
 def _record(run: Run, seconds: float, recording: Recording, seed: int) -> tuple[np.ndarray, Recording]:

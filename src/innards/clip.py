@@ -45,7 +45,7 @@ class ClipInfo:
     use: Literal["fit", "score"] = "fit"  # a "score" clip must never reach inference
     slow_motion: float = 1.0  # file seconds per real second for the picture: 8 for 240 fps stored as 30, 1 for real time
     slow_audio: float = 1.0  # the same for the sound; phones differ on whether they stretch it too
-    readout_s: float = 0.0  # rolling shutter: seconds between reading the first and last row of a frame
+    readout_s: float | None = None  # rolling shutter: seconds from reading a frame's first row to its last, if known
     weight_kg: float | None = None  # hang_weight clips: the mass, and the radius it hangs at
     weight_radius_m: float | None = None
     notes: str = ""
@@ -138,7 +138,7 @@ def read_info(path: Path) -> ClipInfo:
         "use": lambda v: v in ("fit", "score"),
         "slow_motion": lambda v: _number(v, 0.1, 100),
         "slow_audio": lambda v: _number(v, 0.1, 100),
-        "readout_s": lambda v: _number(v, 0, 0.1),
+        "readout_s": lambda v: v is None or _number(v, 0, 0.1),
         "weight_kg": lambda v: v is None or _number(v, 0, 100),
         "weight_radius_m": lambda v: v is None or _number(v, 0, 5),
         "notes": lambda v: _text(v, 10_000),

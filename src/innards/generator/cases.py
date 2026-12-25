@@ -11,7 +11,6 @@ import numpy as np
 
 from ..mechanism import GROUND, Clutch, Coupling, Linkage, Mechanism, Mesh, Planetary, Shaft
 from ..shot import Camera, Recording, Shot
-from .film import Phone
 from .layout import arrange
 from .simulate import fill_dynamics, rates
 
@@ -207,7 +206,7 @@ def _camera(rng, m: Mechanism, level: int, seconds: float) -> Camera:
     late, lost = {1: (0, 0), 2: (0.0005, 0.005), 3: (0.001, 0.01), 4: (0.002, 0.02), 5: (0.004, 0.05)}[level]
     jitter, dropped = float(rng.uniform(0.2, 1) * late), float(rng.uniform(0.2, 1) * lost)
     slows = round(float(rng.uniform(-0.4, 1) * seconds), 2) if brightness < 0.75 and rng.random() < 0.5 else None
-    return Phone(round(tilt, 1), round(shake, 2), round(readout, 4), round(exposure, 4), round(brightness, 2), int(crf), round(jitter, 5), round(dropped, 4), slows)
+    return Camera(round(tilt, 1), round(shake, 2), round(readout, 4), round(exposure, 4), round(brightness, 2), int(crf), round(jitter, 5), round(dropped, 4), slows)
 
 
 def _recording(rng, level: int) -> Recording:

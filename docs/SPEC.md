@@ -18,7 +18,7 @@ make_clip ──► clip folder ──► track ──► listen ──► measu
 
 | Function | Signature | Does |
 |---|---|---|
-| `make_clip` | `(Mechanism, folder, Shot, Camera, Recording, seed, name) -> Clip` | Simulates, films and records a synthetic clip, and saves the true answer |
+| `make_clip` | `(Mechanism, folder, Shot, Camera, Recording, seed, name) -> Clip` | Simulates, films and records a synthetic clip, and saves the true answer. Job 01's version also takes `machine_seed`, to film one machine several times |
 | `track` | `(Clip) -> Evidence` | Angle of every visible part over time |
 | `listen` | `(Clip, Evidence) -> Evidence` | Adds sound power against cycles per turn of each visible shaft, and the audio delay |
 | `measure_dynamics` | `(Evidence) -> Evidence` | Fills in play from `reverse` clips and friction from `coast` clips |
@@ -35,6 +35,9 @@ A stage that needs another one, such as `make_clip` calling `synthesize`, import
 ## Units and frames
 
 - SI everywhere: metres, radians, seconds, kilograms, newton metres, hertz. Speeds shown to people are in turns per second. Names say so when a number isn't SI (`tilt_deg`, `noise_db`, `crank_hz` for turns per second).
+- A shaft's `position` is where its axis is. For a slide it's where the slide is when its position reads 0.
+- With a clutch, `Mechanism.dynamics` is what the crank feels while it coasts, because the output runs on alone. `driven` in `truth.json` is what it feels while it drives.
+- The larger gear of an `internal` mesh is the ring. Play in a planetary set is stated at the sun, even when the sun is the part that's fixed.
 - The case stands upright. Seen from the front, x points right, y up and z towards the camera. The crank shaft is at the origin. Gravity is along -y.
 - An angle is positive counterclockwise seen from the front, and 0 in the first frame of the clip.
 - Image positions are pixels with x right and y **down**, so a tracker has to flip the sign of its angles.
@@ -49,7 +52,8 @@ clip.json              ClipInfo: object, action, visible parts, slow motion, fit
 truth.json             synthetic only: mechanism, true angles, how it was filmed
 ```
 
-- `parts` gives each visible part's rough centre and radius in the first frame. A person clicks these for real clips. Expect them to be off by up to 10% of the radius.
+- `parts` gives each visible part's rough centre and radius in the first frame. A person clicks these for real clips. Expect them to be off by up to 10% of the radius. For a part on a shaft that leaves through the side of the case, it's the end that faces the camera.
+- `readout_s` is the rolling shutter, or None when nobody knows it. 0 means there is none.
 - `slow_motion` and `slow_audio` are how much the picture and the sound were stretched when stored. Phones differ, and a wrong value scales every frequency, so a loader must never guess them silently.
 - `media.py` opens every media file, with limits on size, length and what it may contain. Never open one with `av` directly. A problem with a clip is a `ClipError` whose message says what to do.
 - `use: "score"` marks a clip kept for scoring. `pipeline.run` refuses to fit on it.

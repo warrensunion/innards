@@ -280,13 +280,12 @@ def test_a_tracker_that_never_saw_this_code_reads_the_true_angles(uneven, tmp_pa
     """The simple tracker was written for the simple clips. It should agree on which way things turn, and how far."""
     from innards.clip import Clip
     from innards.generator import make_clip
-    from innards.generator.film import Phone
     from innards.generator.look import Look
     from innards.simple.track import track
 
     dressed = Look.random(np.random.default_rng(0), Camera())
     dressed = replace(dressed, output="solid", mark="sticker", output_colour="white", mark_colour="blue", crank="arm", crank_mark=True, hand=False, sheen=0.0)
-    camera = Phone(jitter_s=0.004, dropped=0.05) if uneven else Camera()  # 4 ms is 3 degrees of the output
+    camera = Camera(jitter_s=0.004, dropped=0.05) if uneven else Camera()  # 4 ms is 3 degrees of the output
     make_clip(train(Mesh("crank", "output", 40, 20)), tmp_path, Shot(seconds=4, crank_hz=1.0), camera, seed=1, look=dressed)
     truth = json.loads((tmp_path / "truth.json").read_text())
     for part in track(Clip.open(tmp_path)).tracks:
@@ -596,9 +595,8 @@ def test_a_person_hangs_the_lightest_ordinary_weight_that_moves_it():
 
 def test_frames_come_at_uneven_times_and_the_file_says_when(tmp_path):
     from innards.generator import make_clip
-    from innards.generator.film import Phone
 
-    clip = make_clip(train(Mesh("crank", "output", 40, 20)), tmp_path, Shot(seconds=1.5), Phone(jitter_s=0.002, dropped=0.08), seed=3)
+    clip = make_clip(train(Mesh("crank", "output", 40, 20)), tmp_path, Shot(seconds=1.5), Camera(jitter_s=0.002, dropped=0.08), seed=3)
     stamped, true = np.array([t for t, _ in clip.frames(gray=True)]), np.array(json.loads((tmp_path / "truth.json").read_text())["t"])
     assert len(stamped) == len(true) < 88
     assert np.abs(stamped - true).max() < 1e-4
@@ -607,9 +605,9 @@ def test_frames_come_at_uneven_times_and_the_file_says_when(tmp_path):
 
 
 def test_a_phone_in_the_dark_can_slow_down_to_24_frames_a_second():
-    from innards.generator.film import Phone, frame_times
+    from innards.generator.film import frame_times
 
-    t = frame_times(Phone(slows_at=2.0), Shot(seconds=5.0, fps=60), np.random.default_rng(0))
+    t = frame_times(Camera(slows_at=2.0), Shot(seconds=5.0, fps=60), np.random.default_rng(0))
     assert np.allclose(np.diff(t[t < 1.9]), 1 / 60) and np.allclose(np.diff(t[t > 2.1]), 1 / 24) and t[-1] < 5
     assert np.allclose(np.diff(frame_times(Camera(), Shot(seconds=5.0), np.random.default_rng(0))), 1 / 60)
 
@@ -629,12 +627,12 @@ def test_the_readout_time_in_clip_json_is_only_what_a_person_could_know():
     from innards.generator.clips import looked_up
 
     rng = np.random.default_rng(0)
-    given = np.array([[true, looked_up(true, rng)] for true in np.random.default_rng(1).uniform(0.003, 0.032, 400)])
-    said = given[given[:, 1] > 0]
+    given = np.array([[true, looked_up(true, rng)] for true in np.random.default_rng(1).uniform(0.003, 0.032, 400)], float)
+    said = given[~np.isnan(given[:, 1])]
     assert 0.3 < len(said) / len(given) < 0.7  # often nobody knows
     assert set(said[:, 1]) == {0.006, 0.02}  # one for iPhones and one for the others
     assert np.median(np.abs(said[:, 1] / said[:, 0] - 1)) > 0.15
-    assert looked_up(0.0, rng) == 0.0
+    assert {looked_up(0.0, rng) for _ in range(20)} == {None, 0.0}  # a camera without one, which is not the same as not knowing
 
 
 @pytest.mark.parametrize("level", [3, 4, 5])
@@ -765,7 +763,7 @@ def test_clip_json_and_truth_say_what_was_filmed(tmp_path):
     shot = Shot("hang_weight", seconds=1.0, weight_kg=0.05, weight_radius_m=0.02)
     clip = make_clip(m, tmp_path, shot, Camera(readout_s=0.0137), seed=5)
     assert (clip.info.weight_kg, clip.info.weight_radius_m) == (0.05, 0.02)
-    assert clip.info.readout_s in (0.0, 0.02)  # what a person could look up, and not the real 0.0137
+    assert clip.info.readout_s in (None, 0.02)  # what a person could look up, and not the real 0.0137
     truth = json.loads((tmp_path / "truth.json").read_text())
     speed = {"crank": 1, "s1": 3, "output": 9}
     total = {k: sum(v[k] * speed[n] ** p for n, v in truth["shafts"].items()) for k, p in (("inertia", 2), ("viscous", 2), ("coulomb", 1))}
