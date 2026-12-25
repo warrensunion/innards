@@ -129,7 +129,8 @@ def rhythm(knock: np.ndarray, shafts: list[tuple[np.ndarray, int | None]], other
             per_turn = len(knock) / abs(turns[-1] - turns[0])
             far.append(_waves(turns, range(1, 1 + int(np.clip(per_turn / 2, MOST_BEATS, 60)))))
     mixtures = _mixtures([n for _, n in shafts if n], others, len(knock))
-    kinds = [np.column_stack(x) for x in (near, far, faint) if x] + [_places(np.arange(len(knock)), n) for n in mixtures]
+    # Each with a size of its own. A tone can fit whole teeth on both visible shafts, when only one of them is in this mesh.
+    kinds = near + [np.column_stack(x) for x in (far, faint) if x] + [_places(np.arange(len(knock)), n) for n in mixtures]
     scale = float(np.std(knock))
     y, white = knock / scale, None
     for _ in range(2):  # first as if the noise were new at every knock, then with what that leaves
@@ -147,7 +148,8 @@ def rhythm(knock: np.ndarray, shafts: list[tuple[np.ndarray, int | None]], other
     odds = np.zeros(len(PARTNERS))
     steps = np.linspace(-2, 2, 9)
     prior = np.exp(-0.5 * steps**2) / np.exp(-0.5 * steps**2).sum()
-    size = sizes[0] * np.exp(2 * SPREAD * steps)
+    visible = max(sizes[: len(near)])
+    size = visible * np.exp(2 * SPREAD * steps)
     for i, teeth in enumerate(PARTNERS):
         if len(knock) < LEAST_TURNS * teeth:
             continue
@@ -158,7 +160,7 @@ def rhythm(knock: np.ndarray, shafts: list[tuple[np.ndarray, int | None]], other
             odds[i] = logsumexp([_gain(place, *x, noise, size, prior) + fit for *x, fit in smaller]) - logsumexp(fits)
         else:
             odds[i] = _gain(place, along, pull, noise, size, prior)
-    return odds, float(np.sqrt(sizes[0]) * scale), float(np.sqrt(noise) * scale)
+    return odds, float(np.sqrt(visible) * scale), float(np.sqrt(noise) * scale)
 
 
 def _undo(q: np.ndarray, y: np.ndarray, kinds: list[np.ndarray], sizes: list[float], noise: float) -> tuple[np.ndarray, np.ndarray, float]:
@@ -265,5 +267,10 @@ def _variances(y: np.ndarray, kinds: list[np.ndarray]) -> list[float]:
     for i in [*range(len(kinds)), 0]:
         tries = [(*shares[:i], x, *shares[i + 1 :]) for x in SHARES[i == 0 :]]
         shares = list(min(tries, key=lambda x: cost(x)[0]))
+    # Then in finer steps. What a size leaves out would pass for a hidden wheel with as many teeth as the visible one.
+    for step in (1.8, 1.3):
+        for i in range(len(kinds)):
+            tries = [(*shares[:i], shares[i] * x, *shares[i + 1 :]) for x in (1.0, step, 1 / step)]
+            shares = list(min(tries, key=lambda x: cost(x)[0]))
     noise = cost(shares)[1]
     return [x * noise for x in shares] + [noise]

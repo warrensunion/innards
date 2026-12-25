@@ -365,6 +365,17 @@ def test_part_of_a_slow_mixture_does_not_pass_for_a_hidden_wheel(on, monkeypatch
     assert (odds[hidden.PARTNERS == 66][0] < 2) == on
 
 
+def test_the_visible_wheels_own_teeth_do_not_pass_for_a_hidden_wheel_with_as_many():
+    """Nothing can tell the two apart, so it has to score 0 or less. Here the tone also fits 72 teeth on the other visible shaft,
+    which isn't in this mesh. With one size for both, the 54 were taken for less uneven than they are (tuning machine 837)."""
+    n, odds = np.arange(1500), []
+    for seed, uneven in enumerate(np.geomspace(0.02, 0.4, 8)):
+        r = np.random.default_rng(seed)
+        knock = 1 + uneven * r.standard_normal(54)[n % 54] + 0.2 * r.standard_normal(1500)
+        odds.append(rhythm(knock, [(n / 54, 54), (n / 72, 72)], [])[0][hidden.PARTNERS == 54][0])
+    assert max(odds) < 1
+
+
 def test_a_real_hidden_wheel_is_still_heard_where_a_mixture_could_pass_for_it():
     r, n = np.random.default_rng(3), np.arange(1000)
     knock = 1 + 0.3 * r.standard_normal(44)[n % 44] - 0.6 * _joint(n * 26 / 33) + 0.1 * r.standard_normal(66)[n % 66]
