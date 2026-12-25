@@ -28,3 +28,14 @@ When this says 80%, it has to be right 80% of the time. The simple version gets 
 - At least 500 runs of simulation-based calibration pass as a test on made-up features.
 - The comparison table is in your results, split by one mesh, two meshes, round ratios and noise.
 - Feature noise is fitted from whole clips and not chosen by hand. Use the benchmark's clips and take the heavy-job lock.
+
+## Third round, after 02 and 03 are in service
+
+Start from the branch `job/06-odds` and its [results](results/06-probabilities.md). Its fixes are sound. Its weights aren't, because they were fitted on made-up measurements.
+
+- Fit on whole clips from the generator and tracker in service then, seeds below 1000, and make a fifth of them machines the search doesn't list. Keep some of those seeds aside to choose between versions.
+- Compare with the simple version as it is, not only with a refitted one.
+- Start with two-stage trains. On 200 whole clips (synthetic) the simple version got 90 of 92 single pairs and 81 of 108 two-stage trains. First count how many of those misses hold enough sound to tell, with `audible`: a clip that can't tell should end in honest odds, not a right answer.
+- Watch pairs of equal gears, the second round's weak spot.
+- Take job 04's evidence if it has landed.
+- Report once, on seeds 60100 to 60999.

@@ -36,6 +36,7 @@ This draws 20 of the new synthetic machines, from easy to nasty: planetary sets,
 
 - **Clips of every kind of machine** ([job 01](swarm/results/01-generator.md)). They replace the simple ones once job 03 can follow a part behind a hand.
 - **Clear messages for clips it can't use.** It says what's wrong and what to film, where it used to crash or make up an answer. It also refuses to write results into a folder that holds a clip.
+- **Clips it shouldn't combine are refused:** the same video twice, or clips that contradict each other, such as a bike filmed in two gears. Both made it far too sure.
 - **Limits on clips and on the viewer** ([job 13](swarm/results/13-safety.md)), because a clip from someone else could be made to attack the program.
 
 ## How good it is
@@ -52,8 +53,20 @@ All of this is synthetic: clean clips, filmed straight on, with one or two hidde
 | Two meshes, shared factor | 9 | 7 | 4 |
 | **All** | **24** | **21** | **18** |
 
-The three misses:
-- **2011, the worst one:** it gave 91% to a single 24:36 mesh when the truth was 24:36 followed by 11:11. The odds can't be trusted yet. Job 06 is about this.
+The same version on 200 more synthetic clips (seeds 6800 to 6999), a much firmer number:
+
+| 200 synthetic clips | Clips | In the top group |
+|---|---|---|
+| One mesh | 92 | 90 |
+| Two meshes | 108 | 81 |
+| **All** | **200** | **171** |
+
+It's right about its surest answers and too sure of the next ones. Claims of 95% and up were right 131 times in 134, and claims of 85 to 95% only 15 times in 24.
+
+[Job 06](swarm/results/06-probabilities.md) tried to fix the odds. Its version won on made-up measurements and lost on whole clips, 77 right against 85 on the same 100, so it isn't in use. It gets another round once jobs 02 and 03 have made the clips realistic.
+
+The three misses of the first 24:
+- **2011, the worst one:** it gave 91% to a single 24:36 mesh when the truth was 24:36 followed by 11:11. The odds can't be trusted yet.
 - **2005:** it read 21:21 as 22:22, at 32%.
 - **2008:** wrong, at 2%, so at least it knew.
 

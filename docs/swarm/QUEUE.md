@@ -16,10 +16,10 @@ Started at 4:25pm on December 24.
 - **The benchmark can't score old clips as new ones.** You can delete the 187 MB of older clips in `data/bench/`.
 - **The research check:** 41 of 45 claims from sources held, and nothing breaks the design. The wrong numbers are corrected in [RESEARCH.md](../RESEARCH.md).
 
-**Scores before and after:** no change on `main` yet, because the pipeline still uses the simple version of every stage.
+**Scores before and after:** no change, because the pipeline still uses the simple version of every stage. It now has a firmer baseline: the true gear train was on top in 171 of 200 whole clips (synthetic). It got 90 of 92 single pairs right, and 81 of 108 two-stage trains, so those are the gap to 95%.
 
 **What failed**
-- **06's gain is much smaller than it first looked** (synthetic). It had tuned how likely "none of these" is, and the simple version hadn't. With both tuned, its log score is 0.92 against 1.15 (lower is better), and the simple version puts the right answer on top more often, 277 times in 300 against 268. If its second round doesn't clearly win, we keep the simple one.
+- **06, the new odds, didn't make it.** They won on made-up measurements and lost on whole clips: 77 of 100 right against 85 for the simple version (synthetic). They had been tuned on made-up measurements only. The simple version stays, and 06 gets a third round, tuned on whole clips, once 02 and 03 have made those clips realistic. [Results](results/06-probabilities.md).
 - **Job 06 broke a rule.** It ran a long test without the heavy-job lock and slowed another project's job. No numbers changed, and the rules now say that splitting a run doesn't get around the lock.
 
 **Jobs run as helpers inside the lead session,** each in its own worktree, because the app only lets me start sessions on a turn you begin.
@@ -34,7 +34,7 @@ Started at 4:25pm on December 24.
 
 - **After job 03 merges:** switch `stages.py` to job 01's generator, not before. The simple tracker loses parts when a hand passes in front of them.
 - **After job 02 merges:** delete `_as_gears` and the branch of `_record` that uses it in `generator/clips.py`.
-- **Job 06, after its second round:** switch `stages.py` to `belief` only if it clearly beats the simple version with a tuned "none" prior. Otherwise change that one number in `simple/weigh.py`, after checking it on whole clips.
+- **Job 06, third round:** after 02 and 03 are in service. Its brief says how. Keep `simple/weigh.py` as it is until then, including its "none of these" number: refitting that took whole clips from 85 to 71 of 100 (synthetic).
 - **`simple/track.py`, line 105:** job 06 suggests `drift=np.radians(0.03)`. **Don't do it on its own.** The ratio's stated error is 18 times too wide (synthetic), but that is all that keeps play between the gears from ruling out the true answer. Job 05 has to allow for play first, and then job 03's honest error can go in.
 
 ## Start gate
@@ -48,14 +48,13 @@ Started at 4:25pm on December 24.
 | Job | Where | Files it owns |
 |---|---|---|
 | 04 Audio, started 2:45am | branch `job/04-audio` | `src/innards/audio/`, `tests/test_audio.py`, `benchmarks/audio.py` |
-| 06 Probabilities, second round | branch `job/06-odds` | `src/innards/belief/`, `tests/test_belief.py`, `benchmarks/belief.py` |
 
 ## Next, in order
 
 | # | Job | Why it matters | Files | Done when | State |
 |---|---|---|---|---|---|
 | 1 | ~~[01 Generator](01-generator.md)~~ | Every score rests on these clips | `src/innards/generator/`, its test and benchmark | In the job file | **Done**, [results](results/01-generator.md) |
-| 2 | [06 Probabilities](06-probabilities.md) | Trust. Clip 2011 got 91% odds on a wrong answer | `src/innards/belief/`, its test and benchmark | In the job file | **Second round running** |
+| 2 | [06 Probabilities](06-probabilities.md) | Trust. Clip 2011 got 91% odds on a wrong answer | `src/innards/belief/`, its test and benchmark | In the job file | Two rounds done, **not merged**, [results](results/06-probabilities.md). Third round after 02 and 03 |
 | 3 | [04 Audio](04-audio.md) | Only the hidden shaft's own rhythm breaks most ties | `src/innards/audio/`, its test and benchmark | In the job file | **Running** |
 | 4 | [02 Sound](02-sound.md) | Kind synthetic sound would make every score meaningless | `src/innards/acoustics/`, its test and benchmark | In the job file | Ready |
 | 5 | [03 Video](03-video.md) | Real clips are tilted and shaky. Also most of the running time | `src/innards/video/`, its test and benchmark | In the job file | Ready |
@@ -78,12 +77,12 @@ All measured on synthetic clips until there is a real one.
 
 | Target | Now (synthetic) | How it's measured |
 |---|---|---|
-| True gear train in the top group on 200 new clips, at least 95% | 86 of 100 on `main`. 92 of 100 with job 06, not merged | `benchmarks/score.py` on seeds nobody has used |
-| When it says 90%, right 85 to 95% of the time | With job 06, not merged: claims of 85 to 95% were right 10 times in 16, too few to be sure of the rate | `benchmarks/belief.py check` |
+| True gear train in the top group on 200 new clips, at least 95% | 171 of 200 on `main`: 90 of 92 single pairs, 81 of 108 two-stage trains | `benchmarks/score.py` on seeds nobody has used |
+| When it says 90%, right 85 to 95% of the time | On `main`, claims of 85 to 95% were right 15 times in 24, and claims above that 131 times in 134. Same 200 clips | `benchmarks/belief.py check` |
 | A typical clip in half today's time | Baseline over 8 clips: 5.8 s of CPU time at p50 and 7.1 s at p95 (8.5 and 10.8 s of waiting). Tracking is over 80% of it. So the goal is 2.9 and 3.6 s of CPU time | `benchmarks/speed.py` |
 | Viewer at 60 fps | Not measured | Job 09 |
 
-**Seeds already used:** 0 to 11 and 100 to 113 for tuning. 1000 to 1019 and 2000 to 2023 for reporting, so they're no longer unseen. Each job reports on its own block, `NN100` to `NN999`: job 06 has read 6100 to 6249, 6500 to 6649 and 6900 to 6999, and job 01 has used 1100 to 1499. **90000 to 99999 is kept for the final score. Nobody may run it before then.**
+**Seeds already used:** 0 to 11 and 100 to 113 for tuning. 1000 to 1019 and 2000 to 2023 for reporting, so they're no longer unseen. Each job reports on its own block, `NN100` to `NN999`: job 06 has read all of 6100 to 6999 and reports its third round on 60100 to 60999, and job 01 has used 1100 to 1499. **90000 to 99999 is kept for the final score. Nobody may run it before then.**
 
 ## Scorecard
 
