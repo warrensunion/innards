@@ -5,7 +5,7 @@ Written before the job by a helper that only read. Treat it as a starting point:
 **Decisions from the lead**
 - **Speed:** aim for 3 s of CPU time for a 10-second clip. The brief now says so too, so ignore the 5 s and 8 ms that sections 1 and 6 quote from its old version.
 - **Which way up:** `Clip.frames` now turns films the way a player shows them, and clicks are in that picture. If you decode frames yourself, use `media.turned` on the first frame. It also says which way the rolling shutter ran: in a film turned a quarter it runs across the picture, and in one turned upside down it runs from the bottom up.
-- **Slides** are measured in radii of the part, because no clip gives a scale.
+- **Slides** are measured in radii of the part, because no clip gives a scale. Set `AngleTrack.direction` to the way the position grows. That's also what marks a track as a slide, and its `turns` is then 0.
 - **Done on `main`:** `AngleTrack` has `end_to_end`, and the ratio uses it when the crank and the output both have it.
 - **Play:** score the ratio against the slope of the true angles, as section 6 says. Your honest error goes into service only after job 05 allows for play, or it would rule out the true gears.
 - **Parts that stand still:** give the lead the exact changes to `pipeline.py`, `simple/dynamics.py` and the two tests when you land.
