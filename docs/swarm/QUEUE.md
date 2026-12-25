@@ -15,6 +15,7 @@ Started at 4:25pm on December 24.
 - **A results folder holds one run only.** A second machine run into the same folder could show the first one's twin.
 - **A film that the phone stored on its side is read upright.** Before, a click on the crank would have pointed somewhere else and the clip would have been refused.
 - **The answer is now the likeliest group of gear trains.** Before, one train at 30% beat four at 15% that nobody can tell apart. On 200 synthetic clips that changed 10 verdicts: 6 for the better and 4 for the worse.
+- **Sound from newer iPhones is read,** tried on made-up files only. They save a second track that only Apple can read, and it can come first.
 - **Two faults in the viewer:** you couldn't skip through a clip, and a twin with one gear inside another got stuck.
 - **The benchmark can't score old clips as new ones.** You can delete the 187 MB of older clips in `data/bench/`.
 - **The research check:** 41 of 45 claims from sources held, and nothing breaks the design. The wrong numbers are corrected in [RESEARCH.md](../RESEARCH.md).
