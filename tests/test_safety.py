@@ -199,6 +199,18 @@ ATTACKS = {
         SOUND[:4],
         words(33) + b"hdlr" + words(0, 0) + b"vide" + bytes(13),
     ),
+    "a text track that counts like sound": lambda raw: put(
+        put(raw, SOUND, ONE_TICK, b"stts"), SOUND, box(b"stsz", 1, MANY), b"stsz"
+    ).replace(b"soun", b"text"),
+    "two kinds of handler": lambda raw: put(
+        put(put(raw, SOUND, ONE_TICK, b"stts"), SOUND, box(b"stsz", 1, MANY), b"stsz"),
+        SOUND[:3],
+        words(33) + b"hdlr" + words(0, 0) + b"text" + bytes(13),
+    ),
+    "two chunk tables": lambda raw: put(
+        put(put(raw, SOUND, ONE_TICK, b"stts"), SOUND, box(b"stsc", 1, 1, 2**27, 1), b"stsc"), SOUND, box(b"co64", 100, *[0] * 200)
+    ),
+    "two size tables": lambda raw: put(raw, SOUND, box(b"stz2", 8, 4, 0)),
     **{
         f"{name.decode()} claims more than it holds": lambda raw, name=name: put(raw, SOUND, box(name, MANY, 1), old)
         for name, old in ((b"stts", b"stts"), (b"stsc", b"stsc"), (b"stco", b"stco"), (b"stss", None), (b"stps", None), (b"ctts", None))
@@ -241,6 +253,16 @@ def test_a_header_made_of_a_million_boxes_is_refused_quickly(tmp_path, monkeypat
     assert time.perf_counter() - started < 5
 
 
+def test_a_box_that_ends_in_zeros(tmp_path):
+    """QuickTime files may end a list of boxes with four zero bytes."""
+    path = film(tmp_path / "clip.mov")
+    raw = path.read_bytes()
+    for depth in range(5, 0, -1):
+        raw = put(raw, SOUND[:depth], bytes(4))
+    path.write_bytes(raw)
+    assert watch(clip(tmp_path)) == 30 and len(clip(tmp_path).sound().samples)
+
+
 def test_three_minutes_of_uncompressed_sound(tmp_path):
     """One claimed sample per tick looks like millions, but FFmpeg reads such sound by the chunk."""
     with av.open(str(tmp_path / "clip.mov"), "w") as f:
@@ -259,7 +281,7 @@ def test_a_video_in_pieces_could_hide_its_tables(tmp_path):
         watch(clip(tmp_path))
 
 
-@pytest.mark.parametrize("tail", [b"\0" * 4, b"\0" * 100, b"written by some app"])
+@pytest.mark.parametrize("tail", [b"\0" * 4, b"\0" * 100, b"written by some app", b"SEFT" * 5000])
 def test_leftover_bytes_at_the_end_are_harmless(tmp_path, tail):
     path = film(tmp_path / "clip.mp4")
     path.write_bytes(path.read_bytes() + tail)

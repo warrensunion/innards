@@ -15,7 +15,6 @@ import numpy as np
 MAX_HEADER_BYTES = 32_000_000
 MAX_SAMPLES = 3_000_000  # over all tracks; FFmpeg uses about 36 bytes for each, and 10 minutes of 60 fps needs 170,000
 MAX_BOXES = 20_000
-MAX_LEFTOVER = 4096
 
 _SKIPPED = (b"mdat", b"free", b"skip", b"wide")
 _FIRST = (b"ftyp", b"moov", *_SKIPPED)
@@ -32,7 +31,8 @@ _ENTRY = {b"stts": 8, b"ctts": 8, b"stsc": 12, b"stco": 4, b"co64": 8, b"stss": 
 _TABLES = (*_INSIDE[b"stbl"], *_INSIDE[b"edts"])
 # A table in a leaf is one this check would miss. A header in pieces (moof) or packed (cmov) can hide more of them.
 _HIDDEN = re.compile(rb"(?=" + b"|".join((*_TABLES, b"moof", b"cmov")) + rb")")
-_NOT_SOUND = re.compile(rb"vide|subp|clcp")
+# The same table in two forms. FFmpeg would keep one of them, and this check might count the other.
+_RIVALS = ({b"stco", b"co64"}, {b"stsz", b"stz2"})
 _SMALLEST_BLOCK = 160  # FFmpeg groups uncompressed sound into blocks of at least this many samples
 
 
@@ -58,11 +58,13 @@ def check_header(path: Path) -> None:
             if name == b"mdat":  # only the pictures and sound can be long enough to need these two
                 length = {0: size - at, 1: int.from_bytes(head[8:], "big")}.get(length, length)
             if length < start or at + length > size:
-                if {b"moov", b"mdat"} <= seen and size - at <= MAX_LEFTOVER:
-                    f.seek(at)
-                    header.leaf(f.read())  # some apps leave a few bytes of their own at the end
-                    return
-                raise CutShort
+                if not {b"moov", b"mdat"} <= seen:
+                    raise CutShort
+                if read + size - at > MAX_HEADER_BYTES:
+                    raise Strange
+                f.seek(at)
+                header.leaf(f.read())  # some apps leave a few bytes of their own at the end
+                return
             header.count_box()
             if name not in _SKIPPED:
                 read += length
@@ -100,6 +102,8 @@ class _Header:
         tables: dict[bytes, bytes] = {}
         at, seen = 0, set()
         while at < len(body):
+            if len(body) - at < 8 and not any(body[at:]):
+                break  # QuickTime may end a list of boxes with four zero bytes
             length, child = int.from_bytes(body[at : at + 4], "big"), body[at + 4 : at + 8]
             if length < 8 or at + length > len(body):
                 raise CutShort
@@ -109,8 +113,10 @@ class _Header:
             seen.add(child)
             tables |= self.box(child, body[at + 8 : at + length], _INSIDE[name])
             at += length
+        if any(rivals <= seen for rivals in _RIVALS):
+            raise Strange
         if name == b"trak":
-            self.samples += _samples(tables, could_be_video=bool(_NOT_SOUND.search(body)))
+            self.samples += _samples(tables, is_sound=_is_sound(body))
             if self.samples > MAX_SAMPLES:
                 raise Strange
             return {}
@@ -138,11 +144,17 @@ def _check_claim(name: bytes, body: bytes) -> None:
         raise CutShort
 
 
-def _samples(tables: dict[bytes, bytes], could_be_video: bool) -> float:
+def _is_sound(track: bytes) -> bool:
+    """Whether FFmpeg is certain to take a track for sound. It believes the last handler it meets, wherever that is."""
+    kinds = {track[m.end() + 8 : m.end() + 12] for m in re.finditer(b"hdlr", track)}
+    return b"soun" in kinds and kinds <= {b"soun", b"alis", b"url "}  # the last two say where the data is
+
+
+def _samples(tables: dict[bytes, bytes], is_sound: bool) -> float:
     """How many entries FFmpeg will make for a track."""
     runs = _entries(tables, b"stts", ">u4", 2)
     chunks = _number(tables.get(b"stco", tables.get(b"co64", bytes(8))), 4)
-    if not could_be_video and b"ctts" not in tables and len(runs) == 1 and runs[0, 1] == 1:
+    if is_sound and b"ctts" not in tables and len(runs) == 1 and runs[0, 1] == 1:
         first, per_chunk, _ = _entries(tables, b"stsc", ">u4", 3).T.astype(float)
         many = np.diff(first, append=chunks + 1.0)
         if len(first) and (first[0] != 1 or many.min() < 0):
