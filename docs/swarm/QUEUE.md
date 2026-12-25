@@ -42,7 +42,6 @@ Started at 4:25pm on December 24.
 |---|---|---|
 | 04 Audio, started 2:45am | branch `job/04-audio` | `src/innards/audio/`, `tests/test_audio.py`, `benchmarks/audio.py` |
 | 06 Probabilities, second round | branch `job/06-odds` | `src/innards/belief/`, `tests/test_belief.py`, `benchmarks/belief.py` |
-| The shared changes job 01 asked for, by the lead, in review | branch `fix/shared-fields` | `shot.py`, `clip.py`, `simple/twin.py`, `docs/SPEC.md`, and a few lines of the generator |
 
 ## Next, in order
 
