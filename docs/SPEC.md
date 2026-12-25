@@ -35,6 +35,7 @@ A stage that needs another one, such as `make_clip` calling `synthesize`, import
 ## Units and frames
 
 - SI everywhere: metres, radians, seconds, kilograms, newton metres, hertz. Speeds shown to people are in turns per second. Names say so when a number isn't SI (`tilt_deg`, `noise_db`, `crank_hz` for turns per second).
+- A clip gives no scale, so a tracked slide's position is in radii of the part, as given in `clip.json`. In a `Mechanism` and in `truth.json` it's in metres.
 - A shaft's `position` is where its axis is. For a slide it's where the slide is when its position reads 0.
 - With a clutch, `Mechanism.dynamics` is what the crank feels while it coasts, because the output runs on alone. `driven` in `truth.json` is what it feels while it drives.
 - The larger gear of an `internal` mesh is the ring. Play in a planetary set is stated at the sun, even when the sun is the part that's fixed.
@@ -64,7 +65,7 @@ Shaft names are fixed: `crank` is the driven input, `output` is the visible outp
 
 `Evidence` holds everything learned from one clip. A stage leaves a field empty when it couldn't measure it, and adds a plain sentence to `warnings`. It never fills in a guess.
 
-- `AngleTrack.sigma` is random error, independent between frames. `drift` is error that neighbouring frames share. They are separate because averaging removes the first and not the second.
+- `AngleTrack.sigma` is random error, independent between frames. `drift` is error that neighbouring frames share. They are separate because averaging removes the first and not the second. `end_to_end` is the error of the whole turn from start to finish, for the gear ratio. It's None when a tracker doesn't work it out, and the ratio then uses the other two, which overstates its error.
 - `AngleTrack.aliases` lists other speeds that would look the same on film, with their probabilities. The video stage doesn't choose between them. Inference does.
 - `OrderSpectrum` is the whole curve, in dB above the local noise floor. Peaks alone would lose two kinds of evidence: tones that should be there and aren't, and faint sidebands.
 - Loudness is never evidence about friction. Phones adjust gain as they record.

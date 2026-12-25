@@ -11,13 +11,14 @@ import numpy as np
 
 @dataclass(frozen=True)
 class AngleTrack:
-    """How one visible part moved. angle is unwrapped radians (metres for a slide)."""
+    """How one visible part moved. angle is unwrapped radians, or for a slide its position in radii of the part."""
 
     part: str
     t: np.ndarray
     angle: np.ndarray
     sigma: np.ndarray  # one standard deviation of each angle, independent between frames
     drift: float = 0.0  # slow error shared by neighbouring frames, one standard deviation, radians
+    end_to_end: float | None = None  # error of the total angle, from a line through the clip. None when not worked out
     symmetry: int = 1  # the part looks the same after 1/symmetry of a turn, so fast motion may be aliased
     # Other readings of an aliased track: (extra turns per second, probability). Add 2 pi x extra x t to angle.
     aliases: tuple[tuple[float, float], ...] = ((0.0, 1.0),)
