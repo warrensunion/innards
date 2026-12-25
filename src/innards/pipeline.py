@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import filecmp
+import shutil
 from itertools import combinations
 from pathlib import Path
 
@@ -47,21 +48,39 @@ def run(clips: list[Clip], out: Path) -> Posterior:
     _make_room(out)
     evidence = [observe(c) for c in clips]
     for e in evidence:
-        e.save(out / f"evidence-{e.clip}.json")
         for warning in e.warnings:
             print(f"Note on {e.clip}: {warning}")
     posterior = stages.fit_dynamics(infer(evidence), evidence)
-    posterior.save(out / "posterior.json")
+    try:
+        _write(out, clips, evidence, posterior)
+    except OSError as e:
+        raise ClipError(f"The results can't be written in {out}: {e.strerror or e}. Put that right, or give --out another name.") from e
     if not posterior.hypotheses:
-        for old in ("twin.json", "twin.xml"):  # from an earlier run, and not of this machine
-            (out / old).unlink(missing_ok=True)
         raise ClipError(
             "None of the gear trains innards knows fits what it saw and heard. Check that clip.json has the crank and the "
             "output where they are in the first frame, and that nothing hides them for long. If that's all right, the "
             f"machine may hold something it can't work out yet. What it measured is in {out}."
         )
-    stages.build(posterior, out, clips[0].info.object)
     return posterior
+
+
+def _write(out: Path, clips: list[Clip], evidence: list[Evidence], posterior: Posterior) -> None:
+    """Replace an earlier run's files with this one's. The old twin goes first and the new one comes last, so a run that is
+    stopped halfway never leaves a twin beside another machine's clip."""
+    odds, video = out / "posterior.json", out / "clip.mp4"
+    for old in ("twin.json", "twin.xml"):
+        (out / old).unlink(missing_ok=True)
+    if odds.exists():
+        for old in out.glob("evidence-*.json"):
+            old.unlink()
+    posterior.save(odds)  # before the rest, because it marks the folder as a run's and not somebody's clip
+    for e in evidence:
+        e.save(out / f"evidence-{e.clip}.json")
+    if video.exists():
+        video.chmod(0o666)  # an older version left a read-only copy of a read-only clip
+    shutil.copyfile(clips[0].media, video)
+    if posterior.hypotheses:
+        stages.build(posterior, out, clips[0].info.object)
 
 
 def _all_different(clips: list[Clip]) -> None:

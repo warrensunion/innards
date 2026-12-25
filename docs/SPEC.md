@@ -26,7 +26,7 @@ make_clip ──► clip folder ──► track ──► listen ──► measu
 | `weigh` | `(list[Candidate], list[Evidence]) -> Posterior` | Probability of each, grouped by what can't be told apart |
 | `fit_dynamics` | `(Posterior, list[Evidence]) -> Posterior` | Puts friction and play on the mechanisms |
 | `advise` | `(Posterior, list[Evidence]) -> list[Advice]` | Which clip to film next, best first |
-| `build` | `(Posterior, folder, name) -> Path` | Writes `twin.xml` and `twin.json` |
+| `build` | `(Posterior, folder, name) -> Path` | Writes `twin.xml`, then `twin.json`. That file comes last, because it marks a finished run |
 
 `make_clip` calls one more stage, the sound generator: `synthesize(Mechanism, t, angles, Recording, seed) -> samples` at 48 kHz. `make_clip` and `synthesize` are only for synthetic clips. A real clip starts at `track`.
 
