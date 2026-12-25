@@ -108,10 +108,11 @@ class Flat:
     soft: bool = False  # a shadow or a highlight, which blur wouldn't change
     _smears: dict = field(default_factory=dict, repr=False)
 
-    def corners(self, t: np.ndarray) -> tuple[np.ndarray, float]:
-        """The picture's middle at some moments, and how far it reaches from there."""
+    def corners(self, t: np.ndarray, turning: bool = True) -> tuple[np.ndarray, float]:
+        """The picture's middle at some moments, and how far it reaches from there. The part's own middle if not turning."""
         x, y, a = self.path.at(t)
-        x, y = x + self.offset * np.cos(a), y + self.offset * np.sin(a)
+        out = self.offset if turning else 0.0
+        x, y = x + out * np.cos(a), y + out * np.sin(a)
         at = self.origin + x[:, None] * self.basis[:, 0] + y[:, None] * self.basis[:, 1] + self.height * self.basis[:, 2]
         return at, max(self.picture.shape[:2]) * self.scale / 2
 
@@ -141,38 +142,36 @@ class Flat:
             at.append(line[0].astype(np.float32)[:, None] + line[1].astype(np.float32)[:, None] * across)
         under = 1 / (fixed[:, 2].astype(np.float32)[:, None] + slope[:, 2].astype(np.float32)[:, None] * across)
         patch = cv2.remap(picture, at[0] * under, at[1] * under, cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT)
+        if exposure > 0:
+            moved, _ = self.corners(t[len(t) // 2] + np.array([-0.5, 0.5]) * exposure, turning=False)
+            patch = _streak(patch, *np.diff(View(view.position, axes[len(t) // 2]).project(moved), axis=0)[0])
         _blend(canvas[y0:y1, x0:x1], patch)
 
     def _smeared(self, t: float, exposure: float) -> np.ndarray:
-        """The picture as it looks when the part moves this fast while the shutter is open."""
-        x, y, a = self.path.at(np.array([t - exposure / 2, t + exposure / 2]))
-        turn, slide = abs(a[1] - a[0]), float(np.hypot(x[1] - x[0], y[1] - y[0]))
-        reach = self.offset + max(self.picture.shape[:2]) * self.scale / 2
-        texels = (turn * reach + slide) / self.scale
+        """The picture as it looks when the part turns this fast while the shutter is open."""
+        a0, a1 = self.path.at(t + np.array([-0.5, 0.5]) * exposure)[2]
+        reach = (self.offset + max(self.picture.shape[:2]) * self.scale / 2) / self.scale
+        texels = abs(a1 - a0) * reach
         if texels < 1:
             return self.picture
         level = int(round(np.log(texels) / SMEAR_STEP))
-        key = level, turn * reach > slide
-        if key not in self._smears:
-            length = np.exp(level * SMEAR_STEP) * self.scale
-            self._smears[key] = self._smear(length / reach, 0.0) if key[1] else self._smear(0.0, length)
-        return self._smears[key]
+        if level not in self._smears:
+            self._smears[level] = self._smear(np.exp(level * SMEAR_STEP) / reach, reach)
+        return self._smears[level]
 
-    def _smear(self, turn: float, slide: float) -> np.ndarray:
+    def _smear(self, turn: float, reach: float) -> np.ndarray:
         rows, columns = self.picture.shape[:2]
-        pad = int(np.ceil((self.offset * np.sin(min(turn, np.pi) / 2) + slide / 2) / self.scale)) + 1
+        away = np.array([self.offset / self.scale, 0.0])
+        pad = int(np.ceil(away[0] * np.sin(min(turn, np.pi) / 2))) + 1
         size = columns + 2 * pad, rows + 2 * pad
         middle, wide = np.array([columns - 1, rows - 1]) / 2, np.array([size[0] - 1, size[1] - 1]) / 2
         total, flip = np.zeros((size[1], size[0], 4), np.float32), np.diag([1.0, -1.0])
-        reach = self.offset + max(rows, columns) * self.scale / 2
-        steps = int(np.clip(np.ceil((turn * reach + slide) / self.scale / 1.2), 2, 90))
+        steps = int(np.clip(np.ceil(turn * reach / 1.2), 2, 90))
         for part in (np.arange(steps) + 0.5) / steps - 0.5:
             c, s = np.cos(part * turn), np.sin(part * turn)
             back = np.array([[c, s], [-s, c]])
-            away = np.array([self.offset, 0.0])
-            move = middle + flip @ (back @ away - away - [part * slide, 0.0]) / self.scale
             matrix = flip @ back @ flip
-            matrix = np.column_stack([matrix, move - matrix @ wide])
+            matrix = np.column_stack([matrix, middle + flip @ (back @ away - away) - matrix @ wide])
             total += cv2.warpAffine(self.picture, matrix, size, flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP)
         return (total / steps + 0.5).astype(np.uint8)
 
@@ -262,7 +261,8 @@ def shoot(scene: Scene, view: View, camera: Camera, shake: Shake, times: np.ndar
             if box:
                 layer.draw(canvas, view, box, axes[box[1] : box[3]], t[box[1] : box[3]], camera.exposure_s)
         if not steady:
-            canvas = _hand_blur(canvas, shake, t[HEIGHT // 2], camera.exposure_s)
+            pan, tilt, _ = np.diff(shake.at(t[HEIGHT // 2] + np.array([-0.5, 0.5]) * camera.exposure_s), axis=0)[0] * FOCAL
+            canvas = _streak(canvas, pan, -tilt)
         i, j = rng.integers(0, 64, 2)
         lit = cv2.multiply(cv2.LUT(canvas, tone), light, dtype=cv2.CV_32F)
         yield cv2.add(lit, np.ascontiguousarray(grain[i : i + HEIGHT, j : j + WIDTH]), dtype=cv2.CV_8U)
@@ -272,8 +272,8 @@ def _box(layer, view: View, axes: np.ndarray, t: np.ndarray, exposure: float):
     """The part of the frame a layer can touch while the frame is read."""
     at, reach = layer.corners(np.array([t[0] - exposure / 2, t[HEIGHT // 2], t[-1] + exposure / 2]))
     depth = -((at - view.position) @ view.axes[:, 2]).max() - reach
-    if depth <= 0:
-        return None
+    if depth < 0.1 * view.position[2]:
+        return 0, 0, WIDTH, HEIGHT  # too long to bound, like an arm
     centre = np.concatenate([View(view.position, axes[k]).project(at) for k in (0, -1)])
     r = reach * 1.05 * FOCAL / depth + 3
     x0, y0 = np.floor(centre.min(axis=0) - r).astype(int).clip(0)
@@ -282,19 +282,19 @@ def _box(layer, view: View, axes: np.ndarray, t: np.ndarray, exposure: float):
     return (x0, y0, x1, y1) if x1 > x0 and y1 > y0 else None
 
 
-def _hand_blur(canvas: np.ndarray, shake: Shake, t: float, exposure: float) -> np.ndarray:
-    """Blur from the phone moving while the shutter is open. It's the same all over, and only ever a few pixels long."""
-    before, after = shake.at(t + np.array([-0.5, 0.5]) * exposure)[:, :2] * FOCAL
-    dx, dy = np.clip(after - before, -10, 10) * [1, -1]
-    if np.hypot(dx, dy) < 0.4:
-        return canvas
+def _streak(picture: np.ndarray, dx: float, dy: float) -> np.ndarray:
+    """Blur along a straight line this many pixels long. For movement that is the same all over the picture."""
+    length = np.hypot(dx, dy)
+    if length < 0.4:
+        return picture
+    dx, dy = np.array([dx, dy]) * min(1.0, 30 / length)
     half = int(np.ceil(max(abs(dx), abs(dy)) / 2)) + 1
-    kernel = np.zeros((2 * half + 1, 2 * half + 1), np.float32)
-    for part in np.linspace(-0.5, 0.5, 9):
+    kernel, steps = np.zeros((2 * half + 1, 2 * half + 1), np.float32), 2 * half + 5
+    for part in (np.arange(steps) + 0.5) / steps - 0.5:
         x, y = half + part * dx, half + part * dy
         i, j = int(y), int(x)
-        kernel[i : i + 2, j : j + 2] += np.outer([1 - y + i, y - i], [1 - x + j, x - j]) / 9
-    return cv2.filter2D(canvas, -1, kernel, borderType=cv2.BORDER_REPLICATE)
+        kernel[i : i + 2, j : j + 2] += np.outer([1 - y + i, y - i], [1 - x + j, x - j]) / steps
+    return cv2.filter2D(picture, -1, kernel, borderType=cv2.BORDER_REPLICATE)
 
 
 def _still(scene: Scene, view: View) -> np.ndarray:

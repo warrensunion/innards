@@ -24,6 +24,7 @@ TABLE = 8192  # points per turn in a linkage's motion table
 @dataclass(frozen=True)
 class Run:
     mechanism: Mechanism  # with every number the simulation used
+    shot: Shot
     t: np.ndarray
     angles: dict[str, np.ndarray]
     inertia: dict[str, float]  # of each shaft about itself; kg for a slide
@@ -56,10 +57,21 @@ def driving_way(m: Mechanism) -> int:
 
 
 def total_play(m: Mechanism) -> float:
-    """How far the input can turn with the output held, in radians."""
-    rate = rates(m)
-    at = lambda c: abs(rate[c.sun if isinstance(c, Planetary) and c.sun != GROUND else c.a])
-    return sum(c.backlash / at(c) for c in m.couplings if isinstance(c, Mesh | Planetary) and c.backlash)
+    """How far the input can turn with the output held, in radians. The gaps of a train close one after another."""
+    rate, total = rates(m), 0.0
+    for c in m.couplings:
+        if isinstance(c, Planetary):  # play is stated at the sun, so the other members count by their share of a sun's turn
+            name, share = next((n, w) for n, w in _planet_shares(c) if n != GROUND)
+            total += c.backlash / abs(share * rate[name])
+        elif isinstance(c, Mesh):
+            total += c.backlash / abs(rate[c.a])
+    return total
+
+
+def _planet_shares(c: Planetary) -> tuple[tuple[str, float], ...]:
+    """The set's equation is that these times the angles of the members add up to zero."""
+    ring = c.teeth_ring / c.teeth_sun
+    return (c.sun, 1.0), (c.ring, ring), (c.carrier, -1.0 - ring)
 
 
 def fill_dynamics(m: Mechanism, rng: np.random.Generator) -> Mechanism:
@@ -139,7 +151,7 @@ def simulate(m: Mechanism, shot: Shot = Shot(), seed: int = 0) -> Run:
         q = q + STEP * v
     named = lambda values: {k: float(x) for k, x in zip(names, values)}
     return Run(
-        m, t, {k: log[:, j] for j, k in enumerate(names)}, named(inertia), named(viscous), named(coulomb), play,
+        m, shot, t, {k: log[:, j] for j, k in enumerate(names)}, named(inertia), named(viscous), named(coulomb), play,
         act.released, act.landed, act.weight,
     )
 
@@ -174,11 +186,9 @@ class _Row:
         self.state = 1 if self.fixed else 0
         self.row = np.zeros(len(names))
         if isinstance(c, Planetary):
-            s, r = c.teeth_sun, c.teeth_ring
-            scale = s if c.sun != GROUND else r
-            for name, w in ((c.sun, s), (c.ring, r), (c.carrier, -(s + r))):
+            for name, share in _planet_shares(c):
                 if name != GROUND:
-                    self.row[names.index(name)] += w / scale
+                    self.row[names.index(name)] += share
         elif isinstance(c, Mesh):
             self.row[names.index(c.a)], self.row[names.index(c.b)] = 1.0, -1 / c.ratio
         elif isinstance(c, Clutch):

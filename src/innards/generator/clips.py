@@ -11,7 +11,7 @@ import av
 import numpy as np
 
 from ..clip import Clip, ClipInfo, VisiblePart
-from ..mechanism import Linkage, Mechanism
+from ..mechanism import GROUND, Linkage, Mechanism, Mesh, Planetary, Shaft
 from ..shot import Camera, Recording, Shot
 from . import look as looks
 from .film import FOCAL, HEIGHT, WIDTH, Drum, Flat, Path as Way, Scene, Shake, View, shoot
@@ -66,7 +66,8 @@ def make_clip(
         "released": run.released,
         "landed": run.landed,
         "parts": [asdict(p) for p in parts],
-        "look": asdict(look),
+        "look": asdict(stage.look),
+        "fits": layout.fits,
         "view": {"position": stage.view.position.tolist(), "axes": stage.view.axes.tolist(), "focal_px": FOCAL},
         "shake": shake.at(times).tolist(),
     }
@@ -78,10 +79,15 @@ class Stage:
     """The machine as layers for the camera, and the camera in front of it."""
 
     def __init__(self, layout: Layout, run: Run, look: Look, camera: Camera, rng: np.random.Generator):
-        self.layout, self.run, self.look = layout, run, look
-        m = layout.mechanism
+        self.layout, self.run, self.m = layout, run, layout.mechanism
+        self.look = look = self._suited(look)
         self.size = max(layout.outside.values())
-        self.heights = {k: (0.16 if k == m.input else 0.05) * self.size + 0.004 for k in layout.outside}
+        self.slides = {c.b for c in self.m.couplings if isinstance(c, Linkage) and c.kind == "crank_slider"}
+        self.levers = {c.b for c in self.m.couplings if isinstance(c, Linkage) and c.kind == "four_bar"}
+        lift = {True: 0.16, False: 0.05}
+        self.heights = {k: lift[k == self.m.input] * min(self.size, 3 * r) + 0.004 for k, r in layout.outside.items()}
+        self.drums = {k: self._drum_ends(k) for k in layout.outside if abs(self.m.shaft(k).axis[2]) < 0.5}
+        self.floor = -max([layout.depth, *(layout.depth / 2 + 1.1 * layout.outside[k] for k in self.drums)])
         self.view = self._aim(np.radians(camera.tilt_deg), rng)
         distance = float(np.linalg.norm(self.view.position - [*layout.case_centre, 0]))
         self.fine = distance / FOCAL * 0.8  # metres per texel, a little finer than a pixel
@@ -89,21 +95,40 @@ class Stage:
         light = 1 + 0.12 * (x * np.cos(look.lamp) - y * np.sin(look.lamp)) - 0.13 * (x * x + y * y)
         self.scene = Scene(self._still(distance, rng), self._moving(rng), light)
 
-    def _corners(self) -> np.ndarray:
-        """Points that have to be in the picture."""
-        lay = self.layout
-        ring = np.linspace(0, 2 * np.pi, 16, endpoint=False)
-        points = [np.append(lay.case_centre + lay.case_half * [i, j], 0) for i in (-1, 1) for j in (-1, 1)] if not lay.round else []
-        points += [np.array([*(lay.case_centre + lay.case_half * [np.cos(a), np.sin(a)]), 0]) for a in ring] if lay.round else []
-        for name, r in lay.outside.items():
-            at = np.array(lay.mechanism.shaft(name).position)
-            points += [np.array([*(at + 1.05 * r * np.array([np.cos(a), np.sin(a)])), self.heights[name]]) for a in ring]
-        return np.array(points)
+    def _suited(self, look: Look) -> Look:
+        """A bicycle has pedals and wire spokes whatever the dice said."""
+        return replace(look, crank="pedals", output="wire") if self.layout.open else look
+
+    def _drum_ends(self, name: str) -> tuple[np.ndarray, np.ndarray, float]:
+        """A part on a shaft that leaves through the side of the case: its middle, its axis and its length."""
+        lay, shaft = self.layout, self.m.shaft(name)
+        axis, at = np.array(shaft.axis), np.array(shaft.position)
+        side = int(np.argmax(np.abs(axis[:2])))
+        to_edge = lay.case_half[side] - (at - lay.case_centre)[side] * axis[side]
+        length = 0.9 * lay.outside[name]
+        return np.append(at + axis[:2] * (to_edge + 0.3 * length + length / 2), -lay.depth / 2), axis, length
+
+    def _rim(self, name: str) -> np.ndarray:
+        """Points round the edge of everything a part sweeps over."""
+        r, ring = self.layout.outside[name], np.linspace(0, 2 * np.pi, 16, endpoint=False)
+        if name in self.drums:
+            middle, axis, length = self.drums[name]
+            across = np.cross(axis, [0, 0, 1.0])
+            return np.array([middle + e * axis * length / 2 + r * (np.cos(a) * np.array([0, 0, 1.0]) + np.sin(a) * across) for a in ring for e in (-1, 1)])
+        x, y = self.m.shaft(name).position
+        path = self.run.angles[name] if name in self.slides else np.zeros(1)
+        return np.array([[x + end + 1.05 * r * np.cos(a), y + 1.05 * r * np.sin(a), self.heights[name]] for a in ring for end in {path.min(), path.max()}])
 
     def _aim(self, tilt: float, rng) -> View:
         """Stand where the whole machine fits, about as well centred as a person would."""
-        towards, fill = rng.uniform(0, 2 * np.pi), rng.uniform(0.84, 0.95)
-        points, target, distance = self._corners(), np.array([*self.layout.case_centre, 0.0]), 1.0
+        lay, towards, fill = self.layout, rng.uniform(0, 2 * np.pi), rng.uniform(0.84, 0.95)
+        for _, axis, _ in self.drums.values():
+            towards = np.arctan2(axis[1], axis[0]) + rng.uniform(-0.25, 0.25)  # where both ends can be seen
+        ring = np.linspace(0, 2 * np.pi, 24, endpoint=False)
+        around = np.stack([np.cos(ring), np.sin(ring)], 1) if lay.round else np.array([(-1, -1), (-1, 1), (1, -1), (1, 1)])
+        case = np.column_stack([lay.case_centre + lay.case_half * around, np.zeros(len(around))])
+        points = np.concatenate([case, *(self._rim(k) for k in lay.outside)])
+        target, distance = np.append(lay.case_centre, 0.0), 1.0
         for _ in range(12):
             view = View.at(target, distance, tilt, towards)
             seen = view.project(points)
@@ -113,47 +138,105 @@ class Stage:
             distance *= float(max((hi - lo) / [WIDTH, HEIGHT])) / fill
         return view
 
-    def _still(self, distance: float, rng) -> list:
-        lay, still = self.layout, Way(1.0, *np.zeros((3, 2)))
-        centre = Way(1.0, *(np.full(2, v) for v in lay.case_centre), np.zeros(2))
-        ground = looks.table(self.look.table, 1024, rng)
-        box = looks.case(self.look, lay.case_half, lay.round, self.fine, rng)
-        layers = [Flat(ground, 5 * distance / 1024, centre, -lay.depth)]
-        fall = np.array([np.cos(self.look.lamp), np.sin(self.look.lamp)]) * self.look.lamp_height * lay.depth
-        dark = looks.shadow(box, self.fine, 0.2 * lay.depth + self.fine, 0.5)
-        layers.append(Flat(dark, self.fine, Way(1.0, centre.x - fall[0], centre.y - fall[1], still.angle), -lay.depth))
-        wall = looks.side(box)
-        layers += [Flat(wall, self.fine, centre, z) for z in np.linspace(-lay.depth, 0, 11)[:-1]]
-        layers.append(Flat(box, self.fine, centre, 0.0))
+    def _still(self, distance: float, rng) -> list[Flat]:
+        lay, look = self.layout, self.look
+        fixed = lambda x, y: Way(1.0, np.full(2, float(x)), np.full(2, float(y)), np.zeros(2))
+        centre = fixed(*lay.case_centre)
+        layers = [Flat(looks.table(look.table, 1024, rng), 5 * distance / 1024, centre, self.floor)]
+        if lay.open:
+            at = [np.array(self.m.shaft(k).position) - lay.case_centre for k in (self.m.input, "output")]
+            seat = at[0] + [0.3 * (at[1] - at[0])[0], 0.42]
+            box, reach = looks.frame([at[0], at[1], seat, at[0]], 0.55, self.fine, look), 0.0
+        else:
+            box, reach = looks.case(look, lay.case_half, lay.round, self.fine, rng), lay.depth
+        fall = np.array([np.cos(look.lamp), np.sin(look.lamp)]) * look.lamp_height * -self.floor
+        soft = 0.2 * -self.floor + self.fine
+        layers.append(Flat(looks.shadow(box, self.fine, soft, 0.5), self.fine, fixed(*(lay.case_centre - fall)), self.floor))
+        wall, slices = looks.side(box), int(np.clip(reach / self.fine / 2, 8, 48))  # close enough together to look solid
+        layers += [Flat(wall, self.fine, centre, z) for z in np.linspace(-reach, 0, slices)[:-1] if reach]
+        layers.append(Flat(box, self.fine, centre, -0.03 if lay.open else 0.0))
+        for name in self.slides:
+            x, y = self.m.shaft(name).position
+            path = self.run.angles[name]
+            layers.append(Flat(looks.slot(np.ptp(path) + 0.01, 0.6 * lay.outside[name], self.fine), self.fine, fixed(x + (path.min() + path.max()) / 2, y), 0.0))
         return layers
 
-    def _way(self, name: str) -> Way:
-        a, (x, y) = self.run.angles[name], self.layout.mechanism.shaft(name).position
-        return Way(STEP, np.full(len(a), x), np.full(len(a), y), a)
+    def _way(self, name: str, first: float = 0.0) -> Way:
+        a, (x, y) = self.run.angles[name], self.m.shaft(name).position
+        still = np.ones(len(a))
+        return Way(STEP, x + a, y * still, 0 * still) if name in self.slides else Way(STEP, x * still, y * still, a + first)
 
     def _moving(self, rng) -> list:
-        lay, look, m = self.layout, self.look, self.layout.mechanism
-        shadows, layers = [], []
+        lay, look, m = self.layout, self.look, self.m
+        shadows, layers, hands = [], [], []
+        reach = lay.outside[m.input]
         for name in sorted(lay.outside, key=lambda n: self.heights[n]):
-            r, z, way = lay.outside[name], self.heights[name], self._way(name)
-            face = looks.crank(look, r, self.fine, rng) if name == m.input else looks.wheel(look, r, self.fine, rng)
-            shadows.append(self._shadow(face, way, z))
-            layers.append(Flat(looks.side(face), self.fine, way, z - 0.04 * self.size))
-            layers.append(Flat(face, self.fine, way, z))
-            whole = look.crank == "wheel" if name == m.input else look.output != "spokes"
-            if look.sheen > 0.03 and whole:
-                unturned = Way(STEP, way.x, way.y, np.zeros(len(way.x)))
-                layers.append(Flat(looks.sheen(r, self.fine, look.sheen, look.lamp), self.fine, unturned, z, soft=True))
+            r, z = lay.outside[name], self.heights[name]
+            if name in self.drums:
+                layers += self._drum(name, rng)
+                continue
+            way = self._way(name, rng.uniform(0, 2 * np.pi) if name == m.input else 0.0)
+            covered = reach / r if name != m.input and np.allclose(m.shaft(name).position, m.shaft(m.input).position) else 0.0
             if name == m.input:
-                layers += self._knob(way, r, z, rng)
-        return shadows + layers
+                face = looks.crank(look, r, self.fine, rng)
+            elif name in self.slides:
+                face = looks.block(look, r, self.fine)
+            elif name in self.levers:
+                face = looks.lever(look, r, self.fine)
+            else:
+                face = looks.wheel(look, r, self.fine, rng, covered)
+            shadows.append(self._shadow(face, way, z))
+            layers += [Flat(looks.side(face), self.fine, way, z - 0.03 * min(r, self.size)), Flat(face, self.fine, way, z)]
+            whole = look.crank == "wheel" if name == m.input else look.output in ("solid", "holes") and name not in self.slides | self.levers
+            if look.sheen > 0.03 and whole:
+                layers.append(Flat(looks.sheen(r, self.fine, look.sheen, look.lamp), self.fine, replace(way, angle=0 * way.angle), z, soft=True))
+            if name == m.input:
+                knob, top = self._knob(way, r, z)
+                layers += knob
+                hands += self._hand(way, 0.84 * r, 0.16 * r, top, self._away(name, rng), rng)
+            elif self.run.shot.action == "hold_output" and name not in self.slides:
+                hands += self._hand(way, 0.9 * r, 0.14 * reach, z + 0.004, self._away(name, rng), rng)
+        return shadows + layers + (hands if look.hand else [])
 
-    def _knob(self, way: Way, r: float, z: float, rng) -> list:
-        size, reach = 0.16 * r, 0.84 * r
-        top, colour = z + 0.3 * r, looks.PLASTIC[self.look.knob_colour]
-        stem = looks.disc(size, self.fine, looks.tint(colour, -0.35))
-        layers = [Flat(stem, self.fine, way, h, reach) for h in np.linspace(z, top, 5)[1:-1]]
-        return [*layers, Flat(looks.disc(size, self.fine, colour), self.fine, way, top, reach)]
+    def _drum(self, name: str, rng) -> list:
+        middle, axis, length = self.drums[name]
+        r, way = self.layout.outside[name], Way(STEP, *np.zeros((2, len(self.run.t))), self.run.angles[name])
+        layers = [Drum(looks.drum(self.look, r, length, self.fine, rng), middle, axis, r, length, way)]
+        end = middle + axis * length / 2
+        if (self.view.position - end) @ axis > 0:
+            front = np.array([0.0, 0.0, 1.0])
+            basis = np.stack([front, np.cross(axis, front), axis], axis=1)
+            layers.append(Flat(looks.wheel(replace(self.look, output="solid"), r, self.fine, rng), self.fine, way, 0.0, origin=end, basis=basis))
+        return layers
+
+    def _knob(self, way: Way, r: float, z: float) -> tuple[list[Flat], float]:
+        size, top, colour = 0.16 * r, z + 0.3 * r, looks.PLASTIC[self.look.knob_colour]
+        stem, cap = looks.disc(size, self.fine, looks.tint(colour, -0.35)), looks.disc(size, self.fine, colour)
+        ends = (0.84 * r, -0.84 * r) if self.look.crank == "pedals" else (0.84 * r,)
+        layers = [Flat(stem, self.fine, way, h, e) for e in ends for h in np.linspace(z, top, 5)[1:-1]]
+        return layers + [Flat(cap, self.fine, way, top, e) for e in ends], top
+
+    def _hand(self, way: Way, out: float, grip: float, height: float, away: float, rng) -> list[Flat]:
+        """A hand that goes round with what it holds, without turning, and is gone soon after it lets go."""
+        x, y = way.x + out * np.cos(way.angle), way.y + out * np.sin(way.angle)
+        if self.run.released is not None:
+            free = np.clip(self.run.t - self.run.released, 0, None)
+            held, gone = np.searchsorted(self.run.t, self.run.released), 4.0 * free**2 + 0.3 * free
+            x = np.where(free > 0, x[held] + gone * np.cos(away), x)
+            y = np.where(free > 0, y[held] + gone * np.sin(away), y)
+        wrist = away + 0.05 * np.sin(way.angle + rng.uniform(0, 6))
+        fingers, sleeve, middle = looks.hand(grip, self.fine, rng)
+        path = Way(STEP, x, y, wrist)
+        return [Flat(sleeve, 3 * self.fine, path, height + 0.004, middle, soft=True), Flat(fingers, self.fine, path, height + 0.004)]
+
+    def _away(self, name: str, rng) -> float:
+        """Which way an arm comes in from. People keep it off the other part they are filming, more or less."""
+        here = [np.array(self.m.shaft(k).position) for k in self.layout.outside if k == name]
+        there = [np.array(self.m.shaft(k).position) for k in self.layout.outside if k != name]
+        apart = here[0] - there[0] if there else np.zeros(2)
+        if np.hypot(*apart) < 1e-6:
+            return float(rng.uniform(-2.6, -0.5))  # from below
+        return float(np.arctan2(apart[1], apart[0]) + rng.uniform(-0.8, 0.8))
 
     def _shadow(self, face: np.ndarray, way: Way, height: float) -> Flat:
         shift = height * self.look.lamp_height
@@ -162,12 +245,18 @@ class Stage:
 
     def parts(self, shake: Shake) -> list[VisiblePart]:
         """Where each part really is in the first frame."""
-        m, first = self.layout.mechanism, View(self.view.position, self.view.axes @ shake.rotations(np.zeros(1))[0])
+        first = View(self.view.position, self.view.axes @ shake.rotations(np.zeros(1))[0])
         out = []
         for name, r in self.layout.outside.items():
-            point = np.array([*m.shaft(name).position, self.heights[name]])
+            x, y = self.m.shaft(name).position
+            point = np.array([x + (self.run.angles[name][0] if name in self.slides else 0.0), y, self.heights[name]])
+            if name in self.drums:
+                middle, axis, length = self.drums[name]
+                end = middle + axis * length / 2
+                point = end if (first.position - end) @ axis > 0 else middle
             depth = -(point - first.position) @ first.axes[:, 2]
-            out.append(VisiblePart(name, tuple(float(v) for v in first.project(point)), float(r * FOCAL / depth)))
+            kind = "slide" if name in self.slides else "rotation"
+            out.append(VisiblePart(name, tuple(float(v) for v in first.project(point)), float(r * FOCAL / depth), kind))
         return out
 
 
@@ -179,11 +268,36 @@ def _clicked(p: VisiblePart, rng: np.random.Generator) -> VisiblePart:
 
 
 def _record(run: Run, seconds: float, recording: Recording, seed: int) -> tuple[np.ndarray, Recording]:
+    """The sound, and the settings that really went into it."""
     from .. import stages
 
     keep = run.t <= seconds + STEP / 2
-    angles = {k: v[keep] for k, v in run.angles.items()}
-    return stages.synthesize(run.mechanism, run.t[keep], angles, recording, seed + 1), recording
+    m, t, angles = run.mechanism, run.t[keep], {k: v[keep] for k, v in run.angles.items()}
+    if not stages.synthesize.__module__.startswith("innards.simple"):
+        return stages.synthesize(m, t, angles, recording, seed + 1), recording
+    # The simple sound only knows pairs of gears, and ignores delay and suppression. Delete this once job 02 is in use.
+    sound = stages.synthesize(*_as_gears(m, t, angles), recording, seed + 1)
+    shift = int(round(recording.delay_s * RATE))
+    sound = np.roll(sound, shift)
+    sound[: max(shift, 0)] = 0
+    sound[len(sound) + min(shift, 0) :] = 0
+    return sound, replace(recording, suppression_db=0.0)
+
+
+def _as_gears(m: Mechanism, t: np.ndarray, angles: dict) -> tuple[Mechanism, np.ndarray, dict]:
+    """Only what makes a tooth tone, as pairs of gears. A planetary set sounds like its sun against its ring, seen from
+    the carrier."""
+    turn = {GROUND: np.zeros(len(t)), **angles}
+    pairs, seen = [], {}
+    for i, c in enumerate(m.couplings):
+        if isinstance(c, Planetary):
+            seen |= {f"sun{i}": turn[c.sun] - turn[c.carrier], f"ring{i}": turn[c.ring] - turn[c.carrier]}
+            pairs.append(Mesh(f"sun{i}", f"ring{i}", c.teeth_sun, c.teeth_ring))
+        elif isinstance(c, Mesh) and c.kind not in ("belt", "friction"):
+            seen |= {c.a: turn[c.a], c.b: turn[c.b]}
+            pairs.append(c)
+    seen = seen or {m.input: angles[m.input]}
+    return Mechanism(tuple(Shaft(k, False) for k in seen), tuple(pairs), input=next(iter(seen))), t, seen
 
 
 def _write(path: Path, frames, fps: int, crf: int, sound: np.ndarray, bitrate: int) -> None:

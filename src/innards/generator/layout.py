@@ -17,6 +17,7 @@ from ..mechanism import GROUND, Clutch, Linkage, Mechanism, Mesh, Planetary
 FRONT = -1  # the slot of the case's front wall
 CLEARANCE = 0.0008  # metres between things that must not touch
 TRIES = 400
+BICYCLE = 0.0035  # a chain with a module above this is a bicycle's
 
 
 @dataclass(frozen=True)
@@ -41,6 +42,7 @@ class Layout:
     case_half: np.ndarray  # half width and half height; both the radius when it is round
     round: bool
     depth: float
+    open: bool = False  # a bicycle has a frame and no case
     solids: tuple[Solid, ...] = ()
     meshing: frozenset = frozenset()  # (slot, pair of axes) for teeth that reach into each other
     fits: bool = True
@@ -102,6 +104,8 @@ def _beside(c: Mesh, module: float, at: np.ndarray, lying, forwards: bool, rng) 
         return at + way * (_worm(c, module) + b), np.array([-way[1], way[0]])
     if c.kind == "internal":
         return at + way * abs(b - a), None
+    if c.kind == "chain" and module > BICYCLE:
+        return at + np.array([rng.choice([-1, 1]) * 0.42, rng.uniform(-0.03, 0.03)]), None
     if c.kind in ("chain", "belt"):
         return at + way * (a + b) * rng.uniform(1.15, 2.4), None
     return at + way * (a + b), None
@@ -266,12 +270,13 @@ def _outside(m: Mechanism, solids, meshing, fits: bool, axes: dict, rng) -> Layo
     crank = m.shaft(m.input)
     others = [s for s in seen if s.name != m.input]
     outside, round_ = {}, False
+    bicycle = m.module > BICYCLE and any(isinstance(c, Mesh) and c.kind == "chain" for c in m.couplings)
     size = float(np.hypot(*half))
     for s in others:
         apart = float(np.hypot(*np.subtract(s.position, crank.position)))
         link = next((c for c in m.couplings if isinstance(c, Linkage) and c.b == s.name), None)
         if link is not None and link.kind == "crank_slider":
-            outside[s.name] = float(np.clip(0.35 * link.lengths[0], 0.006, 0.02))
+            outside[s.name] = float(np.clip(0.5 * link.lengths[0], 0.008, 0.02))
             outside[m.input] = float(np.clip(0.3 * size, 0.018, 0.06))
         elif axes[s.name] == axes[m.input]:  # one behind the other, like a salad spinner's bowl behind its handle
             round_ = True
@@ -282,6 +287,8 @@ def _outside(m: Mechanism, solids, meshing, fits: bool, axes: dict, rng) -> Layo
         elif abs(s.axis[2]) < 0.5:  # pointing out of the side of the case
             outside[s.name] = float(np.clip(0.28 * size * rng.uniform(0.8, 1.2), 0.012, 0.05))
             outside[m.input] = float(np.clip(0.45 * size * rng.uniform(0.8, 1.1), 0.02, 0.09))
+        elif bicycle:
+            outside[s.name], outside[m.input] = 0.335, 0.17
         else:
             sweeps_over = apart < 0.035 or rng.random() < 0.12  # a crank long enough to pass in front of the output
             outside[s.name] = apart * rng.uniform(0.32, 0.42) if not sweeps_over else apart * rng.uniform(0.5, 0.7)
@@ -292,4 +299,4 @@ def _outside(m: Mechanism, solids, meshing, fits: bool, axes: dict, rng) -> Layo
     slots = max(s.slot for s in solids) + 2
     lying = [s.radius for s in inside if s.slot % 2 and np.any(s.start != s.end)]
     depth = 0.004 + 0.0045 * slots + 2 * sum(lying)
-    return Layout(m, outside, centre, half, round_, depth, solids, meshing, fits)
+    return Layout(m, outside, centre, half, round_, depth, bicycle, solids, meshing, fits)

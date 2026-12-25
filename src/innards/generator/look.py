@@ -25,7 +25,7 @@ class Look:
     crank: str  # arm, wheel or pedals
     crank_colour: str
     knob_colour: str
-    output: str  # solid, spokes or holes
+    output: str  # solid, spokes, holes or wire (a bicycle wheel)
     output_colour: str
     repeats: int  # identical spokes or holes
     mark: str  # sticker, tape, print, faint or none: what tells one side of the output from the other
@@ -36,7 +36,7 @@ class Look:
     sheen: float  # strength of a highlight that stays put while the part turns under it
     lamp: float  # direction the light comes from, radians
     lamp_height: float  # shadow length per height
-    hand: bool  # the hand that turns the crank is in the picture
+    hand: bool  # the hand that does the work is in the picture
 
     @staticmethod
     def random(rng: np.random.Generator, camera: Camera) -> Look:
@@ -60,7 +60,7 @@ class Look:
             sheen=float(rng.uniform(0, 0.35)),
             lamp=float(rng.uniform(0, 2 * np.pi)),
             lamp_height=float(rng.uniform(0.2, 1.1)),
-            hand=bool(rng.random() < 0.6),
+            hand=bool(rng.random() < 0.85),
         )
 
 
@@ -113,9 +113,11 @@ def tint(colour, by: float) -> tuple:
     return tuple(c + (255 - c) * by if by > 0 else c * (1 + by))
 
 
-def wheel(look: Look, r: float, scale: float, rng: np.random.Generator) -> np.ndarray:
-    """The part on the end of an output shaft."""
+def wheel(look: Look, r: float, scale: float, rng: np.random.Generator, covered: float = 0.0) -> np.ndarray:
+    """The part on the end of an output shaft. A crank in front hides the inner `covered` share of its radius."""
     p, colour = Painter(r, scale), PLASTIC[look.output_colour]
+    if look.output == "wire":
+        return _bicycle_wheel(p, look, r, rng)
     p.disc(0, 0, r, tint(colour, -0.25)).disc(0, 0, 0.93 * r, colour)
     step, start = 2 * np.pi / look.repeats, rng.uniform(0, 2 * np.pi)
     dark = max(colour) < 90
@@ -129,17 +131,33 @@ def wheel(look: Look, r: float, scale: float, rng: np.random.Generator) -> np.nd
     p.disc(0, 0, 0.16 * r, tint(colour, -0.4)).disc(0, 0, 0.06 * r, (110, 112, 118))
     spokes = look.output == "spokes"  # a mark has to sit on something
     a = start + step * int(rng.integers(look.repeats)) if spokes else rng.uniform(0, 2 * np.pi)
-    _mark(p, "faint" if spokes and look.mark == "print" else look.mark, STICKERS[look.mark_colour], colour, r, a, rng)
+    out = max(rng.uniform(0.55, 0.72), min(covered + 0.15, 0.85)) * r
+    _mark(p, "faint" if (spokes or covered) and look.mark == "print" else look.mark, STICKERS[look.mark_colour], colour, r, a, out, rng)
     return p.done()
 
 
-def _mark(p: Painter, mark: str, ink, colour, r: float, a: float, rng) -> None:
-    out = rng.uniform(0.55, 0.72) * r
+def _bicycle_wheel(p: Painter, look: Look, r: float, rng) -> np.ndarray:
+    count, wire = int(rng.choice([28, 32, 36])), 0.007 * r
+    p.disc(0, 0, r, (30, 30, 32)).disc(0, 0, 0.93 * r, (168, 170, 176)).disc(0, 0, 0.89 * r, None)
+    for k in range(count):  # each spoke leaves the hub at a slant, every other one the other way
+        a = 2 * np.pi * k / count
+        b = a + (0.9 if k % 2 else -0.9)
+        p.bar(0.06 * r * np.cos(b), 0.06 * r * np.sin(b), 0.9 * r * np.cos(a), 0.9 * r * np.sin(a), wire, (188, 190, 196))
+    p.disc(0, 0, 0.075 * r, (120, 122, 128))
+    if look.mark in ("sticker", "tape", "print"):
+        a = 2 * np.pi * int(rng.integers(count)) / count
+        p.disc(0.4 * r * np.cos(a), 0.4 * r * np.sin(a), 0.05 * r, STICKERS[look.mark_colour])
+    a = rng.uniform(0, 2 * np.pi)
+    p.bar(0.8 * r * np.cos(a), 0.8 * r * np.sin(a), 0.9 * r * np.cos(a), 0.9 * r * np.sin(a), 0.015 * r, (20, 20, 20))  # the valve
+    return p.done()
+
+
+def _mark(p: Painter, mark: str, ink, colour, r: float, a: float, out: float, rng) -> None:
     x, y = out * np.cos(a), out * np.sin(a)
     if mark == "sticker":
         p.disc(x, y, rng.uniform(0.13, 0.2) * r, ink)
     elif mark == "tape":
-        p.bar(0.35 * r * np.cos(a), 0.35 * r * np.sin(a), 0.92 * r * np.cos(a), 0.92 * r * np.sin(a), rng.uniform(0.1, 0.2) * r, ink)
+        p.bar(0.55 * out * np.cos(a), 0.55 * out * np.sin(a), 0.92 * r * np.cos(a), 0.92 * r * np.sin(a), rng.uniform(0.1, 0.2) * r, ink)
     elif mark == "print":
         p.write(str(rng.choice(["TURN", "MK2", "OPEN", "No.7"])), -0.55 * r, 0.42 * r, 0.2 * r, tint(colour, -0.5 if max(colour) > 90 else 0.5))
     elif mark == "faint":  # a scuff and a moulding mark, a few levels away from the plastic around them
@@ -191,15 +209,23 @@ def disc(r: float, scale: float, colour) -> np.ndarray:
     return Painter(r, scale).disc(0, 0, r, colour).disc(-0.25 * r, 0.25 * r, 0.45 * r, tint(colour, 0.12)).done()
 
 
-def hand(r: float, scale: float, rng: np.random.Generator) -> np.ndarray:
-    """Finger and thumb on the knob, and an arm coming in from the lower right. r is the width of the grip."""
+def hand(r: float, scale: float, rng: np.random.Generator) -> tuple[np.ndarray, np.ndarray, float]:
+    """Finger and thumb on something r wide in the middle of the picture, with the wrist towards +x. Also a sleeve that
+    goes on for 70 r, in texels three times as large, and how far along +x the middle of its picture is."""
     skin = tuple(np.array([(224, 172, 140), (198, 140, 104), (141, 92, 64), (92, 60, 44), (238, 196, 170)][int(rng.integers(5))], float))
-    p = Painter(9 * r, scale)
-    p.shape([(1.2 * r, 0.6 * r), (12 * r, -5 * r), (9 * r, -12 * r), (0.2 * r, -1.6 * r)], tint(skin, -0.12))
-    p.disc(1.6 * r, -1.0 * r, 1.7 * r, skin)
-    for x, y, w in ((0.0, 0.55, 0.42), (0.2, -0.5, 0.48), (0.75, 0.75, 0.42)):
-        p.bar(x * r - 0.5 * r, y * r + 0.2 * r, 1.8 * r, -0.6 * r + 0.4 * y * r, 2 * w * r, tint(skin, 0.04)).disc(x * r - 0.5 * r, y * r + 0.2 * r, w * r, tint(skin, 0.04))
-    return p.done()
+    p, lean = Painter(8 * r, scale), 0.63
+    turn = lambda *points: np.array(points) @ np.array([[np.cos(lean), np.sin(lean)], [-np.sin(lean), np.cos(lean)]]) * r
+    p.shape(turn((1.2, 0.5), (6.5, -2.2), (4.6, -5.4), (0.2, -1.9)), tint(skin, -0.08))
+    p.disc(*turn((1.9, -1.2))[0], 1.6 * r, skin)
+    for tip, root, w in (((-0.55, 0.6), (1.9, -0.1), 0.42), ((-0.3, -0.75), (1.7, -1.6), 0.45), ((0.35, 0.95), (2.4, 0.0), 0.42)):
+        a, b = turn(tip, root)
+        p.bar(*a, *b, 2 * w * r, tint(skin, 0.05)).disc(*a, w * r, tint(skin, 0.05))
+    bare = rng.random() < 0.4
+    cloth = tint(skin, -0.1) if bare else PLASTIC[str(rng.choice(["grey", "blue", "black", "white", "green"]))]
+    arm = Painter(34 * r, 3 * scale)
+    wide = 1.9 if bare else 2.6
+    arm.shape(r * np.array([(-33.5, -wide), (-33.5, wide), (34, 2 * wide), (34, -2 * wide)]), cloth)
+    return p.done(), arm.done(), 38 * r
 
 
 def sheen(r: float, scale: float, strength: float, lamp: float) -> np.ndarray:
@@ -246,6 +272,35 @@ def table(kind: str, n: int, rng: np.random.Generator) -> np.ndarray:
         level = level + 26 * ((i + j) % 2 - 0.5)
     picture = np.clip(base + level[..., None], 0, 255).astype(np.uint8)
     return np.dstack([picture, np.full((n, n), 255, np.uint8)])
+
+
+def drum(look: Look, r: float, length: float, scale: float, rng: np.random.Generator) -> np.ndarray:
+    """The skin of a wheel seen from its side: around it down the picture, along it across."""
+    rows, columns = int(2 * np.pi * r / scale), max(8, int(length / scale))
+    colour = np.array(PLASTIC[look.output_colour], float)
+    skin = np.full((rows, columns, 3), colour) * rng.normal(1, 0.01, (rows, 1, 1))
+    if look.output != "solid":
+        ribs = (np.arange(rows) * look.repeats / rows) % 1 < 0.25
+        skin[ribs] *= 0.72
+    if look.mark in ("sticker", "tape"):
+        size = int(rows * 0.09)
+        start = int(rng.integers(0, rows - size))
+        skin[start : start + size, columns // 4 : 3 * columns // 4] = STICKERS[look.mark_colour]
+    return np.dstack([np.clip(skin, 0, 255), np.full((rows, columns), 255.0)]).astype(np.uint8)
+
+
+def frame(points: list[np.ndarray], half: float, scale: float, look: Look) -> np.ndarray:
+    """Bicycle tubes between points, in metres from the middle of the picture."""
+    p, colour = Painter(half, scale), PLASTIC[look.case_colour]
+    for (x0, y0), (x1, y1) in zip(points, points[1:]):
+        p.bar(x0, y0, x1, y1, 0.03, tint(colour, -0.2)).bar(x0, y0, x1, y1, 0.018, colour)
+    return p.done()
+
+
+def slot(length: float, width: float, scale: float) -> np.ndarray:
+    """The groove a slide runs in."""
+    p = Painter(length / 2 + width, scale)
+    return p.bar(-length / 2, 0, length / 2, 0, width, (24, 24, 26)).done()
 
 
 def case(look: Look, half: np.ndarray, round_: bool, scale: float, rng: np.random.Generator) -> np.ndarray:

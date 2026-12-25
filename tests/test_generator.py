@@ -76,6 +76,16 @@ def test_lost_motion_is_the_play_that_was_set(action):
     assert lost_motion(run.angles["crank"], run.angles["output"], 9) < 1e-6
 
 
+@pytest.mark.parametrize("seats, share", [(("crank", "ground", "output"), 1), (("ground", "crank", "output"), 3), (("output", "ground", "crank"), 4)])
+def test_play_in_a_planetary_set_is_stated_at_the_sun(seats, share):
+    """With the output held, a ring 3 times the sun's size takes up the play in a third of the angle, a carrier in a quarter."""
+    m = train(Planetary(*seats, 18, 54, backlash=0.06))
+    run = simulate(m, Shot("reverse", seconds=6, crank_hz=0.3), seed=2)
+    assert run.play == pytest.approx(0.06 / share)
+    ratio = m.speeds()["output"]
+    assert lost_motion(run.angles["crank"], run.angles["output"], ratio) == pytest.approx(0.06 / share, rel=0.02)
+
+
 def test_held_output_stays_put_while_the_crank_takes_up_the_play():
     m = replace(TWO, couplings=(replace(TWO.couplings[0], backlash=0.08), TWO.couplings[1]))
     run = simulate(m, Shot("hold_output", seconds=6, crank_hz=0.3), seed=5)
@@ -238,6 +248,23 @@ def test_brightness_scales_the_picture():
 
 
 ACTIONS = ("crank_steady", "crank_slow", "reverse", "coast", "hold_output", "hang_weight")
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("level, seed", [(3, 2), (3, 20), (4, 0), (4, 4), (4, 6), (5, 1), (5, 5)])
+def test_every_kind_of_machine_makes_a_clip(level, seed, tmp_path):
+    """Crowns, belts, planetary sets, a salad spinner, a bike, a slide and a four-bar, filmed as badly as the level says."""
+    from innards.clip import Clip
+    from innards.generator import make_clip, random_case
+
+    m, shot, camera, recording = random_case(seed, level)
+    make_clip(m, tmp_path, replace(shot, seconds=1.0), camera, recording, seed)
+    clip, truth = Clip.open(tmp_path), json.loads((tmp_path / "truth.json").read_text())
+    assert sum(1 for _ in clip.frames(gray=True)) == shot.fps
+    assert Mechanism.from_json(truth["mechanism"]) == m and truth["fits"]
+    assert clip.sound().samples.std() > 0.01
+    for p in clip.info.parts:
+        assert 5 < p.radius < 260 and -40 < p.centre[0] < 680 and -40 < p.centre[1] < 440
 
 
 @pytest.mark.slow
