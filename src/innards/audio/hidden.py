@@ -14,6 +14,8 @@ Things that repeat without any hidden unevenness have to go first, or they look 
 from __future__ import annotations
 
 from dataclasses import dataclass
+from fractions import Fraction
+from math import lcm
 
 import numpy as np
 from scipy.linalg import cho_factor, cho_solve, cholesky, eigh, solve_triangular, toeplitz
@@ -30,7 +32,7 @@ SPREAD = 0.5
 UNHEARD = 0.3  # chance that a hidden wheel leaves no trace even so
 SHARES = (0.0, 0.003, 0.01, 0.03, 0.1, 0.3, 1.0, 3.0)  # sizes of a pattern tried, against the noise
 BEATS = 5  # cycles per knock up to which another tone's harmonics leak in strongly, and rise and fall with the hand
-DRIFT = 2  # slow changes allowed in each of those. Left in, they sit beside the beat and look like whichever wheel is nearest
+DRIFT = 1  # slow changes allowed in each of those. Left in, they sit beside the beat and look like whichever wheel is near
 MOST_BEATS = PARTNERS[-1] // 2  # harmonics that make up any pattern that comes round within a hidden wheel's teeth
 
 
@@ -52,6 +54,7 @@ class Rhythm:
 
 def strengths(bands: Bands, t: np.ndarray, turns: np.ndarray, teeth: int, speed: float) -> tuple[np.ndarray, np.ndarray]:
     """Strength of every knock, 1 on average, and the turns of the shaft at each. t, turns: when the shaft was where."""
+    bands = bands.below(10 * teeth * speed)  # SAMPLES looks per tooth can hold 12 waves
     first, last = np.ceil(np.interp(bands.t[0], t, turns) * teeth), np.floor(np.interp(bands.t[-1], t, turns) * teeth)
     count = int(last - first) - 1
     most = min(HARMONICS, max(1, int(0.4 / np.median(np.diff(bands.t)) / (speed * teeth))))
@@ -107,7 +110,8 @@ def rhythm(knock: np.ndarray, shafts: list[tuple[np.ndarray, int | None]], other
         else:
             per_turn = len(knock) / abs(turns[-1] - turns[0])
             far.append(_waves(turns, range(1, 1 + int(np.clip(per_turn / 2, MOST_BEATS, 60)))))
-    kinds = [np.column_stack(x) for x in (near, far, faint) if x]
+    mixed = [_places(np.arange(len(knock)), n) for n in _mixtures([n for _, n in shafts if n], others, len(knock))]
+    kinds = [np.column_stack(x) for x in (near, far, faint, mixed) if x]
     scale = float(np.std(knock))
     y, white = knock / scale, None
     for _ in range(2):  # first as if the noise were new at every knock, then with what that leaves
@@ -172,6 +176,17 @@ def _steady(shafts: list[np.ndarray], beside: list[np.ndarray], rest: list[np.nd
     for phase, k in waves[: max(0, most - len(columns)) // 2]:
         columns += [np.cos(k * x) * np.cos(2 * np.pi * phase), np.cos(k * x) * np.sin(2 * np.pi * phase)]
     return np.array(columns).T
+
+
+def _mixtures(wheels: list[int], others: list[float], knocks: int) -> list[int]:
+    """Tooth counts that a mixture of two known patterns would pass for: a visible wheel's teeth, and where the two meshes
+    knock together. Two knocks at once are less than twice as loud, so the patterns multiply as well as add."""
+    out = set()
+    for rate in others:
+        together = Fraction(rate).limit_denominator(int(PARTNERS[-1]))
+        if abs(rate - together) * knocks < 0.25:
+            out |= {lcm(n, together.denominator) for n in wheels} - {*wheels, together.denominator}
+    return sorted(n for n in out if n <= PARTNERS[-1])
 
 
 def _basis(x: np.ndarray) -> np.ndarray:

@@ -12,7 +12,8 @@ import pytest
 from innards.audio import hear, listen
 from innards.audio.align import Aligned, align
 from innards.audio.bands import Bands, split
-from innards.audio.hidden import rhythm
+from innards.audio import hidden
+from innards.audio.hidden import rhythm, strengths
 from innards.audio.listen import _one_way, order_spectrum
 from innards.audio.orders import floor
 from innards.audio.recording import complaints
@@ -194,6 +195,15 @@ def test_what_is_too_fast_to_be_teeth_does_not_fold_into_the_spectrum():
     assert p.level_at(150) < 12
 
 
+def test_what_is_too_fast_to_be_teeth_does_not_fold_into_the_knocks():
+    """45 teeth a second are looked at 1080 times a second, so a flutter at 1126 Hz would pass for one at 46."""
+    t = np.arange(8 * 6000) / 6000
+    row = 1 + 0.3 * np.cos(2 * np.pi * 45 * t) + 0.3 * np.cos(2 * np.pi * 1126 * t)
+    row += 0.01 * np.random.default_rng(0).standard_normal(len(t))
+    knock, _ = strengths(Bands(t, np.array([row, row]), ()), t, t, 45, 1.0)
+    assert knock.std() < 0.05
+
+
 def test_only_one_stroke_of_a_rocking_crank_is_used():
     """It creeps forward a little every time, so the lowest and the highest angle are many strokes apart."""
     t = np.arange(20 * 60) / 60
@@ -235,6 +245,17 @@ def _short_of_memory(job):
     if len(tries) <= times:
         raise MemoryError if len(tries) > 1 else ValueError("Error: engine error: Could not allocate memory")
     return {"tries": len(tries)}
+
+
+@pytest.mark.parametrize("on", [True, False])
+def test_two_known_patterns_that_multiply_do_not_pass_for_a_hidden_wheel(on, monkeypatch):
+    """33 uneven teeth and meshes that knock together every 22 knocks: the product repeats every 66."""
+    if not on:
+        monkeypatch.setattr(hidden, "_mixtures", lambda *a: [])
+    r, n = np.random.default_rng(3), np.arange(400)
+    knock = (1 + 0.3 * r.standard_normal(33)[n % 33]) * (1 + 0.3 * np.cos(2 * np.pi * n * 9 / 22)) + 0.1 * r.standard_normal(400)
+    odds, *_ = rhythm(knock, [(n / 33, 33)], [9 / 22])
+    assert (odds[hidden.PARTNERS == 66][0] < 2) == on
 
 
 @pytest.mark.slow  # starts worker processes
