@@ -176,7 +176,7 @@ def test_no_harmonic_of_a_known_rhythm_passes_for_a_hidden_wheel(source, harmoni
         output = known = n * 7 / 33
     leak = sum(0.04 * np.cos(2 * np.pi * k * known + phase) for k in harmonics)
     knock = 1 + 0.1 * rng.standard_normal(40)[n % 40] + 0.1 * rng.standard_normal(len(n)) + leak
-    odds = rhythm(knock, [(crank, 40), (output, None)], [rate])[0]
+    odds = rhythm(knock, [(crank, 40), (output, None)], [(rate, [])])[0]
     assert max(odds[33 - 8], odds[66 - 8]) < 2
     assert odds.max() < bench.SURE, f"{8 + odds.argmax()} teeth at {odds.max():.1f}"
 
@@ -337,6 +337,11 @@ def test_the_benchmark_combines_the_wheels_the_same_way():
     assert wrong["gain"] < -20  # but the true one is as good as ruled out
 
 
+def _joint(other):
+    """1 where a knock of the other mesh falls on this one, down to 0 within a fifth of a knock."""
+    return np.exp(-(((other - np.round(other)) / 0.1) ** 2))
+
+
 @pytest.mark.parametrize("on", [True, False])
 def test_two_known_patterns_that_multiply_do_not_pass_for_a_hidden_wheel(on, monkeypatch):
     """33 uneven teeth and meshes that knock together every 22 knocks: the product repeats every 66."""
@@ -344,8 +349,41 @@ def test_two_known_patterns_that_multiply_do_not_pass_for_a_hidden_wheel(on, mon
         monkeypatch.setattr(hidden, "_mixtures", lambda *a: [])
     r, n = np.random.default_rng(3), np.arange(400)
     knock = (1 + 0.3 * r.standard_normal(33)[n % 33]) * (1 + 0.3 * np.cos(2 * np.pi * n * 9 / 22)) + 0.1 * r.standard_normal(400)
-    odds, *_ = rhythm(knock, [(n / 33, 33)], [9 / 22])
+    odds, *_ = rhythm(knock, [(n / 33, 33)], [(9 / 22, [])])
     assert (odds[hidden.PARTNERS == 66][0] < 2) == on
+
+
+@pytest.mark.parametrize("on", [True, False])
+def test_part_of_a_slow_mixture_does_not_pass_for_a_hidden_wheel(on, monkeypatch):
+    """Tuning machine 802 from its crank. 44 uneven teeth and meshes that knock together every 33 knocks: the product repeats
+    every 132, more than any wheel here has, but half of it repeats every 66 as well."""
+    if not on:
+        monkeypatch.setattr(hidden, "_mixtures", lambda *a: [])
+    r, n = np.random.default_rng(3), np.arange(1000)
+    knock = (1 + 0.3 * r.standard_normal(44)[n % 44]) * (1 - 0.6 * _joint(n * 26 / 33)) + 0.1 * r.standard_normal(1000)
+    odds, *_ = rhythm(knock, [(n / 44, 44)], [(26 / 33, [])])
+    assert (odds[hidden.PARTNERS == 66][0] < 2) == on
+
+
+def test_a_real_hidden_wheel_is_still_heard_where_a_mixture_could_pass_for_it():
+    r, n = np.random.default_rng(3), np.arange(1000)
+    knock = 1 + 0.3 * r.standard_normal(44)[n % 44] - 0.6 * _joint(n * 26 / 33) + 0.1 * r.standard_normal(66)[n % 66]
+    odds, *_ = rhythm(knock + 0.15 * r.standard_normal(1000), [(n / 44, 44)], [(26 / 33, [])])
+    assert odds[hidden.PARTNERS == 66][0] > bench.SURE
+
+
+@pytest.mark.parametrize("on", [True, False])
+def test_the_other_visible_wheel_heard_through_joint_knocks_is_no_hidden_wheel(on, monkeypatch):
+    """Tuning machine 802 from its output. The crank's 44 teeth knock 33 times for every 26 knocks here, and are heard when both
+    fall together. That repeats every 104 knocks, and half of it every 52."""
+    if not on:
+        monkeypatch.setattr(hidden, "_mixtures", lambda *a: [])
+    r, n = np.random.default_rng(3), np.arange(1000)
+    crank = n * 33 / 26  # knocks of the other mesh
+    heard = _joint(crank) * (0.5 + 0.3 * r.standard_normal(44)[np.round(crank).astype(int) % 44])
+    knock = 1 + 0.2 * r.standard_normal(39)[n % 39] + heard + 0.1 * r.standard_normal(1000)
+    odds, *_ = rhythm(knock, [(n / 39, 39), (crank / 44, None)], [(33 / 26, [44])])
+    assert (odds[hidden.PARTNERS == 52][0] < 2) == on
 
 
 @pytest.mark.slow  # starts worker processes

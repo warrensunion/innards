@@ -20,6 +20,7 @@ from math import lcm
 import numpy as np
 from scipy.linalg import cho_factor, cho_solve, cholesky, eigh, solve_triangular, toeplitz
 from scipy.sparse import csr_array, diags_array
+from scipy.special import logsumexp
 
 from .bands import Bands
 
@@ -34,6 +35,8 @@ UNHEARD = 0.3  # chance that a whole hidden shaft leaves no trace even so
 # alike. But a cut steel pinion pressed into a moulded wheel is common too. This is a guess from that, not fitted to any score.
 TOO_EVEN = 0.2
 SHARES = (0.0, 0.003, 0.01, 0.03, 0.1, 0.3, 1.0, 3.0)  # sizes of a pattern tried, against the noise
+SMALLER = (0.0, 0.1, 0.3, 1.0)  # sizes of the mixtures tried beside a wheel, against the best without one
+LONGEST_MIXTURE = 400  # knocks. A wheel of 80 or fewer gets at most a fifth of the strength of a longer one
 BEATS = 5  # cycles per knock up to which another tone's harmonics leak in strongly, and rise and fall with the hand
 DRIFT = 1  # slow changes allowed in each of those. Left in, they sit beside the beat and look like whichever wheel is near
 MOST_BEATS = PARTNERS[-1] // 2  # harmonics that make up any pattern that comes round within a hidden wheel's teeth
@@ -100,16 +103,17 @@ def strengths(bands: Bands, t: np.ndarray, turns: np.ndarray, teeth: int, speed:
     return looks @ weight, (first + 1 + shift / SAMPLES + np.arange(count)) / teeth
 
 
-def rhythm(knock: np.ndarray, shafts: list[tuple[np.ndarray, int | None]], others: list[float]):
+def rhythm(knock: np.ndarray, shafts: list[tuple[np.ndarray, int | None]], others: list[tuple[float, list[int]]]):
     """Log odds of every partner, the visible wheel's unevenness, and the noise. None if there are too few knocks.
 
     knock: strength of each. shafts: turns of each visible shaft at each knock, and how many teeth its wheel has if it is
-    in this mesh. others: how often every other tone sounds per knock, which the gears keep exact.
+    in this mesh. others: for every other tone, how often it sounds per knock, which the gears keep exact, and the teeth on
+    the visible wheels that make it.
     """
     if len(knock) < 60:
         return None
     beats, rest, faint = [], [], []
-    for rate in others:
+    for rate, _ in others:
         cycles = rate * np.arange(len(knock))
         strong = min(int(np.ceil(BEATS / rate)), MOST_BEATS)
         beats += [k * cycles for k in range(1, strong + 1)]
@@ -124,8 +128,8 @@ def rhythm(knock: np.ndarray, shafts: list[tuple[np.ndarray, int | None]], other
         else:
             per_turn = len(knock) / abs(turns[-1] - turns[0])
             far.append(_waves(turns, range(1, 1 + int(np.clip(per_turn / 2, MOST_BEATS, 60)))))
-    mixed = [_places(np.arange(len(knock)), n) for n in _mixtures([n for _, n in shafts if n], others, len(knock))]
-    kinds = [np.column_stack(x) for x in (near, far, faint, mixed) if x]
+    mixtures = _mixtures([n for _, n in shafts if n], others, len(knock))
+    kinds = [np.column_stack(x) for x in (near, far, faint) if x] + [_places(np.arange(len(knock)), n) for n in mixtures]
     scale = float(np.std(knock))
     y, white = knock / scale, None
     for _ in range(2):  # first as if the noise were new at every knock, then with what that leaves
@@ -133,13 +137,13 @@ def rhythm(knock: np.ndarray, shafts: list[tuple[np.ndarray, int | None]], other
         clear = lambda x: (x if white is None else white @ x) - q @ (q.T @ (x if white is None else white @ x))
         y1, kinds1 = clear(y), [clear(x) for x in kinds]
         *sizes, noise = _variances(y1, kinds1)
-        # Undoing the background is the same as taking away its share along a few directions.
-        patterns = np.column_stack([x * np.sqrt(v) for x, v in zip(kinds1, sizes)])
-        inner = np.linalg.cholesky(noise * np.eye(patterns.shape[1]) + patterns.T @ patterns)
-        along = np.column_stack([q, solve_triangular(inner, patterns.T, lower=True).T])
-        pull = (y1 - along @ (along.T @ y1)) / noise
+        along, pull, _ = _undo(q, y1, kinds1, sizes, noise)
         if white is None:
             white = _whitener(pull)
+    # The mixtures' sizes were fitted without a hidden wheel, so they take the credit for one that fits the same places. For those
+    # wheels, average over smaller mixtures, with the wheel and without.
+    known = len(kinds) - len(mixtures)
+    smaller = [_undo(q, y1, kinds1, [*sizes[:known], *(x * v for v in sizes[known:])], noise) for x in SMALLER] if mixtures else []
     odds = np.zeros(len(PARTNERS))
     steps = np.linspace(-2, 2, 9)
     prior = np.exp(-0.5 * steps**2) / np.exp(-0.5 * steps**2).sum()
@@ -149,14 +153,32 @@ def rhythm(knock: np.ndarray, shafts: list[tuple[np.ndarray, int | None]], other
             continue
         number = np.arange(len(knock))
         place = csr_array((np.ones(len(number)), (number % teeth, number)), (teeth, len(number))) @ white.T
-        shared = place @ along
-        weight, turn = eigh(((place @ place.T).toarray() - shared @ shared.T) / noise)
-        weight, score = np.maximum(weight, 0), turn.T @ (place @ pull)
-        gain = 1 + size[:, None] * weight
-        fit = 0.5 * (size[:, None] * score**2 / gain).sum(axis=1) - 0.5 * np.log(gain).sum(axis=1)
-        top = fit.max()
-        odds[i] = top + np.log(prior @ np.exp(fit - top))
+        if any(n % teeth == 0 for n in mixtures):
+            fits = np.array([fit for *_, fit in smaller])
+            odds[i] = logsumexp([_gain(place, *x, noise, size, prior) + fit for *x, fit in smaller]) - logsumexp(fits)
+        else:
+            odds[i] = _gain(place, along, pull, noise, size, prior)
     return odds, float(np.sqrt(sizes[0]) * scale), float(np.sqrt(noise) * scale)
+
+
+def _undo(q: np.ndarray, y: np.ndarray, kinds: list[np.ndarray], sizes: list[float], noise: float) -> tuple[np.ndarray, np.ndarray, float]:
+    """Undoing the background is the same as taking away its share along a few directions. Those, then what is left of y for
+    each knock over the noise, and the log likelihood of y, all but a constant."""
+    patterns = np.column_stack([x * np.sqrt(v) for x, v in zip(kinds, sizes)])
+    inner = np.linalg.cholesky(noise * np.eye(patterns.shape[1]) + patterns.T @ patterns)
+    along = np.column_stack([q, solve_triangular(inner, patterns.T, lower=True).T])
+    pull = (y - along @ (along.T @ y)) / noise
+    return along, pull, float(-0.5 * (y @ pull) - np.log(np.diag(inner)).sum())
+
+
+def _gain(place, along: np.ndarray, pull: np.ndarray, noise: float, size: np.ndarray, prior: np.ndarray) -> float:
+    """Log odds that the knocks also have a pattern over these places, of one of these sizes."""
+    shared = place @ along
+    weight, turn = eigh(((place @ place.T).toarray() - shared @ shared.T) / noise)
+    weight, score = np.maximum(weight, 0), turn.T @ (place @ pull)
+    gain = 1 + size[:, None] * weight
+    fit = 0.5 * (size[:, None] * score**2 / gain).sum(axis=1) - 0.5 * np.log(gain).sum(axis=1)
+    return float(logsumexp(fit, b=prior))
 
 
 def _without_bumps(knock: np.ndarray, steady: np.ndarray) -> np.ndarray:
@@ -192,15 +214,21 @@ def _steady(shafts: list[np.ndarray], beside: list[np.ndarray], rest: list[np.nd
     return np.array(columns).T
 
 
-def _mixtures(wheels: list[int], others: list[float], knocks: int) -> list[int]:
-    """Tooth counts that a mixture of two known patterns would pass for: a visible wheel's teeth, and where the two meshes
-    knock together. Two knocks at once are less than twice as loud, so the patterns multiply as well as add."""
+def _mixtures(wheels: list[int], others: list[tuple[float, list[int]]], knocks: int) -> list[int]:
+    """After how many knocks each mixture of two known patterns repeats: a visible wheel's teeth, and where the two meshes knock
+    together. Two knocks at once are less than twice as loud, so the patterns multiply as well as add. And the wheel heard
+    there may be the other mesh's.
+
+    One that repeats every 132 knocks also looks like a wheel of 66, with half its strength. As a pattern of 132 it doesn't
+    hide a real 66, which leaves the other half empty."""
     out = set()
-    for rate in others:
-        together = Fraction(rate).limit_denominator(int(PARTNERS[-1]))
-        if abs(rate - together) * knocks < 0.25:
-            out |= {lcm(n, together.denominator) for n in wheels} - {*wheels, together.denominator}
-    return sorted(n for n in out if n <= PARTNERS[-1])
+    for rate, teeth in others:
+        joint = Fraction(rate).limit_denominator(int(PARTNERS[-1]))
+        if abs(rate - joint) * knocks >= 0.25:
+            continue
+        every = joint.denominator
+        out |= {lcm(n, every) for n in (*wheels, *((joint / n).denominator for n in teeth))} - {*wheels, every}
+    return sorted(n for n in out if n <= min(LONGEST_MIXTURE, knocks / LEAST_TURNS))
 
 
 def _basis(x: np.ndarray) -> np.ndarray:
