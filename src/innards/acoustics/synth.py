@@ -30,7 +30,7 @@ def synthesize(
     voice = voice or Voice.ordinary(machine)
     n = int((t[-1] - t[0]) * RATE + 1e-6)
     counted = slice(min(max(0, round(-t[0] * RATE)), n - 1), None)
-    dry, usual = _machine(m, t, angles, recording, voice, seed, machine, n)
+    dry, usual = alone(m, t, angles, recording, voice, seed, machine, n)
     heard = phone.Microphone(voice, stream(machine, "microphone"))
     machine_sound = heard(dry, phone.room(recording.echo_s, voice, stream(seed, "room")))
     level = float(np.sqrt(np.mean(machine_sound[counted] ** 2)))
@@ -42,7 +42,7 @@ def synthesize(
     return phone.save(machine_sound + noise + bumps, recording, voice, counted)
 
 
-def _machine(m, t, angles, rec, voice, seed, machine, n) -> tuple[np.ndarray, float]:
+def alone(m, t, angles, rec, voice, seed, machine, n) -> tuple[np.ndarray, float]:
     """The machine alone, close by, and how loud 100 even teeth a second would be."""
     case = Case(voice, stream(machine, "case"))
     size = fft.next_fast_len(n + len(case.t), real=True)

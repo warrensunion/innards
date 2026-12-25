@@ -175,7 +175,7 @@ class Contacts:
             t = t - (one.error[on[0]] - two.error[on[1]]) / rate
             source.hits.append(Hits(t, size, np.abs(rate)))
             source.hits.append(self._rattle((name, part), t, size, np.abs(rate), play))
-        phases = stream(self.machine, "hum", name).uniform(0, TURN, 3)
+        phases = stream(self.machine, "hum", name[0], name[-1]).uniform(0, TURN, 3)  # the same for every planet
         source.hums.append(Hum(n, 10 ** (v.hum_db / 20) * loud * np.abs(speed) / 100, (1.0, 1 / 2, 1 / 3), phases))
 
     def _rattle(self, name: tuple, t: np.ndarray, size: np.ndarray, rate: np.ndarray, play: float) -> Hits:

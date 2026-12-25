@@ -67,7 +67,8 @@ BELT = wheels(30, 10, "belt")
 # Lines against theory
 
 
-PER_TURN = 1400  # points at which a turn is sampled, enough for 700 cycles
+TOP = 700  # cycles per turn
+PER_TURN = 4 * TOP  # points at which a turn is sampled. Knocks reach far past TOP, and would fold back onto the lines
 
 
 def spectra(sound: np.ndarray, t: np.ndarray, turns: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -75,11 +76,12 @@ def spectra(sound: np.ndarray, t: np.ndarray, turns: np.ndarray) -> tuple[np.nda
     clock = t[0] + np.arange(len(sound)) / RATE
     turned = np.interp(clock, t, np.abs(turns))
     even = np.arange(turned[0], turned[-1], 1 / PER_TURN)
-    when, size = np.interp(even, turned, clock), 8 * len(even)
+    when, size = np.interp(even, turned, clock), 4 * len(even)
+    top = TOP * np.ptp(turned) / np.ptp(clock)
     knocks = np.abs(sosfilt(butter(3, [1000, 6000], "bandpass", fs=RATE, output="sos"), sound))
     out = []
     for signal in (sound, knocks):
-        low = sosfiltfilt(butter(3, 1500, "lowpass", fs=RATE, output="sos"), signal)
+        low = sosfiltfilt(butter(6, top, "lowpass", fs=RATE, output="sos"), signal)
         x = np.interp(when, clock, low)
         out.append(20 * np.log10(np.abs(rfft((x - x.mean()) * np.hanning(len(x)), size)) + 1e-12))
     return np.arange(size // 2 + 1) * PER_TURN / size, *out
