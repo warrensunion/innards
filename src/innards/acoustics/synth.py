@@ -58,13 +58,10 @@ def alone(m, t, angles, rec, voice, seed, machine, n) -> tuple[np.ndarray, float
     sound = fft.irfft(total, size)[:n]
     usual = np.sqrt(100 / RATE) * case.loudness(voice.pulse_s)
     if hum.any():
-        sound += usual / HUM_RMS * resample_poly(hum, RATE // HUM_RATE, 1)[:n]
+        sound += usual * resample_poly(hum, RATE // HUM_RATE, 1)[:n]
     if voice.twice_db:
         sound = louder_at(sound, 2 * contacts.usual_tone(), voice.twice_db)
     return sound, usual
-
-
-HUM_RMS = float(np.sqrt((1 + 1 / 4 + 1 / 9) / 2))
 
 
 def pulses(hits: list[Hits], voice: Voice, n: int, start: float) -> np.ndarray:

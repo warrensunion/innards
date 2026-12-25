@@ -33,8 +33,8 @@ class Hum:
     """A smooth tone that follows a count at each time step."""
 
     count: np.ndarray
-    level: np.ndarray
-    harmonics: tuple[float, ...]
+    level: np.ndarray  # rms, against 100 even teeth a second
+    harmonics: np.ndarray
     phases: np.ndarray
 
 
@@ -176,8 +176,10 @@ class Contacts:
             t = t - (one.error[on[0]] - two.error[on[1]]) / rate
             source.hits.append(Hits(t, size, np.abs(rate)))
             source.hits.append(self._rattle((name, part), t, size, np.abs(rate), play))
-        phases = stream(self.machine, "hum", name[0], name[-1]).uniform(0, TURN, 3)  # the same for every planet
-        source.hums.append(Hum(n, 10 ** (v.hum_db / 20) * loud * np.abs(speed) / 100, (1.0, 1 / 2, 1 / 3), phases))
+        rng = stream(self.machine, "hum", name[0], name[-1])  # the same for every planet
+        harmonics = rng.uniform(0.3, 1.0, 3) / (1, 2, 3)  # tooth shape decides these. GUESS
+        level = 10 ** (v.hum_db / 20) * loud * np.abs(speed) / 100
+        source.hums.append(Hum(n, level, harmonics / np.sqrt(np.sum(harmonics**2) / 2), rng.uniform(0, TURN, 3)))
 
     def _rattle(self, name: tuple, t: np.ndarray, size: np.ndarray, rate: np.ndarray, play: float) -> Hits:
         """While hardly anything holds the teeth together, some of them bounce across the play and hit again."""
@@ -213,7 +215,7 @@ class Contacts:
         v = self.voice
         count = v.machining * self.angles[c.a] / TURN + stream(self.machine, "cut", i).uniform()
         rate = np.abs(np.gradient(c.teeth_a * self.angles[c.a] / TURN, self.step))
-        source.hums.append(Hum(count, 10 ** (v.machining_db / 20) * rate / 100, (1.0,), np.zeros(1)))
+        source.hums.append(Hum(count, 10 ** (v.machining_db / 20) * rate / 100, np.array([np.sqrt(2)]), np.zeros(1)))
         return count
 
     # What each tooth is
