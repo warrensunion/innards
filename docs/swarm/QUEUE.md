@@ -8,8 +8,9 @@ Started at 4:25pm on December 24.
 
 - **The research check is finished.** 41 of 45 claims from sources held, and nothing breaks the design. The numbers that didn't hold are corrected in [RESEARCH.md](../RESEARCH.md).
 - **13 landed: clips and the viewer have limits.** Three reviews found seven ways to make a small file use a lot of memory, and all are fixed. The worst file we know of now costs about 100 MB. See it: `.venv\Scripts\python -m pytest tests/test_safety.py`.
-- **01 is written and was reviewed. It isn't merged.** The review found crown gears turning the wrong way, friction stated wrongly for clutches, and two ways the clips gave the answer away. It's fixing those now.
-- **06 is still building.** Both jobs lost 6:51pm to 9:43pm to the usage limit.
+- **01 is written, but isn't merged.** A review found crown gears turning the wrong way, friction stated wrongly for clutches, and two ways the clips gave the answer away. All of it is fixed. The final runs are waiting for the heavy-job lock, and then it needs a second review.
+- **06 is frozen and being tested on machines it hasn't seen.** It isn't merged.
+- **Usage:** the 5-hour limit was at 83% at 12:15am and resets at 2:40am. No new job starts before then.
 - **`innards run` no longer crashes when no gear train fits.** It says what to check.
 - **The benchmark can't score old clips as new ones any more.** Every clip and measurement is stored under a fingerprint of the code that made it. The 187 MB of older clips in `data/bench/` aren't used now, and you can delete them.
 - **How jobs run:** the app only lets me start sessions on a turn you begin, so they run as helpers inside the lead session, each in its own worktree.
@@ -21,6 +22,11 @@ Started at 4:25pm on December 24.
 - **May I start jobs while the CPU is busy?** With five projects running, the "CPU not pinned" rule can hold a job up for an hour or more. My suggestion: go by memory alone, 4 GB free, still at most two jobs. Everything would run slower. Until you say so, I'm keeping to the rule.
 - **Which phone do you have?** Its camera app may filter out the tones this depends on.
 - **Film one machine when you can.** [FILMING.md](../FILMING.md) says how, and takes about 20 minutes. A bike first, then something with hidden gears. Not an egg beater: no single camera angle shows both ends.
+
+## For the lead
+
+- **After job 01 merges:** give `Camera` the fields `jitter_s`, `dropped` and `slows_at`, and let `ClipInfo.readout_s` be `None` for "not known". Today 0 means both that and "no rolling shutter".
+- **After job 03 merges:** switch `stages.py` to job 01's generator, not before. The simple tracker loses parts when a hand passes in front of them.
 
 ## Start gate
 
