@@ -80,6 +80,7 @@ def test_lost_motion_is_the_play_that_was_set(action):
     total = plays[0] + plays[1] / 3  # s1 turns three times as far as the crank
     run = simulate(m, Shot(action, seconds=6, crank_hz=0.3), seed=2)
     assert lost_motion(run.angles["crank"], run.angles["output"], 9) == pytest.approx(total, rel=0.02)
+    assert run.play == pytest.approx(total)
 
     run = simulate(TWO, Shot(action, seconds=6, crank_hz=0.3), seed=2)
     assert lost_motion(run.angles["crank"], run.angles["output"], 9) < 1e-6
@@ -131,6 +132,20 @@ def test_a_hung_weight_accelerates_the_crank_as_newton_says():
     falling = (run.t > run.released + 0.05) & (run.t < min(run.landed or 9, run.released + 1))
     rate = 2 * np.polyfit(run.t[falling], np.abs(run.angles["crank"][falling]), 2)[0]
     assert rate == pytest.approx((kg * 9.81 * radius - 2.0 * 3e-4) / (3e-4 + kg * radius**2), rel=0.01)
+
+
+def test_a_hung_weight_also_moves_what_is_beyond_a_clutch():
+    """Coasting leaves the basket behind, so `dynamics` leaves it out. A weight has to get it going, so `driven` doesn't."""
+    kg, radius = 0.1, 0.02
+    for seed in range(4):
+        m = train(Mesh("crank", "s1", 40, 20), Clutch("s1", "output", -1), dynamics=Dynamics(0.0, 2.0, 3e-4))
+        run = simulate(m, Shot("hang_weight", seconds=3, weight_kg=kg, weight_radius_m=radius), seed)
+        falling = (run.t > run.released + 0.1) & (run.t < min(run.landed or 9, run.released + 0.8))
+        rate = 2 * np.polyfit(run.t[falling], np.abs(run.angles["crank"][falling]), 2)[0]
+        d = run.driven
+        assert rate == pytest.approx((kg * 9.81 * radius - d.coulomb * d.inertia) / (d.inertia + kg * radius**2), rel=0.02)
+        assert d.inertia > 1.2 * run.mechanism.dynamics.inertia
+    assert simulate(TWO, seed=1).driven.inertia == pytest.approx(ROLLING.inertia)
 
 
 def test_a_weight_too_light_to_beat_friction_moves_nothing():
@@ -716,3 +731,71 @@ def test_clicks_are_off_by_as_much_as_a_persons(tmp_path):
             off.append([np.hypot(*np.subtract(p.centre, t["centre"])) / t["radius"], abs(p.radius / t["radius"] - 1)])
     off = np.array(off)
     assert off.max() < 0.11 and (np.sqrt(np.mean(off**2, axis=0)) > 0.03).all()
+
+
+@pytest.mark.parametrize("delay", [0.05, -0.05])
+def test_a_delay_leaves_no_silence_to_measure(delay):
+    """The sound was once moved along and filled up with zeros, so their length was the answer."""
+    from innards.generator.clips import _record
+
+    run = simulate(TWO, Shot(seconds=1.5), 0)
+    plain, moved = (_record(run, 1.5, Recording(delay_s=d), 0)[0] for d in (0.0, delay))
+    assert len(moved) == len(plain) == 1.5 * 48_000
+    loud = lambda sound: np.array([np.std(x) for x in (*np.split(sound[:2400], 4), *np.split(sound[-2400:], 4))])
+    assert (loud(moved) > 0.3 * loud(plain)).all()  # it starts quiet, because nothing turns yet, but never silent
+    assert np.count_nonzero(moved == 0) < 10
+
+
+def test_the_file_plays_its_sound_when_it_happened(tmp_path):
+    from innards.clip import Clip
+    from innards.generator.clips import _write
+
+    times, sound = np.arange(60) / 30, np.zeros(96_000, np.float32)
+    sound[60_000:60_050] = 0.9  # a knock 1.25 seconds in
+    pictures = (np.full((400, 640, 3), 90, np.uint8) for _ in times)
+    _write(tmp_path / "clip.mp4", pictures, times, 30, 23, sound, 96_000)
+    heard = Clip(tmp_path).sound()
+    assert heard.t[np.abs(heard.samples).argmax()] == pytest.approx(1.25, abs=0.003)
+
+
+def test_clip_json_and_truth_say_what_was_filmed(tmp_path):
+    from innards.generator import make_clip
+
+    m = replace(TWO, dynamics=Dynamics(0.3, 2.0, 3e-4))
+    shot = Shot("hang_weight", seconds=1.0, weight_kg=0.05, weight_radius_m=0.02)
+    clip = make_clip(m, tmp_path, shot, Camera(readout_s=0.0137), seed=5)
+    assert (clip.info.weight_kg, clip.info.weight_radius_m) == (0.05, 0.02)
+    assert clip.info.readout_s in (0.0, 0.02)  # what a person could look up, and not the real 0.0137
+    truth = json.loads((tmp_path / "truth.json").read_text())
+    speed = {"crank": 1, "s1": 3, "output": 9}
+    total = {k: sum(v[k] * speed[n] ** p for n, v in truth["shafts"].items()) for k, p in (("inertia", 2), ("viscous", 2), ("coulomb", 1))}
+    assert total["inertia"] == pytest.approx(3e-4)
+    assert (total["viscous"] / 3e-4, total["coulomb"] / 3e-4) == (pytest.approx(0.3), pytest.approx(2.0))
+    assert truth["driven"] == pytest.approx({"viscous": 0.3, "coulomb": 2.0, "inertia": 3e-4})
+
+
+def test_a_planetary_set_sounds_at_the_tooth_count_of_its_meshes():
+    from innards.generator.clips import _as_gears
+
+    crank = np.linspace(0, TURN, 50)
+    m = train(Planetary("crank", "ground", "output", 18, 54))
+    pairs, _, turned = _as_gears(m, crank, m.motion(crank))
+    (c,) = pairs.couplings
+    # With the ring held, sun x ring / (sun + ring) teeth meet per turn of the sun.
+    for teeth, name in ((c.teeth_a, c.a), (c.teeth_b, c.b)):
+        assert abs(np.ptp(turned[name])) / TURN * teeth == pytest.approx(18 * 54 / (18 + 54))
+
+
+def test_one_machine_can_be_filmed_several_times(tmp_path):
+    from innards.generator import make_clip, random_case
+
+    m = random_case(702, 4)[0]
+    truths = []
+    for seed, machine in ((700, 9), (701, 9), (9, None), (700, None)):
+        make_clip(m, tmp_path / f"{seed}-{machine}", Shot(seconds=0.3), seed=seed, machine_seed=machine)
+        truths.append(json.loads((tmp_path / f"{seed}-{machine}" / "truth.json").read_text()))
+    first, second, alone, other = truths
+    for same in ("shafts", "look", "mechanism", "driven"):
+        assert first[same] == second[same] == alone[same]
+    assert first["shafts"] != other["shafts"]
+    assert first["angles"] != second["angles"]  # but nobody cranks the same way twice

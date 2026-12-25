@@ -17,10 +17,11 @@ from . import look as looks
 from .film import FOCAL, HEIGHT, WIDTH, Drum, Flat, Path as Way, Scene, Shake, View, frame_times, one_thread, shoot
 from .layout import Layout, arrange
 from .look import Look
-from .simulate import STEP, Run, simulate
+from .simulate import STEP, TAIL, Run, simulate
 
 RATE = 48_000
 TICKS = 90_000  # the file's clock for pictures, per second
+LEAD = 0.1  # seconds of sound made from before the clip starts, so that a late sound has something to begin with
 CLICK = 0.1  # a person's click is off by up to this much of the radius
 
 
@@ -33,17 +34,27 @@ def make_clip(
     seed: int = 0,
     name: str | None = None,
     look: Look | None = None,
+    machine_seed: int | None = None,
 ) -> Clip:
-    """Film one clip. The same seed gives the same clip. `look` overrides how the machine is dressed."""
+    """Film one clip. The same seed gives the same clip. `look` overrides how the machine is dressed.
+
+    The case, the looks and each shaft's inertia aren't in `m`, so they're drawn from `seed` too. To film one machine
+    several times, give every clip the same `machine_seed` and its own `seed`.
+    """
     with one_thread():
-        return _make(m, Path(folder), shot, camera, recording, seed, name, look)
+        return _make(m, Path(folder), shot, camera, recording, seed, name, look, machine_seed)
 
 
-def _make(m: Mechanism, folder: Path, shot: Shot, camera: Camera, recording: Recording, seed: int, name: str | None, look: Look | None) -> Clip:
+def _make(
+    m: Mechanism, folder: Path, shot: Shot, camera: Camera, recording: Recording, seed: int, name: str | None, look: Look | None,
+    machine_seed: int | None,
+) -> Clip:
     folder.mkdir(parents=True, exist_ok=True)
     streams = [np.random.default_rng(s) for s in np.random.SeedSequence(seed).spawn(5)]
+    if machine_seed is not None:
+        streams[:2] = [np.random.default_rng(s) for s in np.random.SeedSequence(machine_seed).spawn(2)]
     layout = arrange(m, streams[0])
-    run = simulate(layout.mechanism, shot, seed)
+    run = simulate(layout.mechanism, shot, seed, machine_seed)
     look = look or Look.random(streams[1], camera)
     stage = Stage(layout, run, look, camera, streams[2])
     shake = Shake.of(camera, shot.seconds, streams[3])
@@ -66,6 +77,8 @@ def _make(m: Mechanism, folder: Path, shot: Shot, camera: Camera, recording: Rec
         "camera": asdict(camera),
         "recording": asdict(recording),
         "seed": seed,
+        "machine_seed": seed if machine_seed is None else machine_seed,
+        "driven": asdict(run.driven),
         "shafts": {k: {"inertia": run.inertia[k], "viscous": run.viscous[k], "coulomb": run.coulomb[k]} for k in run.angles},
         "play": run.play,
         "released": run.released,
@@ -295,20 +308,25 @@ def looked_up(readout_s: float, rng: np.random.Generator) -> float:
 
 
 def _record(run: Run, seconds: float, recording: Recording, seed: int) -> tuple[np.ndarray, Recording]:
-    """The sound, and the settings that really went into it."""
+    """The sound, and the settings that really went into it.
+
+    A delay is made here: the sound covers more time than the picture, and the clip is cut out of it. Moving a sound of
+    the clip's own length would leave silence as long as the delay.
+    """
     from .. import stages
 
-    keep = run.t <= seconds + STEP / 2
-    m, t, angles = run.mechanism, run.t[keep], {k: v[keep] for k, v in run.angles.items()}
-    if not stages.synthesize.__module__.startswith("innards.simple"):
-        return stages.synthesize(m, t, angles, recording, seed + 1), recording
-    # The simple sound only knows pairs of gears, and ignores delay and suppression. Delete this once job 02 is in use.
-    sound = stages.synthesize(*_as_gears(m, t, angles), recording, seed + 1)
-    shift = int(round(recording.delay_s * RATE))
-    sound = np.roll(sound, shift)
-    sound[: max(shift, 0)] = 0
-    sound[len(sound) + min(shift, 0) :] = 0
-    return sound, replace(recording, suppression_db=0.0)
+    if recording.delay_s < -TAIL:
+        raise ValueError(f"the sound can be at most {TAIL} s early, not {-recording.delay_s} s")
+    lead = max(LEAD, recording.delay_s)
+    t = np.arange(round(-lead / STEP), round((seconds + TAIL) / STEP) + 1) * STEP
+    angles = {k: np.interp(t, run.t, v) for k, v in run.angles.items()}  # it stands still until the clip starts
+    machine, used = (run.mechanism, t, angles), recording
+    if stages.synthesize.__module__.startswith("innards.simple"):
+        # It only knows pairs of gears, and ignores suppression. Delete this and _as_gears once job 02 is in use.
+        machine, used = _as_gears(*machine), replace(recording, suppression_db=0.0)
+    sound = stages.synthesize(*machine, replace(used, delay_s=0.0), seed + 1)
+    start = round((lead - recording.delay_s) * RATE)
+    return sound[start : start + round(seconds * RATE)], used
 
 
 def _as_gears(m: Mechanism, t: np.ndarray, angles: dict) -> tuple[Mechanism, np.ndarray, dict]:

@@ -32,6 +32,7 @@ class Run:
     viscous: dict[str, float]  # N m s
     coulomb: dict[str, float]  # N m
     play: float  # all the play added up at the input, radians
+    driven: Dynamics  # felt at the input while it drives. `mechanism.dynamics` leaves out what a clutch lets run on alone
     released: float | None = None  # when the hand, or the weight, was let go
     landed: float | None = None  # when the weight reached the floor
     weight: tuple[float, float] | None = None  # kg, m
@@ -83,20 +84,23 @@ def fill_dynamics(m: Mechanism, rng: np.random.Generator) -> Mechanism:
     return replace(m, dynamics=Dynamics(**kept))
 
 
-def simulate(m: Mechanism, shot: Shot = Shot(), seed: int = 0) -> Run:
-    rng = np.random.default_rng(seed)
+def simulate(m: Mechanism, shot: Shot = Shot(), seed: int = 0, machine_seed: int | None = None) -> Run:
+    """`seed` decides how the machine is handled. `machine_seed`, or `seed` without one, decides what it doesn't state."""
+    rng = np.random.default_rng(seed if machine_seed is None else machine_seed)
     m = fill_dynamics(m, rng)
     names = [s.name for s in m.shafts]
     crank, rate = names.index(m.input), rates(m)
     d, play = m.dynamics, total_play(m)
     inertia, viscous, coulomb = _spread(m, names, rate, rng)
+    if machine_seed is not None:
+        rng = np.random.default_rng(seed)
     rows = [_Row(c, names, rng) for c in m.couplings]
     n = int(round((shot.seconds + TAIL) / STEP)) + 1
     t = np.arange(n) * STEP
     r = np.abs([rate[k] for k in names])
     whole = float(inertia @ r**2)  # what a hand has to move, with every clutch carrying
-    load = Dynamics(float(viscous @ r**2) / whole, float(coulomb @ r) / whole, whole)
-    act = _action(m, load, shot, play, rng)
+    driven = Dynamics(float(viscous @ r**2) / whole, float(coulomb @ r) / whole, whole)
+    act = _action(m, driven, shot, play, rng)
 
     q = np.array([_start(m, name) for name in names])
     v = np.zeros(len(names))
@@ -158,7 +162,7 @@ def simulate(m: Mechanism, shot: Shot = Shot(), seed: int = 0) -> Run:
     named = lambda values: {k: float(x) for k, x in zip(names, values)}
     return Run(
         m, shot, t, {k: log[:, j] for j, k in enumerate(names)}, named(inertia), named(viscous), named(coulomb), play,
-        act.released, act.landed, act.weight,
+        driven, act.released, act.landed, act.weight,
     )
 
 
