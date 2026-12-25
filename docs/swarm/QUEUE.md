@@ -16,7 +16,7 @@ Started at 4:25pm on December 24.
 - **The benchmark can't score old clips as new ones.** You can delete the 187 MB of older clips in `data/bench/`.
 - **The research check:** 41 of 45 claims from sources held, and nothing breaks the design. The wrong numbers are corrected in [RESEARCH.md](../RESEARCH.md).
 
-**Scores before and after:** no change, because the pipeline still uses the simple version of every stage. It now has a firmer baseline: the true gear train was on top in 171 of 200 whole clips (synthetic). It got 90 of 92 single pairs right, and 81 of 108 two-stage trains, so those are the gap to 95%.
+**Scores before and after:** no change, because the pipeline still uses the simple version of every stage. It now has a firmer baseline: the true gear train was on top in 171 of 200 whole clips (synthetic). It got 90 of 92 single pairs right, and 81 of 108 two-stage trains, so those are the gap to 95%. In 14 of the 27 it missed, the second pair could be heard clearly and it still answered with a single pair.
 
 **What failed**
 - **06, the new odds, didn't make it.** They won on made-up measurements and lost on whole clips: 77 of 100 right against 85 for the simple version (synthetic). They had been tuned on made-up measurements only. The simple version stays, and 06 gets a third round, tuned on whole clips, once 02 and 03 have made those clips realistic. [Results](results/06-probabilities.md).
@@ -77,7 +77,7 @@ All measured on synthetic clips until there is a real one.
 
 | Target | Now (synthetic) | How it's measured |
 |---|---|---|
-| True gear train in the top group on 200 new clips, at least 95% | 171 of 200 on `main`: 90 of 92 single pairs, 81 of 108 two-stage trains | `benchmarks/score.py` on seeds nobody has used |
+| True gear train in the top group on 200 new clips, at least 95% | 171 of 200 on `main`: 90 of 92 single pairs, 81 of 108 two-stage trains. 8 of the 29 misses don't hold enough sound to tell, so 95% needs nearly all the others | `benchmarks/score.py` on seeds nobody has used |
 | When it says 90%, right 85 to 95% of the time | On `main`, claims of 85 to 95% were right 15 times in 24, and claims above that 131 times in 134. Same 200 clips | `benchmarks/belief.py check` |
 | A typical clip in half today's time | Baseline over 8 clips: 5.8 s of CPU time at p50 and 7.1 s at p95 (8.5 and 10.8 s of waiting). Tracking is over 80% of it. So the goal is 2.9 and 3.6 s of CPU time | `benchmarks/speed.py` |
 | Viewer at 60 fps | Not measured | Job 09 |
