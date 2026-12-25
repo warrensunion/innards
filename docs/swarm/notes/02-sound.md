@@ -5,7 +5,7 @@ Written before the job by a helper that only read. Treat it as a starting point:
 **Decisions from the lead**
 - **Scores.** `benchmarks/score.py` keeps the simple sound until job 03 lands and the pipeline moves to job 01's generator. So `simple/generate.py` stays as it is. For your table, film 20 machines once and swap only the sound, as section 3 says.
 - **AAC** stays in the file writer. Export `through_aac` for your tests and WAV files, and don't encode inside `synthesize`.
-- **Done on `main`:** `synthesize` takes `machine_seed`, the generator passes it, and `Recording` has `gain_db`.
+- **Done on `main`:** `synthesize` takes `machine_seed`, the generator passes it, and `Recording` has `gain_db`. The machine's friction and weight are drawn from the same `machine_seed`, and its handling from the same `seed`, so start your streams with `SeedSequence([machine_seed, <a number of your own>])` or the teeth will follow the friction.
 - **Traps in ordinary clips:** use section 2's ordinary ranges. They're mostly guesses, so give scores for `Voice.plain()` beside them. Never move a range to raise a score.
 - **`truth.json`** gets the voice when you land. Give the lead the line.
 

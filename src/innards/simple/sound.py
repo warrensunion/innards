@@ -22,7 +22,7 @@ def synthesize(
 
     `machine_seed`, or `seed` without one, decides how uneven its teeth are and how its case rings."""
     rng = np.random.default_rng(seed)
-    machine = rng if machine_seed is None else np.random.default_rng(machine_seed)
+    machine = rng if machine_seed is None else np.random.default_rng([machine_seed, 2])  # 2, because the motion is drawn from the same seeds
     n = int((t[-1] - t[0]) * RATE)
     clock = t[0] + np.arange(n) / RATE
     impulses, hum = np.zeros(n), np.zeros(n)

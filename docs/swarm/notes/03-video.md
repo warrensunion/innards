@@ -3,8 +3,8 @@
 Written before the job by a helper that only read. Treat it as a starting point: change what turns out wrong, and say so in your results.
 
 **Decisions from the lead**
-- **Speed:** aim for 3 s of CPU time for a 10-second clip. The brief's 5 s doesn't halve today's time.
-- **Which way up:** `Clip.frames` now turns films the way a player shows them, and clicks are in that picture. If you decode frames yourself, do the same.
+- **Speed:** aim for 3 s of CPU time for a 10-second clip. The brief now says so too, so ignore the 5 s and 8 ms that sections 1 and 6 quote from its old version.
+- **Which way up:** `Clip.frames` now turns films the way a player shows them, and clicks are in that picture. If you decode frames yourself, use `media.turned` on the first frame. It also says which way the rolling shutter ran: in a film turned a quarter it runs across the picture, and in one turned upside down it runs from the bottom up.
 - **Slides** are measured in radii of the part, because no clip gives a scale.
 - **Done on `main`:** `AngleTrack` has `end_to_end`, and the ratio uses it when the crank and the output both have it.
 - **Play:** score the ratio against the slope of the true angles, as section 6 says. Your honest error goes into service only after job 05 allows for play, or it would rule out the true gears.
@@ -39,7 +39,7 @@ D is the inner rings' angle minus the outer rings'.
 - **`sigma`**, per frame: s / (gain × √information), with s measured from D's fast part, because [the theoretical bound is only reached at low noise](https://ar5iv.labs.arxiv.org/html/1602.01541).
 - **`drift`**: c × D's slow part, camera error, and readout error × speed variation, in quadrature. D shows a fifth of a centre error and no tilt error, so camera error comes from the fit: `inv(JᵀJ)`, with residuals summed in eight blocks (quarter of the clip × ring half), pushed through to angle. Fit c on tuning clips.
 - **Play** moves both ring halves alike, so it cancels in D. Never use output against crank, or smoothness (`simple/track.py:150`).
-- **The ratio needs a third number.** Over n turns, a once-per-turn error of w rms shifts a fitted total by about 1.35w/n, and `sigma` by √(12/frames) of itself (my sums). So an honest `drift` makes the ratio's error 9 times too wide at 12 turns. Report `end_to_end`: the line-fit shift from camera error, plus c·√(6 × mean power of D's six slowest Fourier bins).
+- **The ratio needs a third number.** Over n turns, a once-per-turn error of w rms shifts a fitted total by about 1.91w/n, and `sigma` by √(12/frames) of itself (my sums). So an honest `drift` makes the ratio's error 6 times too wide at 12 turns. Report `end_to_end`: the line-fit shift from camera error, plus c·√(6 × mean power of D's six slowest Fourier bins).
 - **`aliases`**: with m repeats, readings differ by 1/(m × frame gap) turns a second. List all up to 20 turns a second, none below 0.1%. Score them by how sharp odd marks come out and by smoothness. From rest, the others share 2%. Soften by one tuned constant.
 
 ## 3. When it can't follow

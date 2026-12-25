@@ -19,7 +19,7 @@ from typing import Iterable, Iterator, Literal, get_args
 import av
 import numpy as np
 
-from .media import ClipError, open_media, sound_frames, video_frames
+from .media import ClipError, open_media, sound_frames, turned, upright, video_frames
 
 MAX_INFO_BYTES = 64_000
 
@@ -28,7 +28,7 @@ Action = Literal["crank_steady", "crank_slow", "reverse", "coast", "hold_output"
 
 @dataclass(frozen=True)
 class VisiblePart:
-    """A moving part someone can point at in the first frame. Coordinates are pixels, x right, y down."""
+    """A moving part someone can point at in the first frame, the way up a player shows it. Pixels, x right, y down."""
 
     name: str  # the shaft it is fixed to, such as "crank" or "output"
     centre: tuple[float, float]
@@ -84,12 +84,14 @@ class Clip:
         raise ClipError(f"There is no clip.mp4 or clip.mov in {self.folder}.")
 
     def frames(self, gray: bool = False) -> Iterator[tuple[float, np.ndarray]]:
-        """(time, image) for each frame, one at a time so long clips don't fill memory. RGB unless gray."""
+        """(time, image) for each frame, the way up a player shows it. One at a time, so long clips don't fill memory.
+        RGB unless gray."""
         with open_media(self.media) as f:
             first = None
             for frame in video_frames(f):
-                first = frame.time if first is None else first
-                yield (frame.time - first) / self.info.slow_motion, frame.to_ndarray(format="gray" if gray else "rgb24")
+                if first is None:
+                    first, way = frame.time, turned(frame)  # for the whole film, because some note it only once
+                yield (frame.time - first) / self.info.slow_motion, upright(frame, "gray" if gray else "rgb24", way)
 
     def sound(self) -> Sound:
         with open_media(self.media) as f:
