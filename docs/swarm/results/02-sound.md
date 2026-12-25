@@ -6,13 +6,18 @@ Every number here is synthetic, and none of it says anything about a real machin
 
 | Done when | Measured (synthetic) | `python benchmarks/acoustics.py` |
 |---|---|---|
-| Lines and sidebands within 0.01 orders, 100 random machines | **Not run yet**, waiting for the lock. On 16 working seeds, 2100 to 2115: 133 lines, all those over 10 dB within 0.0051 orders, and one faint line at 4 dB within 0.0018 | `orders` |
+| Lines and sidebands within 0.01 orders, 100 random machines | **Missed on 2 of 772 lines**, off by 0.0129 and 0.0101. The other 770 are within 0.01, half of them within 0.0002 | `orders` |
 | Noise within 0.5 dB | set -25, -10, 0: got -25.01, -10.02, -0.03 | `fields` |
 | Echo time within 10% | set 0.15, 0.3, 0.6 s: got 0.156, 0.302, 0.606. Single clips are off by up to 13% | `fields` |
 | Suppression within 1 dB | set 6, 12, 18: got 5.98, 11.99, 17.98 | `fields` |
 | The other fields | gain 6 and 12 dB: exact. Bumps: 156 where 160 are expected, give or take 25. Bitrate within 1%. Unevenness 0.1, 0.25, 0.4: got 0.105, 0.248, 0.386 | `fields` |
 | Ten seconds in under 3 s | median 0.47 s, worst 0.53 s, with a chain, five planets and a clutch | `speed` |
 | Examples to listen to | 14 files in `data/acoustics/wav/` | `wav` |
+
+**The line check** (seeds 2800 to 2899, run once). 85 of the 772 lines could only be measured with the other couplings silenced, because those drown them. 2 of the 100 machines had no line that stands alone, so nothing was checked on them. I looked into the two misses afterwards, and the numbers above stay as they came:
+- Seed 2813, a tone at 26 found at 26.0129: the other gear pair drowns it. It stood 10.8 dB out, just over the 10 dB below which the check silences the others. With that pair silent it's at 25.9999.
+- Seed 2860, a sideband at 68 found at 68.0101, 9 dB out: this machine has one pair, so there was nothing to silence. The hand in this check speeds up once a turn, which makes a line at 68 even when no gear is off centre. Here it cancels most of the off-centre line. With a steady crank it's at 68.0001.
+- That also means a sideband one crank turn from a tone would show up in this check without any off-centre gear. So those lines show the right place, not the right cause. `test_off_centre_gears_weaken_their_own_line` checks the off-centre part another way, with a steady crank: by how much it weakens the tone.
 
 `delay_s` is left alone, and a test checks that. Unevenness was measured three times: the first two ways mixed neighbouring teeth, so the numbers are from the third, on seeds nobody had looked at (`fields --seed 2720`). At `7e20d21`, all 554 fast tests in the repo and the 8 slow ones of `test_acoustics.py` pass.
 
