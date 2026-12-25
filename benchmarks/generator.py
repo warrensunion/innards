@@ -135,10 +135,10 @@ def steady_ratio(m: Mechanism) -> bool:
     return not any(isinstance(c, Clutch | Linkage) for c in m.couplings)
 
 
-def machine_for(seed: int) -> Mechanism:
+def machine_for(seed: int, clutches: bool = False) -> Mechanism:
     """A random machine whose ratio never changes, so there is a closed form to compare with. If this seed's machine at one
     level has a clutch or a linkage, take the same seed at a lower level, and never a seed outside the block."""
-    return next(m for level in (1 + seed % 4, 3, 2, 1) if steady_ratio(m := random_case(seed, level)[0]))
+    return next(m for level in (1 + seed % 4, 3, 2, 1) if steady_ratio(m := random_case(seed, level)[0]) or clutches and level == 4)
 
 
 def check_play(seed: int) -> dict:
@@ -160,8 +160,8 @@ def check_play(seed: int) -> dict:
 
 def check_coast(seed: int) -> dict:
     """The angle after letting go, against the solution of  speed' = -(coulomb + viscous x speed)."""
-    m = without_play(machine_for(seed))
-    out = {"seed": seed}
+    m = without_play(machine_for(seed, clutches=True))
+    out = {"seed": seed, "clutch": not steady_ratio(m)}
     for label, machine in (("friction", m), ("none", replace(m, dynamics=replace(m.dynamics, viscous=0.0, coulomb=0.0)))):
         run = simulate(machine, Shot("coast", 9.0, 1.5), seed)
         free = run.t >= run.released
@@ -186,7 +186,7 @@ def play(seeds: range, workers: int) -> None:
     print(f"Lost motion: worst error {max(off):.2%}, median {np.median(off):.2%}, over {len(some)} machines with {np.degrees(min(r['set'] for r in some)):.2f} to {np.degrees(max(r['set'] for r in some)):.1f} degrees of play")
     print(f"  the same machines with no play: at most {np.degrees(max(r['control'] for r in rows)):.1e} degrees found")
     rows = spread(check_coast, seeds, workers)
-    print(f"Coasting: worst error {max(r['friction'] for r in rows):.3%} of the angle coasted, over {len(rows)} machines that take {min(r['stops'] for r in rows):.1f} to {max(r['stops'] for r in rows):.1f} s to stop")
+    print(f"Coasting: worst error {max(r['friction'] for r in rows):.3%} of the angle coasted, over {len(rows)} machines, {sum(r['clutch'] for r in rows)} with a clutch, that take {min(r['stops'] for r in rows):.1f} to {max(r['stops'] for r in rows):.1f} s to stop")
     print(f"  with no friction, the speed changes by at most {max(r['none'] for r in rows):.1e}; a formula without friction misses the real ones by at least {min(r['ignoring friction'] for r in rows):.0%}")
     print("All synthetic")
 

@@ -92,7 +92,10 @@ def simulate(m: Mechanism, shot: Shot = Shot(), seed: int = 0) -> Run:
     rows = [_Row(c, names, rng) for c in m.couplings]
     n = int(round((shot.seconds + TAIL) / STEP)) + 1
     t = np.arange(n) * STEP
-    act = _action(m, shot, play, rng)
+    r = np.abs([rate[k] for k in names])
+    whole = float(inertia @ r**2)  # what a hand has to move, with every clutch carrying
+    load = Dynamics(float(viscous @ r**2) / whole, float(coulomb @ r) / whole, whole)
+    act = _action(m, load, shot, play, rng)
 
     q = np.array([_start(m, name) for name in names])
     v = np.zeros(len(names))
@@ -163,18 +166,37 @@ def _start(m: Mechanism, name: str) -> float:
 
 
 def _spread(m: Mechanism, names: list[str], rate: dict, rng) -> tuple[np.ndarray, ...]:
-    """Share the lumped inertia and friction out over the shafts, so that they add up to the same thing at the input."""
+    """Share the lumped inertia and friction out over the shafts, so that they add up to the same thing at the input.
+
+    The lump is what the crank feels while it coasts. A clutch lets its output run on alone then, so what is beyond one
+    comes on top: a basket or a wheel, which loses its speed more slowly than the crank does.
+    """
     d, r = m.dynamics, np.abs([rate[k] for k in names])
-    overrun = {c.b for c in m.couplings if isinstance(c, Clutch)}
+    alone = _overrunning(m)
+    beyond = np.array([k in alone for k in names])
     slides = {c.b for c in m.couplings if isinstance(c, Linkage)}
     outside = np.array([4.0 if m.shaft(k).visible else 1.0 for k in names])
-    heavy = np.array([3.0 if k in overrun else 0.3 if k in slides else 1.0 for k in names])
-    dry = np.array([0.15 if k in overrun else 1.0 for k in names])  # a basket or a wheel spins on after the crank stops
-    share = lambda weights: (lambda x: x / x.sum())(rng.gamma(outside) * weights + 0.02)
-    inertia = d.inertia * share(heavy) / r**2
-    viscous = d.viscous * d.inertia * share(dry) / r**2
-    coulomb = d.coulomb * d.inertia * share(dry) / r
+    light = np.array([0.3 if k in slides else 1.0 for k in names])
+
+    def share(weights: np.ndarray) -> np.ndarray:
+        parts = rng.gamma(outside) * weights + 0.02
+        return np.where(beyond, parts / max(parts[beyond].sum(), 1e-9), parts / parts[~beyond].sum())
+
+    more, slower = float(np.exp(rng.uniform(np.log(0.5), np.log(5)))), rng.uniform(0.05, 0.6, 2)
+    inertia = d.inertia * share(light) * np.where(beyond, more, 1.0) / r**2
+    viscous = d.viscous * d.inertia * share(np.ones(len(names))) * np.where(beyond, more * slower[0], 1.0) / r**2
+    coulomb = d.coulomb * d.inertia * share(np.ones(len(names))) * np.where(beyond, more * slower[1], 1.0) / r
     return inertia, viscous, coulomb
+
+
+def _overrunning(m: Mechanism) -> set[str]:
+    """Shafts that only a clutch joins to the input."""
+    joined, grown = {m.input, GROUND}, True
+    while grown:
+        ends = [{c.sun, c.ring, c.carrier} if isinstance(c, Planetary) else {c.a, c.b} for c in m.couplings if not isinstance(c, Clutch)]
+        more = set().union(*(e for e in ends if e & (joined - {GROUND})))
+        grown, joined = not more <= joined, joined | more
+    return {s.name for s in m.shafts} - joined
 
 
 class _Row:
@@ -229,8 +251,8 @@ class _Row:
 class _action:
     """What turns the crank. `torque` gives (push, stiff), where the torque is push - stiff x speed."""
 
-    def __init__(self, m: Mechanism, shot: Shot, play: float, rng):
-        self.kind, d = shot.action, m.dynamics
+    def __init__(self, m: Mechanism, d: Dynamics, shot: Shot, play: float, rng):
+        self.kind = shot.action
         self.speed = 2 * np.pi * shot.crank_hz
         self.way = driving_way(m) if any(isinstance(c, Clutch) for c in m.couplings) else int(rng.choice([-1, 1]))
         self.released = self.landed = self.weight = None
@@ -254,7 +276,7 @@ class _action:
             if self.kind == "hold_output":
                 self.strength = d.inertia * (2 * d.coulomb + 4)  # firm, not enough to push the other hand away
         elif self.kind == "hang_weight":
-            self._hang(shot, m, rng)
+            self._hang(shot, d, rng)
         elif self.kind not in ("crank_steady", "crank_slow"):
             raise ValueError(f"I don't know how to film the action {self.kind!r}")
 
@@ -274,8 +296,8 @@ class _action:
             way = -way
         self.at, self.x = np.array(at), np.array(x)
 
-    def _hang(self, shot: Shot, m: Mechanism, rng) -> None:
-        d, self.drop = m.dynamics, float(rng.uniform(0.5, 0.9))
+    def _hang(self, shot: Shot, d: Dynamics, rng) -> None:
+        self.drop = float(rng.uniform(0.5, 0.9))
         radius = shot.weight_radius_m or float(rng.uniform(0.012, 0.03))
         kg = shot.weight_kg
         if kg is None:  # light enough that the crank is still easy to follow when the weight lands

@@ -501,3 +501,32 @@ def test_wheels_turn_the_way_their_teeth_push_them():
                     seen[c.kind] = seen.get(c.kind, 0) + 1
                     assert np.isclose(ratio_at_the_contact(c, layout), c.ratio), (seed, level, c)
     assert set(seen) == {"external", "internal", "crown", "belt", "chain", "friction"} and seen["crown"] > 20
+
+
+@pytest.mark.parametrize("kind", ["gear and clutch", "salad spinner", "no clutch"])
+def test_a_coast_gives_back_the_friction_that_is_written_down(kind):
+    """Fit friction to the crank's angle after it is let go, and compare it with the truth."""
+    from scipy.optimize import least_squares
+
+    machine = {
+        "gear and clutch": train(Mesh("crank", "s1", 40, 20), Clutch("s1", "output", -1)),
+        "salad spinner": train(Planetary("s1", "crank", "ground", 12, 48), Clutch("s1", "output", 1)),
+        "no clutch": train(Mesh("crank", "s1", 40, 20), Mesh("s1", "output", 30, 20)),
+    }[kind]
+    for seed in range(5):
+        run = simulate(machine, Shot("coast", 9.0, 1.5), seed)
+        free = run.t >= run.released
+        t, x = run.t[free] - run.released, np.abs(run.angles["crank"][free])
+        x = x - x[0]
+
+        def coasted(p):
+            speed, b, c = np.exp(p)
+            moving = np.minimum(t, np.log(1 + speed * b / c) / b)
+            return (speed + c / b) * (1 - np.exp(-b * moving)) / b - c / b * moving
+
+        fit = least_squares(lambda p: (coasted(p) - x)[::50], np.log([x[20] / t[20], 0.3, 3.0]), x_scale=0.1)
+        true = run.mechanism.dynamics
+        assert np.allclose(np.exp(fit.x[1:]), [true.viscous, true.coulomb], rtol=0.03), (kind, seed)
+        speeds = {k: np.abs(np.diff(run.angles[k][free])) for k in run.angles}
+        if kind != "no clutch":
+            assert speeds["output"][2000] > speeds["s1"][2000]  # the bowl really is running on by itself
