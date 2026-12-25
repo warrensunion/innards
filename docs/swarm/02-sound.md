@@ -13,13 +13,13 @@ Clean synthetic sound flatters us. If the fake recordings are too kind, every sc
 - Sound for every coupling: planetary sets, chains, clutch clicks, and silence from belts.
   - Job 01's generator can already make every coupling in `src/innards/mechanism.py`, with play, uneven cranking and clutches that let the output run on. It calls you with the angle of every shaft, so use those and don't work the motion out again. Until you land, it can only pass on pairs of toothed gears.
 - The traps that fool tooth counting, each one adjustable: two contacts per tooth, alternating strong and weak teeth, eccentric gears, a case that rings at twice the mesh tone, and extra tones from rough machining.
-- The recording chain, obeying every `Recording` field: room, background noise, bumps, delay, a noise suppressor, automatic gain, a phone microphone's response, and real AAC encoding. The simple version ignores `delay_s` and `suppression_db`, so job 01's generator adds the delay itself for now. Apply both yourself, and the lead will remove that workaround.
+- The recording chain, obeying every `Recording` field: room, background noise, bumps, a noise suppressor, automatic gain, a phone microphone's response, and real AAC encoding. Leave `delay_s` to job 01's generator: it asks you for a longer sound and cuts the clip out of it, because a delay filled with silence gave the answer away. You'll be called with `delay_s` at 0 and times that start before 0. The simple version also ignores `suppression_db`, and that one is yours.
 
 No published recordings of hand-cranked plastic gears turned up, so mark every parameter as measured, taken from a paper, or guessed. Write a short list of recordings that would replace the guesses.
 
 **Done when**
 - Mesh lines and sidebands land within 0.01 orders of theory for 100 random mechanisms.
-- Each `Recording` field can be measured back from the output: delay within 1 ms, noise within 0.5 dB, echo time within 10%, and suppression within 1 dB.
+- Each `Recording` field can be measured back from the output: noise within 0.5 dB, echo time within 10%, and suppression within 1 dB.
 - Ten seconds of sound takes under 3 seconds to make.
 - Your results have a table showing how often the simple pipeline gets the top group right with each trap and each degradation on its own, on 20 held-out mechanisms each. That table tells everyone what is hard.
 - A few examples are written as WAV files to `data/`, with the command that makes them, so a person can listen.
