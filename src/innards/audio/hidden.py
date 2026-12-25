@@ -26,6 +26,9 @@ LEAST_TURNS = 2.5  # a pattern has to come round a few times to be a pattern
 # How uneven a hidden wheel is compared with the visible ones: a lognormal spread around the same.
 SPREAD = 0.5
 UNHEARD = 0.3  # chance that a hidden wheel leaves no trace even so
+SHARES = (0.0, 0.003, 0.01, 0.03, 0.1, 0.3, 1.0, 3.0)  # sizes of a pattern tried, against the noise
+# Harmonics of another tone that surely leak in, in cycles per knock, and those that may where two knocks run together.
+BEATS, FAINT_BEATS = 5, 12
 
 
 @dataclass(frozen=True)
@@ -73,15 +76,21 @@ def strengths(bands: Bands, t: np.ndarray, turns: np.ndarray, teeth: int, speed:
     return looks @ weight, (first + 1 + shift / SAMPLES + np.arange(count)) / teeth
 
 
-def rhythm(knock: np.ndarray, shafts: list[tuple[np.ndarray, int | None]], beside: list[np.ndarray]):
+def rhythm(knock: np.ndarray, shafts: list[tuple[np.ndarray, int | None]], others: list[np.ndarray]):
     """Log odds of every partner, the visible wheel's unevenness, and the noise. None if there are too few knocks.
 
     knock: strength of each. shafts: turns of each visible shaft at each knock, and how many teeth its wheel has if it is
-    in this mesh. beside: cycles, at each knock, of other tones that could leak in.
+    in this mesh. others: cycles of every other tone at each knock.
     """
     if len(knock) < 60:
         return None
-    steady = _steady([turns for turns, _ in shafts], beside, len(knock) // 5)
+    beats, faint = [], []
+    for cycles in others:
+        per_cycle = len(knock) / abs(cycles[-1] - cycles[0])
+        surely, perhaps = int(np.ceil(BEATS * per_cycle)), int(np.ceil(FAINT_BEATS * per_cycle))
+        beats += [k * cycles for k in range(1, surely + 1)]
+        faint.append(_waves(cycles, min(perhaps, 40))[:, 2 * surely :])
+    steady = _steady([turns for turns, _ in shafts], beats, len(knock) // 5)
     knock = _without_bumps(knock, steady)
     near, far = [], []
     for turns, teeth in shafts:
@@ -90,16 +99,16 @@ def rhythm(knock: np.ndarray, shafts: list[tuple[np.ndarray, int | None]], besid
         else:
             per_turn = len(knock) / abs(turns[-1] - turns[0])
             far.append(_waves(turns, int(np.clip(per_turn / 2, 1, 60))))
-    near, far = np.column_stack(near), np.column_stack(far) if far else np.zeros((len(knock), 0))
+    kinds = [np.column_stack(x) for x in (near, far, faint) if x]
     scale = float(np.std(knock))
     y, white = knock / scale, None
     for _ in range(2):  # first as if the noise were new at every knock, then with what that leaves
         q = _basis(steady if white is None else white @ steady)
         clear = lambda x: (x if white is None else white @ x) - q @ (q.T @ (x if white is None else white @ x))
-        y1, near1, far1 = clear(y), clear(near), clear(far)
-        v, o, noise = _variances(y1, near1, far1)
+        y1, kinds1 = clear(y), [clear(x) for x in kinds]
+        *sizes, noise = _variances(y1, kinds1)
         # Undoing the background is the same as taking away its share along a few directions.
-        patterns = np.column_stack([near1 * np.sqrt(v), far1 * np.sqrt(o)])
+        patterns = np.column_stack([x * np.sqrt(v) for x, v in zip(kinds1, sizes)])
         inner = np.linalg.cholesky(noise * np.eye(patterns.shape[1]) + patterns.T @ patterns)
         along = np.column_stack([q, solve_triangular(inner, patterns.T, lower=True).T])
         pull = (y1 - along @ (along.T @ y1)) / noise
@@ -108,7 +117,7 @@ def rhythm(knock: np.ndarray, shafts: list[tuple[np.ndarray, int | None]], besid
     odds = np.zeros(len(PARTNERS))
     steps = np.linspace(-2, 2, 9)
     prior = np.exp(-0.5 * steps**2) / np.exp(-0.5 * steps**2).sum()
-    size = v * np.exp(2 * SPREAD * steps)
+    size = sizes[0] * np.exp(2 * SPREAD * steps)
     for i, teeth in enumerate(PARTNERS):
         if len(knock) < LEAST_TURNS * teeth:
             continue
@@ -121,7 +130,7 @@ def rhythm(knock: np.ndarray, shafts: list[tuple[np.ndarray, int | None]], besid
         fit = 0.5 * (size[:, None] * score**2 / gain).sum(axis=1) - 0.5 * np.log(gain).sum(axis=1)
         top = fit.max()
         odds[i] = np.logaddexp(np.log(1 - UNHEARD) + top + np.log(prior @ np.exp(fit - top)), np.log(UNHEARD))
-    return odds, float(np.sqrt(v) * scale), float(np.sqrt(noise) * scale)
+    return odds, float(np.sqrt(sizes[0]) * scale), float(np.sqrt(noise) * scale)
 
 
 def _without_bumps(knock: np.ndarray, steady: np.ndarray) -> np.ndarray:
@@ -174,22 +183,23 @@ def _waves(turns: np.ndarray, most: int) -> np.ndarray:
     return np.column_stack([np.cos(angle), np.sin(angle)]) / np.sqrt(max(most, 1))
 
 
-def _variances(y: np.ndarray, seen: np.ndarray, far: np.ndarray) -> tuple[float, float, float]:
-    """How uneven the visible wheel is, how much repeats with the other visible shaft, and the rest: most likely values."""
-    both = np.column_stack([seen, far])
-    square, along, total, size = both.T @ both, both.T @ y, float(y @ y), len(y)
-    cut = seen.shape[1]
+def _variances(y: np.ndarray, kinds: list[np.ndarray]) -> list[float]:
+    """How much each kind of pattern varies, the visible wheels' own teeth first, and the noise: most likely values."""
+    every = np.column_stack(kinds)
+    which = np.repeat(np.arange(len(kinds)), [x.shape[1] for x in kinds])
+    square, along, total, size = every.T @ every, every.T @ y, float(y @ y), len(y)
 
-    def cost(v, o):
-        root = np.sqrt(np.r_[np.full(cut, v), np.full(len(along) - cut, o)])
+    def cost(shares):
+        root = np.sqrt(np.asarray(shares)[which])
         low = cholesky(np.eye(len(root)) + root[:, None] * square * root[None, :], lower=True, check_finite=False)
         half = solve_triangular(low, root * along, lower=True, check_finite=False)
         noise = (total - half @ half) / size
-        return size * np.log(noise) + 2 * np.log(np.diag(low)).sum(), v * noise, o * noise, noise
+        return size * np.log(noise) + 2 * np.log(np.diag(low)).sum(), noise
 
-    # Shares of the noise. The two hardly affect each other, so look for them in turn.
-    near = (0.003, 0.01, 0.03, 0.1, 0.3, 1.0, 3.0)
-    v = near[np.argmin([cost(v, 0.03)[0] for v in near])]
-    others = (0.0, 0.01, 0.03, 0.1, 0.3, 1.0) if cut < len(along) else (0.0,)
-    o = others[np.argmin([cost(v, o)[0] for o in others])]
-    return min(cost(v * k, o) for k in (0.56, 1.0, 1.8))[1:]
+    # Shares of the noise. One hardly affects another, so look for them in turn.
+    shares = [0.03] + [0.01] * (len(kinds) - 1)
+    for i in [*range(len(kinds)), 0]:
+        tries = [(*shares[:i], x, *shares[i + 1 :]) for x in SHARES[i == 0 :]]
+        shares = list(min(tries, key=lambda x: cost(x)[0]))
+    noise = cost(shares)[1]
+    return [x * noise for x in shares] + [noise]

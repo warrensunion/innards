@@ -48,7 +48,7 @@ from innards.simple.track import track
 from innards.simple.weigh import LineScore
 
 LONGEST_DELAY = 0.06
-SURE = 3.0  # log odds, 20 to 1
+SURE = np.log(20 * 73)  # 20 to 1 after allowing for 73 tries
 TOLD_APART = np.log(10)  # what job 06 asks for before it breaks a tie
 
 

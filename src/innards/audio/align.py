@@ -20,7 +20,9 @@ from .orders import even_angles, power_over_floor
 LONGEST = 0.1  # seconds of delay searched either way
 USUAL_DELAY = 0.05  # one standard deviation, before listening
 USUAL_WOBBLE = np.radians(0.5)  # the same for each part of the angle error: a centre 1% of the radius off
+MOST_WOBBLE, MOST_LEFT = np.radians(5), np.radians(1)  # bigger differences between two shafts aren't tracking errors
 LINES = 14  # strongest lines used
+ASIDE = 2.5  # cycles per turn between them
 BLOCKS = 16  # pieces per turn
 SLOWEST = 6  # cycles per turn: slower than this, loudness follows the hand and not the teeth
 TRUST = 0.02  # how much a unit of gathered power counts: the noise around a line rises and falls with the line itself
@@ -33,11 +35,12 @@ class Aligned:
     delay: float
     sigma: float  # of the delay
     wobble: dict[str, np.ndarray]  # by part: cosine and sine of the angle error, once per turn, then twice
-    rival: float  # log odds against the best delay somewhere else
+    rival: float  # sharpness at the best delay somewhere else, as a share of the best
+    power: float  # of everything that stands out, over noise
 
     @property
     def sure(self) -> bool:
-        return self.sigma < 0.002 and self.rival > 4 and abs(self.delay) < 0.95 * LONGEST
+        return self.sigma < 0.002 and self.rival < 0.9 and self.power > 500 and abs(self.delay) < 0.95 * LONGEST
 
     def angle(self, track: AngleTrack) -> tuple[np.ndarray, np.ndarray]:
         """When each angle was heard, and the corrected angle."""
@@ -59,7 +62,12 @@ class _Reference:
         total = over.sum(axis=0)
         peak = np.flatnonzero((total[1:-1] > total[:-2]) & (total[1:-1] >= total[2:])) + 1
         peak = peak[orders[peak] > SLOWEST]
-        self.lines = orders[peak[np.argsort(-total[peak])][:LINES]]
+        lines = []
+        for i in peak[np.argsort(-total[peak])][:20 * LINES]:
+            # An angle error splits a line into several, a turn apart. Only the strongest of them is the line.
+            if all(abs(orders[i] - x) > ASIDE for x in lines) and len(lines) < LINES:
+                lines.append(orders[i])
+        self.lines = np.array(lines)
         at = np.searchsorted(orders, self.lines)
         # Work out each line's pieces for its exact order, which may lie between two bins.
         block = ((even - even[0]) * BLOCKS).astype(int)
@@ -76,7 +84,8 @@ class _Reference:
         self.pieces *= np.sqrt(over[:, at].T / np.abs(self.pieces.sum(axis=2)) ** 2)[..., None]
         middle = when[np.minimum(starts + per_turn // BLOCKS // 2, len(when) - 1)]
         angle = np.interp(middle - delay, track.t, track.angle)
-        speed = np.gradient(angle, middle)
+        far = 1.5 / BLOCKS / abs(np.polyfit(track.t, track.angle, 1)[0]) * 2 * np.pi + 0.05  # seconds, so jitter averages out
+        speed = (np.interp(middle - delay + far, track.t, track.angle) - np.interp(middle - delay - far, track.t, track.angle)) / (2 * far)
         # The sound at `middle` was made when the shaft stood at angle(middle - delay) + wobble.
         self.effect = np.column_stack([-speed, _waves(angle)]) * np.sign(track.angle[-1] - track.angle[0])
 
@@ -99,17 +108,38 @@ def sharpness(bands: Bands, track: AngleTrack, delay: float, wobble: np.ndarray,
 
 
 def align(bands: Bands, tracks: list[AngleTrack]) -> Aligned:
+    wobble = _agree(tracks)
     grid = np.arange(-LONGEST, LONGEST + 1e-9, _step(tracks))
-    still = np.zeros(2 * len(WAVES))
-    total = np.sum([[sharpness(bands, t, d, still) for d in grid] for t in tracks], axis=0)
-    delay, wobble = float(grid[total.argmax()]), {t.part: still for t in tracks}
+    total = np.sum([[sharpness(bands, t, d, wobble[t.part]) for d in grid] for t in tracks], axis=0)
+    delay = float(grid[total.argmax()])
     for starts in (STARTS, (0.0,)):  # the second time, the lines are picked from a spectrum that is already sharp
         heard = [_Reference(bands, replace(t, angle=t.angle + _waves(t.angle) @ wobble[t.part]), delay) for t in tracks]
         change, spread = _climb(heard, wobble, delay, starts)
         delay += change[0]
-        wobble = {t.part: wobble[t.part] + change[1 + i * len(still) :][: len(still)] for i, t in enumerate(tracks)}
+        wobble = {t.part: wobble[t.part] + change[1 + 2 * len(WAVES) * i :][: 2 * len(WAVES)] for i, t in enumerate(tracks)}
     elsewhere = total[np.abs(grid - grid[total.argmax()]) > 0.02].max()
-    return Aligned(delay, spread, wobble, float(TRUST * (total.max() - elsewhere)))
+    return Aligned(delay, spread, wobble, float(elsewhere / total.max()), float(total.max()))
+
+
+def _agree(tracks: list[AngleTrack]) -> dict[str, np.ndarray]:
+    """Two shafts geared together keep one ratio, so whatever repeats with one of them and not the other is that one's
+    error. If their turns come round together the blame is split, and the sound has to settle it."""
+    nothing = {t.part: np.zeros(2 * len(WAVES)) for t in tracks}
+    if len(tracks) != 2:
+        return nothing
+    a, b = tracks
+    if len(a.t) != len(b.t) or not np.allclose(a.t, b.t):
+        return nothing
+    ratio = np.polyfit(a.angle, b.angle, 1)[0]
+    columns = np.column_stack([np.ones(len(a.t)), a.angle, ratio * _waves(a.angle), -_waves(b.angle)])
+    noise = np.hypot(ratio * np.median(a.sigma), np.median(b.sigma)) + 1e-4
+    hold = np.diag(np.r_[0, 0, np.full(columns.shape[1] - 2, noise / USUAL_WOBBLE)])
+    fit = np.linalg.lstsq(np.vstack([columns, hold]), np.r_[b.angle, np.zeros(len(hold))], rcond=None)[0]
+    left = np.std(b.angle - columns @ fit)
+    if left > MOST_LEFT * np.hypot(ratio, 1) or np.abs(fit[2:]).max() > MOST_WOBBLE:
+        return nothing  # something between them slips, or it isn't gears
+    cut = 2 + 2 * len(WAVES)
+    return {a.part: fit[2:cut], b.part: fit[cut:]}
 
 
 def _step(tracks: list[AngleTrack]) -> float:

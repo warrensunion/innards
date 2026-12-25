@@ -74,9 +74,7 @@ def _rhythms(bands: Bands, spectra, turns: dict[str, tuple[np.ndarray, np.ndarra
         when = np.interp(own, u, t)
         shafts = [(np.interp(when, *turns[n]), tone.teeth.get(n)) for n in turns]
         ahead = np.interp(when, *turns[first])
-        others = [o.order for o in tones if o is not tone]
-        beside = [k * o * ahead for o in others for k in range(1, int(np.ceil(5 * tone.order / o)) + 1)]
-        found = rhythm(knock, shafts, beside)
+        found = rhythm(knock, shafts, [o.order * ahead for o in tones if o is not tone])
         if found:
             out += [Rhythm(n, count_, PARTNERS, *found) for n, count_ in tone.teeth.items()]
     return tuple(out)

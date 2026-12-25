@@ -12,10 +12,11 @@ from scipy.signal import stft
 from ..clip import Sound
 
 FRAME = 0.02  # seconds
+BANGS = 0.08  # share of the clip left out because it is the loudest: claps and bumps
 CALM = 0.15  # share of the spectrum taken as the machine's quietest
-PILED = 1.25  # samples near the top against samples a little below: under 1 unless the tops were cut off
-PATCHY = 3.2  # mean square over squared mean of a pitch's power: 2 for steady noise, more once a suppressor has cut holes in it
-DIP = 3.0  # dB the background gets quieter now and then: gain is cut after something loud
+PILED = 1.2  # samples near the top against samples a little below: under 1 unless the tops were cut off
+PATCHY = 3.0  # mean square over squared mean of a pitch's power: 2 for steady noise, more once a suppressor has cut holes in it
+DIP = 2.7  # dB the background gets quieter now and then: gain is cut after something loud
 
 
 def complaints(sound: Sound) -> list[str]:
@@ -38,7 +39,10 @@ def signs(sound: Sound) -> tuple[float, float, float]:
     n = int(FRAME * sound.rate)
     f, _, z = stft(x, sound.rate, nperseg=n, noverlap=n // 2, boundary=None)
     power = np.abs(z[(f > 120) & (f < min(15_000, 0.45 * sound.rate))]) ** 2 + 1e-20
-    patchy = np.mean(power**2, axis=1) / np.mean(power, axis=1) ** 2
+    level = np.log(power).mean(axis=0)  # a bang is loud at every pitch, a knock only where the case rings
+    steady = level <= np.quantile(level, 1 - BANGS)
+    usual = power[:, steady]
+    patchy = np.mean(usual**2, axis=1) / np.mean(usual, axis=1) ** 2
     calm = patchy <= np.quantile(patchy, CALM)
     background = 10 * np.mean(np.log10(power[calm]), axis=0)
     width = int(0.35 / (FRAME / 2))  # a gain change lasts far longer than a frame
@@ -49,6 +53,7 @@ def signs(sound: Sound) -> tuple[float, float, float]:
 def _piled(size: np.ndarray) -> float:
     """Fewer and fewer samples reach each higher level, unless something stops them. Compression blurs the edge."""
     top = np.quantile(size, 1 - 3e-5)
-    count = np.histogram(size, np.linspace(0.5 * top, 1.04 * top, 19))[0] + 3.0
-    rise = count[2:] / np.maximum(count[1:-1], count[:-2])
+    count = np.histogram(size, np.linspace(0.5 * top, 1.04 * top, 19))[0]
+    few = 1e-4 * len(size)
+    rise = (count[2:] + few) / (np.maximum(count[1:-1], count[:-2]) + few)
     return float(rise[6:].max())
