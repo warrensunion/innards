@@ -8,7 +8,7 @@ Started at 4:25pm on December 24.
 
 - **The research check is finished.** 41 of 45 claims from sources held, and nothing breaks the design. The numbers that didn't hold are corrected in [RESEARCH.md](../RESEARCH.md).
 - **13 landed: clips and the viewer have limits.** Three reviews found seven ways to make a small file use a lot of memory, and all are fixed. The worst file we know of now costs about 100 MB. See it: `.venv\Scripts\python -m pytest tests/test_safety.py`.
-- **01 is written, but isn't merged.** A review found crown gears turning the wrong way, friction stated wrongly for clutches, and two ways the clips gave the answer away. All of it is fixed. The final runs are waiting for the heavy-job lock, and then it needs a second review.
+- **01 is written, but isn't merged.** A review found crown gears turning the wrong way, friction stated wrongly for clutches, and two ways the clips gave the answer away. All but one are fixed: the size of the hung weight still says a lot about the hidden parts (synthetic correlation 0.89, was 0.95), though much of that would be true of a real clip too. The final runs are waiting for the heavy-job lock, and then it needs a second review.
 - **06 is frozen and being tested on machines it hasn't seen.** It isn't merged.
 - **Usage:** the 5-hour limit was at 83% at 12:15am and resets at 2:40am. No new job starts before then.
 - **`innards run` no longer crashes when no gear train fits.** It says what to check.
