@@ -1,7 +1,7 @@
 """The clip generator, checked against sums done by hand and against MuJoCo, never against its own code."""
 
 import json
-from dataclasses import replace
+from dataclasses import asdict, replace
 from pathlib import Path
 
 import numpy as np
@@ -732,7 +732,7 @@ def test_a_positive_delay_makes_the_sound_late(delay):
     from innards.generator.clips import _record
 
     run = simulate(TWO, Shot(seconds=1.5), 0)
-    plain, late = (_record(run, 1.5, Recording(delay_s=d), 0)[0].astype(float) for d in (0.0, delay))
+    plain, late = (_record(run, 1.5, Recording(delay_s=d), 0).astype(float) for d in (0.0, delay))
     n = 1 << 18
     match = np.fft.irfft(np.fft.rfft(late, n) * np.conj(np.fft.rfft(plain, n)), n)
     lag = int(np.argmax(match))
@@ -759,7 +759,7 @@ def test_a_delay_leaves_no_silence_to_measure(delay):
     from innards.generator.clips import _record
 
     run = simulate(TWO, Shot(seconds=1.5), 0)
-    plain, moved = (_record(run, 1.5, Recording(delay_s=d), 0)[0] for d in (0.0, delay))
+    plain, moved = (_record(run, 1.5, Recording(delay_s=d), 0) for d in (0.0, delay))
     assert len(moved) == len(plain) == 1.5 * 48_000
     loud = lambda sound: np.array([np.std(x) for x in (*np.split(sound[:2400], 4), *np.split(sound[-2400:], 4))])
     assert (loud(moved) > 0.3 * loud(plain)).all()  # it starts quiet, because nothing turns yet, but never silent
@@ -792,18 +792,6 @@ def test_clip_json_and_truth_say_what_was_filmed(tmp_path):
     assert total["inertia"] == pytest.approx(3e-4)
     assert (total["viscous"] / 3e-4, total["coulomb"] / 3e-4) == (pytest.approx(0.3), pytest.approx(2.0))
     assert truth["driven"] == pytest.approx({"viscous": 0.3, "coulomb": 2.0, "inertia": 3e-4})
-
-
-def test_a_planetary_set_sounds_at_the_tooth_count_of_its_meshes():
-    from innards.generator.clips import _as_gears
-
-    crank = np.linspace(0, TURN, 50)
-    m = train(Planetary("crank", "ground", "output", 18, 54))
-    pairs, _, turned = _as_gears(m, crank, m.motion(crank))
-    (c,) = pairs.couplings
-    # With the ring held, sun x ring / (sun + ring) teeth meet per turn of the sun.
-    for teeth, name in ((c.teeth_a, c.a), (c.teeth_b, c.b)):
-        assert abs(np.ptp(turned[name])) / TURN * teeth == pytest.approx(18 * 54 / (18 + 54))
 
 
 def test_one_machine_can_be_filmed_several_times(tmp_path):
@@ -857,16 +845,12 @@ def test_one_machine_has_the_same_case_in_every_clip():
 
 def test_the_sound_is_told_which_machine_it_is(monkeypatch, tmp_path):
     asked = []
-    monkeypatch.setattr(stages, "synthesize", lambda m, t, angles, rec, seed, machine_seed=None: asked.append((seed, machine_seed)) or np.zeros(96_000, np.float32))
+    monkeypatch.setattr(stages, "synthesize", lambda m, t, angles, rec, seed, machine_seed, voice: asked.append((seed, machine_seed, asdict(voice))) or np.zeros(96_000, np.float32))
     for seed, machine in ((1, 7), (2, 7), (3, None)):
         clips.make_clip(one_mesh(20, 30), tmp_path / f"{seed}", Shot(seconds=0.3), seed=seed, machine_seed=machine)
-    assert asked == [(2, 7), (3, 7), (4, 3)]  # truth.json lists seed 3 as the machine, so filming it again must match
-
-
-def test_the_truth_lists_only_what_the_sound_really_had():
-    run = simulate(one_mesh(20, 30), Shot(seconds=0.3), 1)
-    _, used = clips._record(run, 0.3, Recording(suppression_db=12, gain_db=6), 1)
-    assert (used.suppression_db, used.gain_db) == (0, 0)  # the simple sound does neither
+    assert [a[:2] for a in asked] == [(2, 7), (3, 7), (4, 3)]  # truth.json lists seed 3 as the machine, so filming it again must match
+    truths = [json.loads((tmp_path / f"{seed}" / "truth.json").read_text())["voice"] for seed in (1, 2, 3)]
+    assert truths == json.loads(json.dumps([a[2] for a in asked])) and truths[0] == truths[1] != truths[2]
 
 
 def test_the_simple_generator_lists_only_what_its_sound_really_had(tmp_path):

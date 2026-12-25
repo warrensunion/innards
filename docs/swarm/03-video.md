@@ -32,6 +32,6 @@ Film with job 01's generator, `innards.generator`. It does tilt, shake, blur, ro
 - The true angle is within one `sigma`-and-`drift` error bar 60 to 76% of the time.
 - The gear ratio's error, divided by its stated error, has an rms of 0.8 to 1.25, facing the machine and tilted, counted separately. Today it's about 0.06.
 - The true speed is always listed in `aliases`, and has the highest probability in 90% of clips that start from rest.
-- A 10-second clip at 640×400 and 60 fps takes under 3 seconds of CPU time. The simple tracker needs 4.8 for 8 seconds (synthetic), so that is half, and most of this project's speed target.
+- A 10-second clip at 640×400 and 60 fps takes under 3 seconds of CPU time. The simple tracker needs 4.8 for 8 seconds (synthetic), so that is half, and most of this project's speed target. The target is only met if video takes about 1.9 s for 8 seconds, which is the design's 4 ms a frame, so aim for that.
 - A 4K clip and a 10-minute clip each use under 1 GB of memory. The simple tracker keeps up to 71 whole frames and 69 KB per part for every frame, which is over 2 GB for either.
 - Your results compare you with the simple tracker on every condition.
