@@ -25,7 +25,7 @@ def stream(seed: int, *layer) -> np.random.Generator:
 
     The generator draws friction and the hand's motion from the same seeds. Without a number of our own, a machine's teeth
     would be made of the same draws as its friction."""
-    return np.random.default_rng(np.random.SeedSequence([abs(int(seed)), SOUND, zlib.crc32(repr(layer).encode())]))
+    return np.random.default_rng(np.random.SeedSequence((abs(int(seed)), SOUND, zlib.crc32(repr(layer).encode()))))
 
 
 @dataclass(frozen=True)

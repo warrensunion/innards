@@ -64,6 +64,7 @@ class Contacts:
         self.angles = {k: np.asarray(angles[k], float) + float(turned[k] - rest[k]) for k in turned}
         self.angles[GROUND] = np.zeros(len(t))
         self.wheels: dict[tuple, Wheel] = {}
+        self.shapes: dict[tuple, tuple] = {}
         self.first_rate: np.ndarray | None = None  # teeth a second at the first place where teeth meet
 
     def sources(self) -> list[Source]:
@@ -102,7 +103,7 @@ class Contacts:
 
     def _chain(self, source: Source, i: int, c: Mesh, first: bool) -> None:
         """A roller lands on each sprocket for every tooth, and the same links come round again."""
-        links = max(self.voice.links, (c.teeth_a + c.teeth_b) // 2 + 10)
+        links = max(self.voice.links, round(c.teeth_a + c.teeth_b) // 2 + 10)
         rng = stream(self.machine, "links", i)
         chain = Wheel(np.maximum(1 + self.voice.link_spread * rng.standard_normal(links), 0), np.zeros(links), 0.0, 0.0)
         play = c.backlash * c.teeth_a / TURN
@@ -118,13 +119,14 @@ class Contacts:
         sun, ring, carrier = (self.angles[k] for k in (c.sun, c.ring, c.carrier))
         phone = stream(self.seed, "phone", i).uniform(0, TURN)
         play = c.backlash * c.teeth_sun / TURN
+        start = {name: self._start(i, name) for name in (c.sun, c.ring)}
         for p in range(c.planets):
             seat = TURN * p / c.planets
             planet = self._wheel(f"planet {i} {p}", c.teeth_planet)
             near = np.exp(self.voice.planet_window * (np.cos(carrier + seat - phone) - 1))
             for name, other, teeth, order in ((c.sun, sun, c.teeth_sun, 1), (c.ring, ring, c.teeth_ring, -1)):
                 wheel = self._wheel(name, teeth)
-                n = teeth * (carrier + seat - other) / TURN + self._start(i, name) + self._off_centre(wheel, name, carrier + seat)
+                n = teeth * (carrier + seat - other) / TURN + start[name] + self._off_centre(wheel, name, carrier + seat)
                 self._teeth(source, (i, p, name), n, (wheel, planet), near, play / 2, order=order)
         share = c.teeth_ring / c.teeth_sun
         self._closing(source, c.teeth_sun * (sun + share * ring - (1 + share) * carrier) / TURN, play)
@@ -176,10 +178,15 @@ class Contacts:
             t = t - (one.error[on[0]] - two.error[on[1]]) / rate
             source.hits.append(Hits(t, size, np.abs(rate)))
             source.hits.append(self._rattle((name, part), t, size, np.abs(rate), play))
-        rng = stream(self.machine, "hum", name[0], name[-1])  # the same for every planet
-        harmonics = rng.uniform(0.3, 1.0, 3) / (1, 2, 3)  # tooth shape decides these. GUESS
-        level = 10 ** (v.hum_db / 20) * loud * np.abs(speed) / 100
-        source.hums.append(Hum(n, level, harmonics / np.sqrt(np.sum(harmonics**2) / 2), rng.uniform(0, TURN, 3)))
+        source.hums.append(Hum(n, 10 ** (v.hum_db / 20) * loud * np.abs(speed) / 100, *self._shape(name[0], name[-1])))
+
+    def _shape(self, *name) -> tuple[np.ndarray, np.ndarray]:
+        """Of one kind of mesh's hum: its harmonics and their phases. Tooth shape decides them, so every planet has the same."""
+        if name not in self.shapes:
+            rng = stream(self.machine, "hum", *name)
+            harmonics = rng.uniform(0.3, 1.0, 3) / (1, 2, 3)  # GUESS
+            self.shapes[name] = harmonics / np.sqrt(np.sum(harmonics**2) / 2), rng.uniform(0, TURN, 3)
+        return self.shapes[name]
 
     def _rattle(self, name: tuple, t: np.ndarray, size: np.ndarray, rate: np.ndarray, play: float) -> Hits:
         """While hardly anything holds the teeth together, some of them bounce across the play and hit again."""
@@ -222,6 +229,7 @@ class Contacts:
 
     def _wheel(self, shaft: str, teeth: int) -> Wheel:
         """The same shaft and tooth count is the same gear, so an idler keeps its teeth in both its meshes."""
+        teeth = round(teeth)  # a count may come as 30.0, because belts have sizes that aren't whole
         if (shaft, teeth) not in self.wheels:
             rng = stream(self.machine, "teeth", shaft, teeth)
             strength = np.maximum(1 + self.rec.unevenness * rng.standard_normal(teeth), 0)

@@ -11,10 +11,8 @@ from scipy.special import j0
 
 from innards.acoustics import RATE, Voice, synthesize, through_aac
 from innards.acoustics import phone
-from innards.acoustics.case import Case
 from innards.acoustics.contacts import Contacts
 from innards.acoustics.synth import alone
-from innards.acoustics.voice import stream
 from innards.mechanism import Clutch, Dynamics, Linkage, Mechanism, Mesh, Planetary, Shaft
 from innards.shot import Recording, Shot
 
@@ -297,25 +295,76 @@ def test_encoding_keeps_the_time_and_the_sound(bitrate):
 # One machine, many clips
 
 
-def teeth_and_case(seed, machine):
-    m = wheels(20, 20)
-    t, x = cranked(1, 1.0)
-    c = contacts(m, t, m.motion(x), rec=replace(DRY, unevenness=0.3), seed=seed, machine=machine)
-    c.sources()
-    return c.wheels["crank", 20].strength, Case(Voice.ordinary(machine), stream(machine, "case")).rings(stream(machine, "place", 0))
+def take(seed, machine, m=wheels(20, 20), rec=replace(DRY, unevenness=0.3), seconds=2.0):
+    """One clip of a machine, all the way through `synthesize`."""
+    t, x = cranked(seconds, 1.0)
+    return synthesize(m, t, m.motion(x), rec, seed, machine).astype(float)
 
 
-def test_one_machine_keeps_its_teeth_and_its_case():
-    (teeth, case), again, other = teeth_and_case(1, 7), teeth_and_case(2, 7), teeth_and_case(1, 8)
-    assert np.array_equal(teeth, again[0]) and np.array_equal(case, again[1])
-    assert not np.allclose(teeth, other[0]) and not np.allclose(case, other[1])
+def tooth_loudness(sound):
+    """Of 20 teeth, over five turns, in the order they come by."""
+    size = np.abs(sound[: 5 * RATE]).reshape(5, 20, -1)
+    knock = int(size.mean(axis=(0, 1)).argmax())
+    cut = np.roll(np.abs(sound[: 5 * RATE]), RATE // 200 - knock)  # 5 ms before each knock, or one tooth counts for the next
+    return cut.reshape(5, 20, -1).mean(axis=(0, 2))
 
 
-def test_a_new_clip_of_a_machine_is_a_new_recording():
-    m = wheels(45, 15)
-    t, x = cranked(1, 1.5)
-    sound = lambda seed, machine: synthesize(m, t, m.motion(x), Recording(), seed, machine)
-    assert np.array_equal(sound(1, 7), sound(1, 7)) and not np.allclose(sound(1, 7), sound(2, 7), atol=1e-3)
+def same_teeth(a, b):
+    """How alike two takes' teeth are at the best match, and how many teeth later the second take starts."""
+    match = [np.corrcoef(a, np.roll(b, s))[0, 1] for s in range(20)]
+    return max(match), int(np.argmax(match))
+
+
+def test_every_clip_of_a_machine_has_its_teeth_and_starts_on_another_one():
+    """Without `machine_seed`, or with a fixed start, several clips would look like several machines, or like one clip."""
+    teeth = lambda seed, machine: tooth_loudness(take(seed, machine, seconds=5.0))
+    first, *others = (teeth(seed, 7) for seed in range(2100, 2106))
+    alike, later = zip(*(same_teeth(first, other) for other in others))
+    assert min(alike) > 0.85
+    assert len(set(later)) >= 3
+    assert max(same_teeth(first, teeth(2100, machine))[0] for machine in (8, 9, 10)) < 0.8
+
+
+def test_every_clip_of_a_machine_has_its_case():
+    even = replace(DRY, unevenness=0)
+    tone = lambda seed, machine: np.log(np.abs(np.fft.rfft(take(seed, machine, rec=even))[600:14_000]).reshape(-1, 200).mean(1))
+    first = tone(2100, 7)
+    assert np.corrcoef(first, tone(2101, 7))[0, 1] > 0.98
+    assert np.corrcoef(first, tone(2100, 8))[0, 1] < 0.95
+
+
+@pytest.mark.parametrize("rec", [Recording(knocks_per_s=0), Recording(noise_db=-90, knocks_per_s=5)], ids=["background", "bumps"])
+def test_no_two_clips_share_their_noise(rec):
+    """A silent machine leaves only the room. A listener that knew the noise could take it away."""
+    first, again, other, stranger = (take(s, k, BELT, rec) for s, k in ((2100, 7), (2100, 7), (2101, 7), (2101, 8)))
+    assert np.array_equal(first, again)
+    assert abs(np.corrcoef(first, other)[0, 1]) < 0.1 and abs(np.corrcoef(first, stranger)[0, 1]) < 0.1
+
+
+ALL_KINDS = Mechanism(
+    (CRANK, Shaft("s1", False), Shaft("s2", False), Shaft("s3", False), OUTPUT),
+    (Mesh("crank", "s1", 40, 16, "chain", 0.02), Mesh("s1", "s2", 20, 30, backlash=0.02), Planetary("s3", "ground", "s2", 14, 46, 3, 0.02), Clutch("s3", "output")),
+)
+
+
+@pytest.mark.parametrize("machine", [None, 7, 2100])
+def test_nothing_is_drawn_twice(monkeypatch, machine):
+    """Two layers made of the same draws would give each other away."""
+    seeds, real = [], np.random.default_rng
+
+    def noted(seed=None):
+        seeds.append((seed.entropy, seed.spawn_key) if isinstance(seed, np.random.SeedSequence) else str(seed))
+        return real(seed)
+
+    monkeypatch.setattr(np.random, "default_rng", noted)
+    take(2100, machine, ALL_KINDS, Recording(suppression_db=6, gain_db=6), seconds=0.5)
+    assert len(seeds) > 40 and len(set(seeds)) == len(seeds)
+
+
+@pytest.mark.parametrize("kind", ["external", "chain"])
+def test_a_tooth_count_may_come_as_a_decimal(kind):
+    whole, decimal = (take(2100, 7, wheels(a, b, kind), seconds=0.5) for a, b in ((30, 10), (30.0, 10.0)))
+    assert np.array_equal(whole, decimal)
 
 
 def test_one_layer_can_change_without_the_others():
@@ -328,8 +377,10 @@ def test_one_layer_can_change_without_the_others():
 
 def test_the_teeth_arent_made_of_the_generators_random_numbers():
     """The generator draws a machine's friction and a hand's motion from the bare seed and from [seed, 1] to [seed, 3]."""
-    teeth, _ = teeth_and_case(1, 7)
-    mine = (teeth - 1) / 0.3
+    t, x = cranked(0.1, 1.0)
+    c = contacts(wheels(20, 20), t, {"crank": x, "output": -x}, rec=replace(DRY, unevenness=0.3), machine=7)
+    c.sources()
+    mine = (c.wheels["crank", 20].strength - 1) / 0.3
     theirs = [np.random.default_rng(s).standard_normal(20) for s in (7, [7, 1], [7, 2], [7, 3])]
     assert not any(np.isclose(mine[:, None], other[None], atol=1e-9).any() for other in theirs)
 
