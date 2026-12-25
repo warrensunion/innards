@@ -10,9 +10,8 @@ Started at 4:25pm on December 24.
 - **01, clips of every kind of machine,** filmed with a hand, play, friction and a phone's flaws. `.venv\Scripts\python benchmarks\generator.py sheet` draws 20 of them. The pipeline still uses the simple clips until job 03's tracker is in. One flaw is left: the size of the hung weight still says a lot about the hidden parts. [Results](results/01-generator.md).
 - **13, limits on clips and the viewer.** The worst file we know of now costs about 100 MB of memory. [Results](results/13-safety.md).
 - **`innards run` says what's wrong with a clip,** where it used to crash, search for minutes or make up an angle.
-- **The same clip twice is refused.** It took one synthetic clip from 90% to 99% without anything new in it.
-- **Clips that contradict each other are refused.** Two clips of different machines, or of a bike in two gears, were averaged, and got 95% and 98% odds on gears that fitted neither (synthetic).
-- **A results folder holds one run only.** A second machine run into the same folder could show the first one's twin.
+- **Evidence that would mislead is refused or left out:** the same clip twice (it took one clip from 90% to 99%), clips of two different machines (they got 95% and 98% on gears that fitted neither), and the sound of a crank rocked back and forth (it could pull the odds off the true gears). All synthetic.
+- **A results folder holds one run only.** A second machine's run could show the first one's twin.
 - **A film that the phone stored on its side is read upright.** Before, a click on the crank would have pointed somewhere else and the clip would have been refused.
 - **The answer is now the likeliest group of gear trains.** Before, one train at 30% beat four at 15% that nobody can tell apart. On 200 synthetic clips that changed 10 verdicts: 6 for the better and 4 for the worse.
 - **Sound from newer iPhones is read,** tried on made-up files only. They save a second track that only Apple can read, and it can come first.
@@ -38,6 +37,7 @@ Started at 4:25pm on December 24.
 
 - **After job 05 merges:** make `simple/weigh.py` use its odds of a ratio, or job 03's honest errors would rule out the true gears.
 - **After job 03 merges:** switch `stages.py` to job 01's generator, not before. The simple tracker loses parts when a hand passes in front of them.
+- **After job 04 merges:** add `rhythms` to `Evidence`, for its odds on the hidden wheel. `weigh` has to use them, or no clip can ever break a tie. Do that only if its unseen clips show those odds can be trusted.
 - **After job 02 merges:** delete `_as_gears` and the branch of `_record` that uses it in `generator/clips.py`.
 - **Job 06, third round:** after 02 and 03 are in service. Its brief says how. Keep `simple/weigh.py` as it is until then, including its "none of these" number: refitting that took whole clips from 85 to 71 of 100 (synthetic).
 - **`simple/track.py`, line 105:** job 06 suggests `drift=np.radians(0.03)`. **Don't do it on its own.** The ratio's stated error is 18 times too wide (synthetic), but that is all that keeps play between the gears from ruling out the true answer. Job 05 has to allow for play first, and then job 03's honest error can go in.
@@ -67,7 +67,7 @@ Started at 4:25pm on December 24.
 | 6 | [05 Search](05-search.md) | Finds only four layouts today | `src/innards/search/`, its test and benchmark | In the job file | Ready, with a [design](notes/05-search.md). Its play allowance goes in before 03's tracker |
 | 7 | [08 Twin](08-twin.md) | The twin gets the ratio right and little else | `src/innards/twin/`, its test and benchmark | In the job file | Ready, with a [design](notes/08-twin.md) |
 | 8 | [09 Viewer](09-viewer.md) | What people see first | `viewer/` | In the job file, at 60 fps | Ready, with a [design](notes/09-viewer.md) |
-| 9 | [07 Next clip](07-next-clip.md) | The part nobody else has done | `src/innards/nextclip/`, its test and benchmark | In the job file | After 2 and 3 |
+| 9 | [07 Next clip](07-next-clip.md) | The part nobody else has done | `src/innards/nextclip/`, its test and benchmark | In the job file | Ready, with a [design](notes/07-next-clip.md). After 03, 04 and 05 |
 | 10 | [10 Red team](10-red-team.md), then fix what it finds | Finds what would embarrass the write-up | `tests/test_attacks.py`, `benchmarks/attacks.py` | Every real problem has a failing test, then a passing one | After 1 to 9 |
 | 11 | [11 Benchmark](11-benchmark.md) (milestone 2) | One command that says how good this is | `benchmarks/score.py`, its test, `docs/BENCHMARK.md` | Hundreds of machines over five levels, one command, and a block of seeds nobody has tuned on | Ready, with a [design](notes/11-benchmark.md). After 03 and 05 |
 | 12 | [12 Speed](12-speed.md) | Half of today's time per clip | `src/innards/pipeline.py`, `src/innards/cache.py`, `benchmarks/speed.py` | CPU time per clip halved, and `--compare` finds the answers identical | Brief ready, baseline measured. After 03, which may replace the slow part |

@@ -4,7 +4,7 @@ After each clip, tell the person which one to film next. The search for earlier 
 
 **Your files:** `src/innards/nextclip/`, `tests/test_nextclip.py`, `benchmarks/nextclip.py`.
 
-**Read:** the section on choosing clips in `docs/RESEARCH.md`.
+**Read:** the design in [notes/07-next-clip.md](notes/07-next-clip.md) first, with the lead's decisions at the top. Then the section on choosing clips in `docs/RESEARCH.md`.
 
 **Build** `advise(posterior, evidence) -> list[Advice]`:
 - A menu of clips a person can film: steady, slow, long, reversing, coasting, output held still, a hung weight, the phone closer, and another angle.

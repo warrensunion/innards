@@ -20,7 +20,7 @@ make_clip ──► clip folder ──► track ──► listen ──► measu
 |---|---|---|
 | `make_clip` | `(Mechanism, folder, Shot, Camera, Recording, seed, name) -> Clip` | Simulates, films and records a synthetic clip, and saves the true answer. Job 01's version also takes `machine_seed`, to film one machine several times |
 | `track` | `(Clip) -> Evidence` | Angle of every visible part over time |
-| `listen` | `(Clip, Evidence) -> Evidence` | Adds sound power against cycles per turn of each visible shaft, and the audio delay |
+| `listen` | `(Clip, Evidence) -> Evidence` | Adds sound power against cycles per turn of each visible shaft, and the audio delay. The simple version leaves out `reverse` clips |
 | `measure_dynamics` | `(Evidence) -> Evidence` | Fills in play from `reverse` clips and friction from `coast` clips |
 | `candidates` | `(list[Evidence]) -> list[Candidate]` | Mechanisms that could explain the evidence, each with a prior |
 | `weigh` | `(list[Candidate], list[Evidence]) -> Posterior` | Probability of each, grouped by what can't be told apart |
@@ -115,7 +115,7 @@ To let go of the crank, switch off the actuator group that `hand` is in: `opt.di
 | `tracks` | `part`, `t`, `angle` and `start` for each part followed in that clip. `t` is real seconds, so the player's time divided by `slow_motion`. `start` is where the part points in the first frame, counterclockwise from the right, or null when nobody marked it |
 | `measured` | `clip`, `what`, `value` and `sigma`: play, friction and inertia, from every clip |
 | `warnings` | `clip` and `text` |
-| `advice` | the next clip to film: `why`, a sentence, and `shot`. A rule of thumb until job 07 is done |
+| `advice` | the next clip to film: `why`, a sentence, and `shot`. Null when there's nothing left to learn. A rule of thumb until job 07 is done. That job adds `finish`: null, or `"identified"`, `"tie"` or `"patience"` when there is nothing more to film, and then `shot` is null and `why` says what was found |
 
 Whoever loads a twin, including `../botyard`, must be able to see `assumed`. Adding a key keeps the version. Changing or removing one makes it `innards.twin/2`.
 
