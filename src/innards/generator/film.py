@@ -20,6 +20,7 @@ WIDTH, HEIGHT = 640, 400
 FOCAL = HEIGHT / 2 / np.tan(0.35)  # 60 degrees across, a phone's main camera filming video
 MIDDLE = np.array([(WIDTH - 1) / 2, (HEIGHT - 1) / 2])
 OVERSCAN, SHARP = 48, 2  # the still scene is kept larger and finer than the frame, so shake can move it
+COARSE = 4  # where a pixel's ray lands is worked out for one pixel in 4 x 4, and is a straight line in between
 SMEAR_STEP = np.log(1.12)  # blurred pictures are kept for reuse, in lengths 12% apart
 
 
@@ -108,43 +109,51 @@ class Flat:
     soft: bool = False  # a shadow or a highlight, which blur wouldn't change
     _smears: dict = field(default_factory=dict, repr=False)
 
-    def corners(self, t: np.ndarray, turning: bool = True) -> tuple[np.ndarray, float]:
-        """The picture's middle at some moments, and how far it reaches from there. The part's own middle if not turning."""
+    def middle(self, t: np.ndarray, turning: bool = True) -> np.ndarray:
+        """The picture's middle at some moments, or what it turns about if not turning."""
         x, y, a = self.path.at(t)
         out = self.offset if turning else 0.0
-        x, y = x + out * np.cos(a), y + out * np.sin(a)
-        at = self.origin + x[:, None] * self.basis[:, 0] + y[:, None] * self.basis[:, 1] + self.height * self.basis[:, 2]
-        return at, max(self.picture.shape[:2]) * self.scale / 2
+        return self._out(x + out * np.cos(a), y + out * np.sin(a))
+
+    def _out(self, x: np.ndarray, y: np.ndarray) -> np.ndarray:
+        return self.origin + x[..., None] * self.basis[:, 0] + y[..., None] * self.basis[:, 1] + self.height * self.basis[:, 2]
+
+    def bounds(self, t: np.ndarray) -> tuple[np.ndarray, float]:
+        """Points, and a distance from them, that hold the whole picture at these moments."""
+        rows, columns = self.picture.shape[:2]
+        if rows == columns:
+            return self.middle(t), rows * self.scale / 2
+        x, y, a = (v[:, None] for v in self.path.at(t))  # long and thin, like an arm
+        u = self.offset + np.array([-1, -1, 1, 1]) * columns * self.scale / 2
+        v = np.array([-1, 1, 1, -1]) * rows * self.scale / 2
+        return self._out(x + u * np.cos(a) - v * np.sin(a), y + u * np.sin(a) + v * np.cos(a)).reshape(-1, 3), 0.0
 
     def draw(self, canvas: np.ndarray, view: View, box, axes: np.ndarray, t: np.ndarray, exposure: float) -> None:
         """axes: the camera's directions at each row of the box. t: when each of those rows was read."""
         x0, y0, x1, y1 = box
         picture = self.picture if self.soft or exposure <= 0 else self._smeared(t[len(t) // 2], exposure)
-        px, py, angle = self.path.at(t)
+        x, y = _sparse(x0, x1), _sparse(y0, y1)
+        row = np.clip(y - y0, 0, len(t) - 1)
+        whole = row.astype(int).clip(0, max(len(t) - 2, 0))
+        between = row - whole
+        nearby = lambda v: v[whole] * (1 - between).reshape(-1, *[1] * (v.ndim - 1)) + v[np.minimum(whole + 1, len(v) - 1)] * between.reshape(-1, *[1] * (v.ndim - 1))
+        px, py, angle = self.path.at(nearby(t))
         u0, v0, n0 = (view.position - self.origin) @ self.basis
         n0 = n0 - self.height
-        along = self.basis.T @ axes  # (rows, 3, 3): camera directions in the plane's own frame
-        down = -(np.arange(y0, y1) - MIDDLE[1]) / FOCAL
-        fixed = along[:, :, 1] * down[:, None] - along[:, :, 2]
-        slope = along[:, :, 0]
-        c, s = np.cos(angle), np.sin(angle)
-        across = ((np.arange(x0, x1) - MIDDLE[0]) / FOCAL).astype(np.float32)[None, :]
+        along = self.basis.T @ nearby(axes)  # (rows, 3, 3): camera directions in the plane's own frame
+        ray = along[:, :, 1] * (-(y - MIDDLE[1]) / FOCAL)[:, None] - along[:, :, 2]
+        ray = ray[:, None, :] + along[:, None, :, 0] * ((x - MIDDLE[0]) / FOCAL)[None, :, None]
+        far = -n0 / ray[:, :, 2]  # how many times its length the ray goes before it hits the plane
+        u, v = u0 + far * ray[:, :, 0] - px[:, None], v0 + far * ray[:, :, 1] - py[:, None]
+        c, s = np.cos(angle)[:, None], np.sin(angle)[:, None]
         rows, columns = picture.shape[:2]
-        # A pixel's ray hits the plane at u = u0 - n0 x (ray along u) / (ray along n), and both are linear along a row.
-        # The middle of the picture is folded in, so each pixel costs three linear functions and two products.
-        at = []
-        for p, q, middle, sign in ((c, s, (columns - 1) / 2 - self.offset / self.scale, 1), (-s, c, (rows - 1) / 2, -1)):
-            shift = p * (u0 - px) + q * (v0 - py)
-            line = [
-                (sign * (shift * part[:, 2] - n0 * (p * part[:, 0] + q * part[:, 1])) / self.scale + middle * part[:, 2])
-                for part in (fixed, slope)
-            ]
-            at.append(line[0].astype(np.float32)[:, None] + line[1].astype(np.float32)[:, None] * across)
-        under = 1 / (fixed[:, 2].astype(np.float32)[:, None] + slope[:, 2].astype(np.float32)[:, None] * across)
-        patch = cv2.remap(picture, at[0] * under, at[1] * under, cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT)
+        at_x = (c * u + s * v - self.offset) / self.scale + (columns - 1) / 2
+        at_y = (s * u - c * v) / self.scale + (rows - 1) / 2
+        patch = cv2.remap(picture, _dense(at_x, box), _dense(at_y, box), cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT)
         if exposure > 0:
-            moved, _ = self.corners(t[len(t) // 2] + np.array([-0.5, 0.5]) * exposure, turning=False)
-            patch = _streak(patch, *np.diff(View(view.position, axes[len(t) // 2]).project(moved), axis=0)[0])
+            moved = self.middle(t[len(t) // 2] + np.array([-0.5, 0.5]) * exposure, turning=False)
+            if np.abs(moved[1] - moved[0]).max() > 1e-6:
+                patch = _streak(patch, *np.diff(View(view.position, axes[len(t) // 2]).project(moved), axis=0)[0])
         _blend(canvas[y0:y1, x0:x1], patch)
 
     def _smeared(self, t: float, exposure: float) -> np.ndarray:
@@ -187,7 +196,7 @@ class Drum:
     length: float
     path: Path
 
-    def corners(self, t: np.ndarray) -> tuple[np.ndarray, float]:
+    def bounds(self, t: np.ndarray) -> tuple[np.ndarray, float]:
         return np.broadcast_to(self.centre, (len(t), 3)), float(np.hypot(self.radius, self.length / 2))
 
     def draw(self, canvas: np.ndarray, view: View, box, axes: np.ndarray, t: np.ndarray, exposure: float) -> None:
@@ -217,6 +226,18 @@ class Drum:
         shade = 0.45 + 0.55 * np.cos(around)
         skin = (skin * np.stack([shade, shade, shade, np.ones_like(shade)], -1) * seen[..., None]).astype(np.uint8)
         _blend(canvas[y0:y1, x0:x1], skin)
+
+
+def _sparse(low: int, high: int) -> np.ndarray:
+    """Every fourth pixel, in the places cv2.resize expects, from before the first to after the last."""
+    return low + COARSE * np.arange(-1, (high - low) // COARSE + 2) + (COARSE - 1) / 2
+
+
+def _dense(values: np.ndarray, box) -> np.ndarray:
+    x0, y0, x1, y1 = box
+    rows, columns = values.shape
+    full = cv2.resize(values.astype(np.float32), (columns * COARSE, rows * COARSE), interpolation=cv2.INTER_LINEAR)
+    return full[COARSE : COARSE + y1 - y0, COARSE : COARSE + x1 - x0]
 
 
 def _blend(region: np.ndarray, patch: np.ndarray) -> None:
@@ -270,14 +291,14 @@ def shoot(scene: Scene, view: View, camera: Camera, shake: Shake, times: np.ndar
 
 def _box(layer, view: View, axes: np.ndarray, t: np.ndarray, exposure: float):
     """The part of the frame a layer can touch while the frame is read."""
-    at, reach = layer.corners(np.array([t[0] - exposure / 2, t[HEIGHT // 2], t[-1] + exposure / 2]))
+    at, reach = layer.bounds(np.array([t[0] - exposure / 2, t[HEIGHT // 2], t[-1] + exposure / 2]))
     depth = -((at - view.position) @ view.axes[:, 2]).max() - reach
     if depth < 0.1 * view.position[2]:
-        return 0, 0, WIDTH, HEIGHT  # too long to bound, like an arm
-    centre = np.concatenate([View(view.position, axes[k]).project(at) for k in (0, -1)])
+        return 0, 0, WIDTH, HEIGHT  # part of it is beside the camera
+    middle = np.concatenate([View(view.position, axes[k]).project(at) for k in (0, -1)])
     r = reach * 1.05 * FOCAL / depth + 3
-    x0, y0 = np.floor(centre.min(axis=0) - r).astype(int).clip(0)
-    x1, y1 = np.ceil(centre.max(axis=0) + r).astype(int) + 1
+    x0, y0 = np.floor(middle.min(axis=0) - r).astype(int).clip(0)
+    x1, y1 = np.ceil(middle.max(axis=0) + r).astype(int) + 1
     x1, y1 = min(x1, WIDTH), min(y1, HEIGHT)
     return (x0, y0, x1, y1) if x1 > x0 and y1 > y0 else None
 
@@ -322,14 +343,11 @@ def _still(scene: Scene, view: View) -> np.ndarray:
 
 def _swayed(wide: np.ndarray, turned: np.ndarray) -> np.ndarray:
     """The still scene from a phone that has turned a little, row by row."""
-    down = -(np.arange(HEIGHT) - MIDDLE[1]) / FOCAL
-    across = ((np.arange(WIDTH) - MIDDLE[0]) / FOCAL).astype(np.float32)[None, :]
-    fixed, slope = turned[:, :, 1] * down[:, None] - turned[:, :, 2], turned[:, :, 0]
-    line = lambda k, by, middle: (
-        (fixed[:, k] * by - middle * fixed[:, 2]).astype(np.float32)[:, None]
-        + (slope[:, k] * by - middle * slope[:, 2]).astype(np.float32)[:, None] * across
-    )
-    under = -1 / (fixed[:, 2].astype(np.float32)[:, None] + slope[:, 2].astype(np.float32)[:, None] * across)
-    x = line(0, FOCAL * SHARP, (MIDDLE[0] + OVERSCAN + 0.5) * SHARP - 0.5) * under
-    y = line(1, -FOCAL * SHARP, (MIDDLE[1] + OVERSCAN + 0.5) * SHARP - 0.5) * under
-    return cv2.remap(wide, x, y, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+    box = 0, 0, WIDTH, HEIGHT
+    x, y = (_sparse(0, WIDTH) - MIDDLE[0]) / FOCAL, _sparse(0, HEIGHT)
+    turned = turned[np.clip(np.round(y), 0, HEIGHT - 1).astype(int)]
+    ray = turned[:, :, 1] * (-(y - MIDDLE[1]) / FOCAL)[:, None] - turned[:, :, 2]
+    ray = ray[:, None, :] + turned[:, None, :, 0] * x[None, :, None]
+    at_x = (MIDDLE[0] - FOCAL * ray[:, :, 0] / ray[:, :, 2] + OVERSCAN + 0.5) * SHARP - 0.5
+    at_y = (MIDDLE[1] + FOCAL * ray[:, :, 1] / ray[:, :, 2] + OVERSCAN + 0.5) * SHARP - 0.5
+    return cv2.remap(wide, _dense(at_x, box), _dense(at_y, box), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)

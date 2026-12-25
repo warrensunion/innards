@@ -209,9 +209,9 @@ def disc(r: float, scale: float, colour) -> np.ndarray:
     return Painter(r, scale).disc(0, 0, r, colour).disc(-0.25 * r, 0.25 * r, 0.45 * r, tint(colour, 0.12)).done()
 
 
-def hand(r: float, scale: float, rng: np.random.Generator) -> tuple[np.ndarray, np.ndarray, float]:
-    """Finger and thumb on something r wide in the middle of the picture, with the wrist towards +x. Also a sleeve that
-    goes on for 70 r, in texels three times as large, and how far along +x the middle of its picture is."""
+def hand(r: float, length: float, scale: float, rng: np.random.Generator) -> tuple[np.ndarray, np.ndarray, float]:
+    """Finger and thumb on something r wide in the middle of the picture, with the wrist towards +x. Also an arm this
+    long, in texels three times as large, and how far along +x the middle of its picture is."""
     skin = tuple(np.array([(224, 172, 140), (198, 140, 104), (141, 92, 64), (92, 60, 44), (238, 196, 170)][int(rng.integers(5))], float))
     p, lean = Painter(8 * r, scale), 0.63
     turn = lambda *points: np.array(points) @ np.array([[np.cos(lean), np.sin(lean)], [-np.sin(lean), np.cos(lean)]]) * r
@@ -222,10 +222,12 @@ def hand(r: float, scale: float, rng: np.random.Generator) -> tuple[np.ndarray, 
         p.bar(*a, *b, 2 * w * r, tint(skin, 0.05)).disc(*a, w * r, tint(skin, 0.05))
     bare = rng.random() < 0.4
     cloth = tint(skin, -0.1) if bare else PLASTIC[str(rng.choice(["grey", "blue", "black", "white", "green"]))]
-    arm = Painter(34 * r, 3 * scale)
-    wide = 1.9 if bare else 2.6
-    arm.shape(r * np.array([(-33.5, -wide), (-33.5, wide), (34, 2 * wide), (34, -2 * wide)]), cloth)
-    return p.done(), arm.done(), 38 * r
+    wide = (1.9 if bare else 2.6) * r
+    arm = Painter(length / 2, 3 * scale)
+    arm.shape([(-length / 2, -wide), (-length / 2, wide), (length / 2, 1.7 * wide), (length / 2, -1.7 * wide)], cloth)
+    picture = arm.done()
+    spare = max(0, picture.shape[0] // 2 - int(1.7 * wide / 3 / scale) - 2)
+    return p.done(), picture[spare : len(picture) - spare], 4.5 * r + length / 2
 
 
 def sheen(r: float, scale: float, strength: float, lamp: float) -> np.ndarray:

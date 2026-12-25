@@ -93,7 +93,9 @@ class Stage:
         self.fine = distance / FOCAL * 0.8  # metres per texel, a little finer than a pixel
         x, y = np.meshgrid(np.linspace(-1, 1, WIDTH), np.linspace(-0.625, 0.625, HEIGHT))
         light = 1 + 0.12 * (x * np.cos(look.lamp) - y * np.sin(look.lamp)) - 0.13 * (x * x + y * y)
-        self.scene = Scene(self._still(distance, rng), self._moving(rng), light)
+        self.discs: list[Flat] = []
+        still, moving = self._still(distance, rng), self._moving(rng)
+        self.scene = Scene(still + self.discs, moving, light)
 
     def _suited(self, look: Look) -> Look:
         """A bicycle has pedals and wire spokes whatever the dice said."""
@@ -167,6 +169,7 @@ class Stage:
         return Way(STEP, x + a, y * still, 0 * still) if name in self.slides else Way(STEP, x * still, y * still, a + first)
 
     def _moving(self, rng) -> list:
+        """Back to front. What turning can't change, such as the shadow of a plain disc, is left with the still scene."""
         lay, look, m = self.layout, self.look, self.m
         shadows, layers, hands = [], [], []
         reach = lay.outside[m.input]
@@ -185,9 +188,14 @@ class Stage:
                 face = looks.lever(look, r, self.fine)
             else:
                 face = looks.wheel(look, r, self.fine, rng, covered)
-            shadows.append(self._shadow(face, way, z))
-            layers += [Flat(looks.side(face), self.fine, way, z - 0.03 * min(r, self.size)), Flat(face, self.fine, way, z)]
             whole = look.crank == "wheel" if name == m.input else look.output in ("solid", "holes") and name not in self.slides | self.levers
+            under = [self._shadow(face, way, z), Flat(looks.side(face), self.fine, way, z - 0.03 * r)]
+            if whole:
+                self.discs += under
+            else:
+                shadows.append(under[0])
+                layers.append(under[1])
+            layers.append(Flat(face, self.fine, way, z))
             if look.sheen > 0.03 and whole:
                 layers.append(Flat(looks.sheen(r, self.fine, look.sheen, look.lamp), self.fine, replace(way, angle=0 * way.angle), z, soft=True))
             if name == m.input:
@@ -225,7 +233,8 @@ class Stage:
             x = np.where(free > 0, x[held] + gone * np.cos(away), x)
             y = np.where(free > 0, y[held] + gone * np.sin(away), y)
         wrist = away + 0.05 * np.sin(way.angle + rng.uniform(0, 6))
-        fingers, sleeve, middle = looks.hand(grip, self.fine, rng)
+        length = 1.25 * np.hypot(WIDTH, HEIGHT) * self.fine  # enough to leave the picture
+        fingers, sleeve, middle = looks.hand(grip, length, self.fine, rng)
         path = Way(STEP, x, y, wrist)
         return [Flat(sleeve, 3 * self.fine, path, height + 0.004, middle, soft=True), Flat(fingers, self.fine, path, height + 0.004)]
 
