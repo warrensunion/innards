@@ -18,7 +18,7 @@ from innards.audio.listen import _one_way, order_spectrum
 from innards.audio.orders import floor
 from innards.audio.recording import complaints
 from innards.clip import ClipInfo, Sound
-from innards.evidence import AngleTrack, Evidence
+from innards.evidence import AngleTrack, Evidence, OrderSpectrum
 from innards.shot import Shot
 from innards.simple.generate import one_mesh, two_mesh
 from innards.simple.mjcf import place
@@ -267,16 +267,74 @@ def test_a_tie_is_broken_only_against_all_other_pairs_together():
 
 
 def test_silence_alone_never_breaks_a_tie():
-    """Visible wheels 25% uneven, hidden ones perfect. The smallest pair in a tie can't be heard and can't be ruled out, and
-    every other pair is ruled out by both meshes. That's one fact, that the hidden teeth are even, and not two."""
-    m = two_mesh(59, 20, 32, 16)
-    speed = bench.usual_speed(m)
-    s = bench.quick(509, Shot(seconds=48 / speed, crank_hz=speed), m, unevenness=bench.OnlyVisible(0.25), noise_db=-20.0)
-    row = bench._wheels(s, hear(s.clip, s.evidence))
-    assert row["tied"] > 1 and all(m["heard"] for m in row["meshes"])
-    assert row["lead"] > -bench.TOLD_APART
-    silent = np.array([0.0, -20.0])  # the smallest pair, and another, in each mesh
-    assert np.ptp(together(silent, silent)) < bench.TOLD_APART
+    """The smallest pair in a tie can't be heard and can't be ruled out, and both meshes rule out every other. That's mostly
+    one fact, that the teeth on this shaft are even."""
+    silent = np.array([0.0, -20.0, -20.0, -20.0])
+    pairs = together(silent, silent)
+    assert abs(pairs[0] - np.logaddexp.reduce(pairs[1:])) < 0.5
+    five = together(5 * silent, 5 * silent)  # five clips, added up wheel by wheel
+    assert abs(five[0] - np.logaddexp.reduce(five[1:])) < 0.5
+
+
+def test_one_wheel_can_be_heard_beside_one_that_is_too_even():
+    """The true pair is heard in one mesh and ruled out by the other, whose wheel is too even. It has to win clearly."""
+    heard, silent = np.array([0.0, 12.0, -20.0, -20.0]), np.array([0.0, -20.0, -20.0, -20.0])
+    for pairs in (together(heard, silent), together(silent, heard)):
+        assert pairs[1] - np.logaddexp.reduce(np.delete(pairs, 1)) > bench.SURE
+
+
+def _heard(machine, crank, output):
+    """What `_wheels` gets, with the log odds of each mesh for each pair in the tie, and 0 for every other count."""
+    rhythms = []
+    for i, ((name, teeth, _), odds) in enumerate(zip(bench.far_wheels(machine), (crank, output))):
+        all_ = np.zeros(len(hidden.PARTNERS))
+        for pair, x in zip(bench.tie(machine), odds):
+            all_[hidden.PARTNERS == pair[i]] = x
+        rhythms.append(hidden.Rhythm(name, teeth, hidden.PARTNERS, all_, 0.1, 0.1))
+    scene = bench.Scene(machine, None, None, None)
+    return bench._wheels(scene, bench.Heard(Evidence("made up", "crank_steady"), tuple(rhythms)))
+
+
+def test_the_benchmark_says_when_any_other_number_explains_the_sound_better():
+    """The machine knocks 40 times a crank turn, but the lines are at 57, which is neither half, double nor one tooth off."""
+    orders, rng = np.arange(0, 250, 0.03), np.random.default_rng(0)
+    scene = bench.Scene(one_mesh(40, 20), None, None, None)
+    for line, answer in ((57, "another number"), (40, "right")):
+        spectra = []
+        for name, turns in (("crank", 1), ("output", 2)):
+            level = 10 * np.log10(rng.exponential(1, len(orders)) + 1e-3)
+            for k in (1, 2, 3, 4):
+                level[np.abs(orders - k * line / turns) < 0.05] = 30 - 3 * k
+            spectra.append(OrderSpectrum(name, orders, level, 0.1, ()))
+        assert [t["answer"] for t in bench.tones(scene, tuple(spectra))] == [answer]
+
+
+def test_saved_rows_are_never_written_over(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(bench, "BENCH", tmp_path / "bench")
+    monkeypatch.setattr(bench, "heavy_job", nullcontext)
+    bench.run(None, [], 1, "x", None)
+    with pytest.raises(FileExistsError):
+        bench.run(None, [], 1, "x", None)
+    monkeypatch.setattr("sys.argv", ["audio.py", "slow", "--seed", "10", "--save", "x"])
+    with pytest.raises(SystemExit):
+        bench.main()
+    monkeypatch.setattr(bench, "run", lambda *a: [])
+    monkeypatch.setattr("sys.argv", ["audio.py", "slow", "--seed", "4990"])
+    bench.main()
+    assert "WARNING: these seeds are held out" in capsys.readouterr().out
+
+
+def test_the_benchmark_combines_the_wheels_the_same_way():
+    m = two_mesh(40, 36, 15, 77)
+    assert bench.tie(m) == [(24, 10), (36, 15), (48, 20), (60, 25), (72, 30)]
+    silent, true = np.array([0.0, -20, -20, -20, -20]), np.array([0.0, 12, -20, -20, -20])
+    assert _heard(m, silent, silent)["lead"] == pytest.approx(0, abs=0.5)
+    assert _heard(m, true, silent)["lead"] > bench.SURE
+    assert _heard(m, true, silent)["gain"] == pytest.approx(np.log(5), abs=0.01)  # as good as certain, over 1 in 5
+    two_wrong = np.array([0.0, -1, 20, 20, -20])
+    wrong = _heard(m, two_wrong, two_wrong)
+    assert wrong["lead"] == 0  # no pair beats all the others together
+    assert wrong["gain"] < -20  # but the true one is as good as ruled out
 
 
 @pytest.mark.parametrize("on", [True, False])

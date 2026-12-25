@@ -57,6 +57,7 @@ except ImportError:
     Belief = None
 
 LONGEST_DELAY = 0.06
+HELD_OUT = range(4100, 5000)
 SURE = np.log(20 * 73)  # 20 to 1 after allowing for 73 tries
 TRIES, WAIT = 10, 60  # seconds between them, when the laptop is out of memory
 TOLD_APART = np.log(10)  # what job 06 asks for before it breaks a tie
@@ -152,13 +153,17 @@ def machine_with(rng: np.random.Generator, fits) -> Mechanism:
             return m
 
 
-class OnlyVisible(float):
-    """Unevenness for the visible wheels of a two-stage train, with perfect hidden ones. The generator has one number for
-    all wheels and asks for it once per wheel: crank, hidden, hidden, output."""
+class Each(float):
+    """Its own unevenness for each wheel of a two-stage train. The generator has one number for all of them, and asks for it
+    once per wheel: crank, hidden, hidden, output."""
+
+    def __new__(cls, wheels: tuple[float, float, float, float]):
+        self = super().__new__(cls, max(wheels))
+        self.left = list(wheels)
+        return self
 
     def __mul__(self, noise):
-        self.asked = getattr(self, "asked", 0) + 1
-        return float(self) * noise * (self.asked in (1, 4))
+        return self.left.pop(0) * noise
 
 
 # Ways a phone can spoil the sound
@@ -223,12 +228,13 @@ def tones(s: Scene, spectra: tuple[OrderSpectrum, ...]) -> list[dict]:
     for c, order in zip(m.couplings, real):
         one = [1.0] * (c.a == "crank") + [ratio] * (c.b == "output")
         others = {"half": [order / 2], "double": [2 * order], "off by one": [order + d * x for x in one for d in (-1, 1)]}
-        scores = {k: max((value(o) for o in v if not near(o)), default=-np.inf) for k, v in others.items()}
-        best = max(scores, key=scores.get)
+        ahead = {k: max((value(o) for o in v if not near(o)), default=-np.inf) - value(order) for k, v in others.items()}
         rest = [o for o in real if o != order]
-        any_ = max(value(n * x, *rest) for n in range(8, 101) for x in (1.0, ratio) if not near(n * x))
-        answer = best if scores[best] >= value(order) else "another number" if any_ >= value(order, *rest) else "right"
-        rows.append({"order": order, "answer": answer})
+        named = [o for v in others.values() for o in v]
+        any_ = [n * x for n in range(8, 101) for x in (1.0, ratio) if not near(n * x) and not any(abs(n * x - o) < 1e-6 * o for o in named)]
+        ahead["another number"] = max(value(o, *rest) for o in any_) - value(order, *rest)
+        best = max(ahead, key=ahead.get)
+        rows.append({"order": order, "answer": best if ahead[best] >= 0 else "right"})
     return rows
 
 
@@ -296,7 +302,7 @@ def whole(seed: int, crank_hz: float | None = None) -> dict:
 
 
 def _wheels(s: Scene, h, plain: tuple[OrderSpectrum, ...] | None = None) -> dict:
-    rows, total = [], {k: 0.0 for k in tie(s.mechanism)}
+    rows, pairs, wheels = [], tie(s.mechanism), []
     levels = by_level(s, plain, np.arange(8, 81)) if plain else [None, None]
     for i, ((name, teeth, true), level) in enumerate(zip(far_wheels(s.mechanism), levels)):
         r = next((r for r in h.rhythms if (r.reference, r.teeth) == (name, teeth)), None)
@@ -306,18 +312,18 @@ def _wheels(s: Scene, h, plain: tuple[OrderSpectrum, ...] | None = None) -> dict
         if r is not None:
             odds = together(r.log_odds)
             row |= {"rank": ranks(odds, r.partner, true), "odds": float(odds[r.partner == true][0]), "wrong_odds": odds[r.partner != true].tolist()}
-            for k in total:
-                total[k] += float(r.log_odds[r.partner == k[i]][0])
+            wheels.append(np.array([r.log_odds[r.partner == k[i]][0] for k in pairs]))
         rows.append(row)
-    total = {k: float(together(v)) for k, v in total.items()}
+    total = dict(zip(pairs, together(*wheels).tolist() if wheels else [0.0] * len(pairs)))
     b, c = s.mechanism.couplings[0].teeth_b, s.mechanism.couplings[1].teeth_a
     out = {"meshes": rows, "tied": len(total)}
     if Belief and len(total) > 1 and h.evidence.spectra:
         a, d = s.mechanism.couplings[0].teeth_a, s.mechanism.couplings[1].teeth_b
         looks = [look_of(two_mesh(a, *k, d)) for k in total]
         _, lines = Belief([h.evidence.spectra], abs(s.mechanism.speeds()["output"])).listed(looks, np.zeros(len(looks)), (0.7, 0.5))
-        out["belief_lead"] = _lead(dict(zip(total, lines.tolist())), (b, c))
-    return out | {"lead": _lead(total, (b, c)), "pairs": [[int(x) for x in k] + [v] for k, v in total.items()], "true": [int(b), int(c)]}
+        lines = dict(zip(total, lines.tolist()))
+        out |= {"belief_lead": _lead(lines, (b, c)), "belief_gain": _gain(lines, (b, c))}
+    return out | {"lead": _lead(total, (b, c)), "gain": _gain(total, (b, c)), "pairs": [[int(x) for x in k] + [v] for k, v in total.items()], "true": [int(b), int(c)]}
 
 
 def _lead(score: dict, true: tuple[int, int]) -> float:
@@ -328,18 +334,24 @@ def _lead(score: dict, true: tuple[int, int]) -> float:
     return float(max(lead, 0.0) * (1 if best == true else -1))
 
 
-def hidden(job: tuple[int, float, float, float]) -> dict:
-    """job: seed, crank turns filmed, unevenness of the teeth, noise in dB. A negative seed is a machine with one mesh, and a
-    negative unevenness is for the visible wheels only."""
+def _gain(score: dict, true: tuple[int, int]) -> float:
+    """Log of the true pair's chance over an even split. Its average is above 0 when the odds help, and below when they mislead.
+    `_lead` alone would hide a true pair that is ruled out while two wrong ones share the lead."""
+    return float(score[true] - logsumexp(list(score.values())) + np.log(len(score)))
+
+
+def hidden(job: tuple[int, float, float | tuple, float]) -> dict:
+    """job: seed, crank turns filmed, unevenness of the teeth, noise in dB. A negative seed is a machine with one mesh.
+    Unevenness is one number, or one for each wheel: crank, the two hidden ones, output."""
     seed, turns, unevenness, noise = job
     rng = np.random.default_rng(abs(seed))
     # Only machines whose tones leave a choice. In the others the tones settle the hidden wheels, and their rhythm can't be
     # told from the two meshes knocking together.
     m = machine_with(rng, lambda m: len(m.couplings) == 1 if seed < 0 else len(m.couplings) == 2 and len(tie(m)) > 1)
     speed = usual_speed(m)
-    uneven = OnlyVisible(-unevenness) if unevenness < 0 else unevenness
+    uneven = Each(unevenness) if isinstance(unevenness, tuple) else unevenness
     # Each setting has its own noise. With one for all of them, a single unlucky draw broke the same tie wrongly 8 times.
-    draw = int(turns), int(abs(1000 * unevenness)), int(unevenness < 0), int(-noise)
+    draw = int(turns), int(-noise), *(round(1000 * u) for u in np.atleast_1d(unevenness))
     s = quick(abs(seed), Shot(seconds=turns / speed, crank_hz=speed), m, draw=draw, unevenness=uneven, noise_db=noise)
     h = listened(s)
     out = {"seed": seed, "turns": turns, "unevenness": unevenness, "noise": noise}
@@ -407,7 +419,7 @@ NOTHING = [{"order": 0.0, "answer": "nothing"}]
 MISSED = {  # what a job that crashed counts as
     "whole": lambda seed: {"seed": seed, "delay": 0.0, "meshes": 1, "simple": NOTHING, "new": NOTHING, "simple_still": NOTHING,
                            "said": None, "said_still": None, "warnings": []},
-    "hidden": lambda job: {"seed": job[0], "turns": job[1], "unevenness": job[2], "noise": job[3], "odds": [], "tied": 2, "lead": 0.0,
+    "hidden": lambda job: {"seed": job[0], "turns": job[1], "unevenness": job[2], "noise": job[3], "odds": [], "tied": 2, "lead": 0.0, "gain": 0.0,
                            "meshes": [{"heard": False}] * 2},
     "slow": lambda seed: {"seed": seed, "rate": 0.0, "found": 0, "false": 0, "tones": NOTHING},
     "spoiled": lambda job: {"kind": job[2], "action": job[1], "said": []},
@@ -438,7 +450,8 @@ def run(work, jobs: list, workers: int, save: str | None, missed) -> list[dict]:
     rows, left, alone = [{} for _ in jobs], dict(enumerate(jobs)), False
     path = BENCH.parent / "audio" / f"{save}.jsonl"
     path.parent.mkdir(parents=True, exist_ok=True)
-    with heavy_job(), open(path if save else os.devnull, "w", encoding="utf-8") as file:
+    # "x", because writing over the rows of a held-out run would lose the only look at those seeds.
+    with open(path if save else os.devnull, "x" if save else "w", encoding="utf-8") as file, heavy_job():
         while left:
             with ProcessPoolExecutor(1 if alone else workers) as pool:
                 waiting = {pool.submit(patient, work, WAIT, job): i for i, job in (list(left.items())[:1] if alone else left.items())}
@@ -487,7 +500,8 @@ def show_whole(rows: list[dict]) -> None:
     show_wheels("hidden wheels, tones settle it", [w for w in two if w["tied"] == 1])
 
 
-def show_wheels(label: str, rows: list[dict]) -> None:
+def show_wheels(label: str, rows: list[dict], control: bool = False) -> None:
+    """control: there is nothing to hear, so a tie that breaks is a false alarm, also when the right pair wins."""
     if not rows:
         return
     meshes = [m for r in rows for m in r["meshes"]]
@@ -495,14 +509,38 @@ def show_wheels(label: str, rows: list[dict]) -> None:
     plain = sum(m.get("simple_rank") == 1 for m in meshes)
     sure = sum(m.get("rank") == 1 and m["odds"] > SURE for m in meshes)
     wrong = sum(m["heard"] and max(m["wrong_odds"]) > max(SURE, m["odds"]) for m in meshes)
+    print(f"{label}: first of 73 in {first} of {len(meshes)} (levels alone {plain}), 20 to 1 and right {sure}, 20 to 1 and wrong {wrong}", end="")
     tied = [r for r in rows if r["tied"] > 1]
-    broke, misled = sum(r["lead"] > TOLD_APART for r in tied), sum(r["lead"] < -TOLD_APART for r in tied)
-    print(f"{label}: first of 73 in {first} of {len(meshes)} (levels alone {plain}), 20 to 1 and right {sure}, 20 to 1 and wrong {wrong}; "
-          f"ties broken rightly {broke}, wrongly {misled} of {len(tied)}", end="")  # fmt: skip
-    if any("belief_lead" in r for r in tied):
-        leads = np.array([r["belief_lead"] for r in tied])
-        print(f" (job 06 from levels: {np.sum(leads > TOLD_APART)}, {np.sum(leads < -TOLD_APART)})", end="")
+    for who, lead, gain in (("", "lead", "gain"), ("job 06 from levels, ", "belief_lead", "belief_gain")):
+        some = [r for r in tied if lead in r]
+        if not some:
+            continue
+        right, misled = sum(r[lead] > TOLD_APART for r in some), sum(r[lead] < -TOLD_APART for r in some)
+        broke = f"FALSE ALARMS {right + misled} ({right} right by luck, {misled} wrong)" if control else f"broken rightly {right}, wrongly {misled}"
+        gains = np.array([r[gain] for r in some])
+        error = gains.std(ddof=1) / np.sqrt(len(gains)) if len(gains) > 1 else np.inf
+        # Honest odds put the true pair under a tenth of its even share in at most a tenth of the machines.
+        print(f"; {who}ties {broke} of {len(some)}, true pair under a tenth of its even share {np.sum(gains < np.log(0.1))}, "
+              f"log score over an even split {gains.mean():+.2f}, give or take {error:.2f}", end="")  # fmt: skip
     print()
+
+
+ALIKE = {"25% uneven": 0.25, "10% uneven": 0.1, "3% uneven": 0.03, "perfectly even teeth": 0.0}
+VISIBLE_ONLY = (0.25, 0.0, 0.0, 0.25)
+DIFFER = {"hidden wheels 10% and 3%": (0.1, 0.1, 0.03, 0.1), "hidden wheels 3% and 10%": (0.1, 0.03, 0.1, 0.1), "only visible wheels uneven, 25%": VISIBLE_ONLY}
+SWEEP = [(t, u, n) for t in (6, 12, 24, 48) for u in ALIKE.values() for n in (-20.0, 0.0)] + [(t, u, -20.0) for t in (12, 24, 48) for u in DIFFER.values()]
+ONE_MESH = [(t, u, -20.0) for t in (12, 48) for u in (0.25, 0.0)]
+
+
+def show_hidden(rows: list[dict]) -> None:
+    names = {u: name for name, u in (ALIKE | DIFFER).items()}
+    for t, u, n in SWEEP:
+        some = [r for r in rows if r["seed"] >= 0 and (r["turns"], r["unevenness"], r["noise"]) == (t, u, n)]
+        control = u in (0.0, VISIBLE_ONLY)
+        show_wheels(f"{'CONTROL ' * control}{t:2d} turns, {names[u]}, noise {n:3.0f} dB", some, control)
+    for t, u, _ in ONE_MESH:
+        odds = [o for r in rows if r["seed"] < 0 and (r["turns"], r["unevenness"]) == (t, u) for o in r["odds"]]
+        print(f"CONTROL no hidden shaft, {t} turns, {u:.0%} uneven: some wheel at 20 to 1 in {sum(max(o) > SURE for o in odds)} of {len(odds)}")
 
 
 def main() -> None:
@@ -514,20 +552,15 @@ def main() -> None:
     parser.add_argument("--save", help="also keep every row, as it finishes, in data/audio/<name>.jsonl")
     args = parser.parse_args()
     seeds = range(args.seed, args.seed + args.clips)
+    if args.save and (BENCH.parent / "audio" / f"{args.save}.jsonl").exists():
+        parser.error(f"{args.save}.jsonl exists already, and its rows would be lost. Choose another name")
+    if not args.save and seeds[-1] >= HELD_OUT.start and seeds[0] < HELD_OUT.stop:
+        print("WARNING: these seeds are held out, to be read once, and without --save nothing is kept")
     print(f"{args.what}, seeds {seeds[0]} to {seeds[-1]}, synthetic")
     if args.what in ("whole", "fast"):
         show_whole(run(partial(whole, crank_hz=5.0 if args.what == "fast" else None), list(seeds), args.workers, args.save, MISSED["whole"]))
     elif args.what == "hidden":
-        sweep = [(t, u, n) for t in (6, 12, 24, 48) for u in (0.25, 0.1, 0.03, 0.0) for n in (-20.0, 0.0)]
-        sweep += [(t, -0.25, -20.0) for t in (12, 48)]
-        rows = run(hidden, [(s, *x) for x in sweep for s in seeds] + [(-s, t, u, -20.0) for t in (12, 48) for u in (0.25, 0.0) for s in seeds], args.workers, args.save, MISSED["hidden"])
-        for x in sweep:
-            some = [r for r in rows if r["seed"] >= 0 and (r["turns"], r["unevenness"], r["noise"]) == x]
-            show_wheels(f"{x[0]:2d} turns, {abs(x[1]):4.0%} uneven{', visible wheels only' * (x[1] < 0)}, noise {x[2]:3.0f} dB", some)
-        for t in (12, 48):
-            for u in (0.25, 0.0):
-                odds = [o for r in rows if r["seed"] < 0 and (r["turns"], r["unevenness"]) == (t, u) for o in r["odds"]]
-                print(f"no hidden shaft, {t} turns, {u:.0%} uneven: some wheel at 20 to 1 in {sum(max(o) > SURE for o in odds)} of {len(odds)}")
+        show_hidden(run(hidden, [(k * seed, *x) for k, cells in ((1, SWEEP), (-1, ONE_MESH)) for x in cells for seed in seeds], args.workers, args.save, MISSED["hidden"]))
     elif args.what == "slow":
         rows = run(slow, list(seeds), args.workers, args.save, MISSED["slow"])
         for low, high in ((0, 15), (15, 25), (25, 40), (40, 1e9)):

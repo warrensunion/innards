@@ -29,7 +29,10 @@ HARMONICS = 4
 LEAST_TURNS = 2.5  # a pattern has to come round a few times to be a pattern
 # How uneven a hidden wheel is compared with the visible ones: a lognormal spread around the same.
 SPREAD = 0.5
-UNHEARD = 0.3  # chance that the wheels on a hidden shaft leave no trace even so
+UNHEARD = 0.3  # chance that a whole hidden shaft leaves no trace even so
+# And that one wheel doesn't, on a shaft that can be heard. In small machines both are often one moulded part, and then they're
+# alike. But a cut steel pinion pressed into a moulded wheel is common too. This is a guess from that, not fitted to any score.
+TOO_EVEN = 0.2
 SHARES = (0.0, 0.003, 0.01, 0.03, 0.1, 0.3, 1.0, 3.0)  # sizes of a pattern tried, against the noise
 BEATS = 5  # cycles per knock up to which another tone's harmonics leak in strongly, and rise and fall with the hand
 DRIFT = 1  # slow changes allowed in each of those. Left in, they sit beside the beat and look like whichever wheel is near
@@ -52,13 +55,15 @@ class Rhythm:
     noise: float  # what no turning explains, the same way
 
 
-def together(*log_odds: np.ndarray) -> np.ndarray:
-    """Log odds of the wheels on one hidden shaft, from what each of their meshes says, against hearing neither.
+def together(*wheels: np.ndarray) -> np.ndarray:
+    """Log odds of the wheels on one hidden shaft, against hearing none of them.
 
-    Always go through this, for one mesh too, and never add meshes up without it. Wheels on one shaft are made the same way, so
-    either both are uneven enough to hear or neither is. Silence is then one piece of evidence. Counted once for each wheel, it
-    broke ties without any sound of a hidden wheel, because the smallest pair in a tie can't be ruled out."""
-    return np.logaddexp(np.log(UNHEARD), np.log(1 - UNHEARD) + sum(log_odds))
+    wheels: for each wheel, its log odds for the count that each choice gives it, added up over every clip of the machine. Always
+    go through this, once, also for a single mesh. Adding meshes up without it counts silence once per wheel, and going through it
+    once per clip counts it once per clip. Either way ties break without any sound of a hidden wheel, because the smallest pair in
+    a tie can't be ruled out."""
+    each = [np.logaddexp(np.log(TOO_EVEN), np.log(1 - TOO_EVEN) + w) for w in wheels]
+    return np.logaddexp(np.log(UNHEARD), np.log(1 - UNHEARD) + sum(each))
 
 
 def strengths(bands: Bands, t: np.ndarray, turns: np.ndarray, teeth: int, speed: float) -> tuple[np.ndarray, np.ndarray]:
