@@ -13,7 +13,7 @@ from innards.audio import hear, listen
 from innards.audio.align import Aligned, align
 from innards.audio.bands import Bands, split
 from innards.audio import hidden
-from innards.audio.hidden import rhythm, strengths
+from innards.audio.hidden import rhythm, strengths, together
 from innards.audio.listen import _one_way, order_spectrum
 from innards.audio.orders import floor
 from innards.audio.recording import complaints
@@ -250,9 +250,14 @@ def _short_of_memory(job):
 def test_silence_alone_never_breaks_a_tie():
     """Visible wheels 25% uneven, hidden ones perfect. The smallest pair in a tie can't be heard and can't be ruled out, and
     every other pair is ruled out by both meshes. That's one fact, that the hidden teeth are even, and not two."""
-    row = bench.hidden((509, 48, -0.25, -20.0))
+    m = two_mesh(59, 20, 32, 16)
+    speed = bench.usual_speed(m)
+    s = bench.quick(509, Shot(seconds=48 / speed, crank_hz=speed), m, unevenness=bench.OnlyVisible(0.25), noise_db=-20.0)
+    row = bench._wheels(s, hear(s.clip, s.evidence))
     assert row["tied"] > 1 and all(m["heard"] for m in row["meshes"])
     assert row["lead"] > -bench.TOLD_APART
+    silent = np.array([0.0, -20.0])  # the smallest pair, and another, in each mesh
+    assert np.ptp(together(silent, silent)) < bench.TOLD_APART
 
 
 @pytest.mark.parametrize("on", [True, False])
