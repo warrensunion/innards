@@ -44,10 +44,11 @@ def planetaries() -> None:
         left.append(len({(sun[j], ring[j]) for j in fits if lines[j] & lines[k]}))
     print(f"planetary: the strongest line isn't the ring's tooth count for {np.mean(ring % n != 0):.0%} of {len(sets)} sets")
     print(f"planetary: one pair of tooth counts is left for {np.mean(np.array(left) == 1):.0%}, and at most {max(left)}")
-    tone = sun * ring / (sun + ring)
     pinion = np.arange(8, 81)[:, None]
     wheel = pinion * ratio
-    mimic = (abs(pinion / tone - 1) < TONE) & (abs(np.round(wheel) / wheel - 1) < RATIO)
+    heard = np.array([[min(l), max(l)] for l in lines]).T / ratio  # per turn of the sun
+    same_tone = (abs(pinion / heard[0] - 1) < TONE) | (abs(pinion / heard[1] - 1) < TONE)
+    mimic = same_tone & (abs(np.round(wheel) / wheel - 1) < RATIO)
     print(f"planetary: one internal gear pair has the same ratio, direction and tone for {np.mean(mimic.any(0)):.0%}")
 
 

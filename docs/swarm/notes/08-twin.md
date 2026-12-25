@@ -3,6 +3,9 @@
 Written before the job by a helper that only read. Treat it as a starting point: change what turns out wrong, and say so in your results.
 
 **Decisions from the lead**
+- **New on `main`:** `Linkage.phase` was described backwards. It's where the input link points when its shaft reads 0. `Linkage.branch` says which of the two ways a four-bar goes together. Start the twin from both.
+- **Belts and friction wheels go in `pulleys`,** not `gears`, because they have no teeth. Their sizes needn't be whole, and a belt can be `crossed`. The key is in `docs/SPEC.md`.
+- **Slides:** give the shaft `slide`, as `docs/SPEC.md` says, or nobody can lay the twin over the film. Job 17 will add linkages that don't lie along +x, so keep that angle in one place.
 - **Start with section 6, number 1.** Everything else rests on the `discrete` integrator holding up on 300 machines. If it doesn't, stop and say so in your results before building the rest on it.
 - **The 1° target stays.** Report the worst error and the rms, and put what the true numbers score beside both. If even those miss 1°, that shows what the clip allows. It isn't a reason to move the target.
 - **Formats** are in `docs/SPEC.md`: the new keys in `twin.json`, whole models for the alternatives, and how to let go of the crank. Job 09 reads them, so ask before you change one.

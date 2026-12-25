@@ -6,6 +6,11 @@ Kept by the lead session. At most two jobs run at once. A job starts only with 4
 
 Started at 4:25pm on December 24.
 
+**Paused at 10:55am on December 25,** because all projects together had used 85% of the plan's 5-hour limit. It resets at 12:40pm. Where things stand:
+- **04 (audio):** its review found a serious bug, a normal tone passing for a hidden wheel. It's being fixed. It still has to freeze its code and read its unseen clips.
+- **02 (sound):** its review found the sound correct. It's adding tests for three faults they missed. One measurement still waits for the heavy-job lock.
+- **Next:** land 04 and 02, then start 05 and 03.
+
 **Landed**
 - **01, clips of every kind of machine,** filmed with a hand, play, friction and a phone's flaws. `.venv\Scripts\python benchmarks\generator.py sheet` draws 20 of them. The pipeline still uses the simple clips until job 03's tracker is in. One flaw is left: the size of the hung weight still says a lot about the hidden parts. [Results](results/01-generator.md).
 - **13, limits on clips and the viewer.** The worst file we know of now costs about 100 MB of memory. [Results](results/13-safety.md).
@@ -17,6 +22,7 @@ Started at 4:25pm on December 24.
 - **Sound from newer iPhones is read,** tried on made-up files only. They save a second track that only Apple can read, and it can come first.
 - **Two faults in the viewer:** you couldn't skip through a clip, and a twin with one gear inside another got stuck.
 - **The benchmark can't score old clips as new ones.** You can delete the 187 MB of older clips in `data/bench/`.
+- **What a machine can be described as:** belts that slip, cross or have any size, both ways a four-bar goes together, and tones for gears in front of a linkage. Jobs 03, 05 and 08 build on it.
 - **The research check:** 41 of 45 claims from sources held, and nothing breaks the design. The wrong numbers are corrected in [RESEARCH.md](../RESEARCH.md).
 
 **Scores before and after:** no change, because the pipeline still uses the simple version of every stage. It now has a firmer baseline: the true gear train was on top in 171 of 200 whole clips (synthetic), or 169 before the likeliest group became the answer. It got 90 of 92 single pairs right, and 81 of 108 two-stage trains, so those are the gap to 95%. In 14 of the 27 it missed, the second pair could be heard clearly and it still answered with a single pair.
@@ -36,9 +42,10 @@ Started at 4:25pm on December 24.
 ## For the lead
 
 - **After job 05 merges:** make `simple/weigh.py` use its odds of a ratio, or job 03's honest errors would rule out the true gears.
+- **After job 03 merges:** let `measure.py` accept an output that slides.
 - **After job 03 merges:** switch `stages.py` to job 01's generator, not before. The simple tracker loses parts when a hand passes in front of them.
 - **After job 04 merges:** add `rhythms` to `Evidence`, for its odds on the hidden wheel. `weigh` has to use them, or no clip can ever break a tie. Do that only if its unseen clips show those odds can be trusted.
-- **After job 02 merges:** delete `_as_gears` and the branch of `_record` that uses it in `generator/clips.py`.
+- **After job 02 merges:** use the exact lines in its results. The first version of them broke a test. Delete `_as_gears` and the branch of `_record` that uses it in `generator/clips.py`.
 - **Job 06, third round:** after 02 and 03 are in service. Its brief says how. Keep `simple/weigh.py` as it is until then, including its "none of these" number: refitting that took whole clips from 85 to 71 of 100 (synthetic).
 - **`simple/track.py`, line 105:** job 06 suggests `drift=np.radians(0.03)`. **Don't do it on its own.** The ratio's stated error is 18 times too wide (synthetic), but that is all that keeps play between the gears from ruling out the true answer. Job 05 has to allow for play first, and then job 03's honest error can go in.
 
@@ -73,9 +80,9 @@ Started at 4:25pm on December 24.
 | 12 | [12 Speed](12-speed.md) | Half of today's time per clip | `src/innards/pipeline.py`, `src/innards/cache.py`, `benchmarks/speed.py` | CPU time per clip halved, and `--compare` finds the answers identical | Brief ready, baseline measured. After 03, which may replace the slow part |
 | 13 | ~~[13 Safety](13-safety.md)~~ | A phone clip is an untrusted file | `src/innards/media.py`, `mp4.py`, `clip.py`, `cli.py`, `tests/test_safety.py` | Limits, each with a test that attacks it | **Done**, [results](results/13-safety.md) |
 | 14 | [14 Real clips](14-real-clips.md) | Nothing has met a real machine yet | `src/innards/intake.py`, its test, `docs/FILMING.md` | A drop folder, phone formats, changing frame rates, clear errors, and a one-page filming guide for a bike and a hand-cranked gearbox | Ready, with a [design](notes/14-real-clips.md) |
-| 15 | [15 Belts](15-belts.md) | No tone to count, and easy to mistake for gears | `benchmarks/belts.py`, its test, and the stages, for belts only | In the job file | Brief ready, after 11 |
-| 16 | [16 Planetary sets](16-planetary.md) | The strongest tone gives the wrong count for 72% of them (our calculation) | `benchmarks/planetary.py`, its test, and the stages, for these only | In the job file | Brief ready, after 15 |
-| 17 | [17 Linkages](17-linkages.md) | The kickoff wants a real one | `benchmarks/linkages.py`, its test, and the stages, for these only | In the job file | Brief ready, after 16 |
+| 15 | [15 Belts](15-belts.md) | No tone to count, and easy to mistake for gears | `benchmarks/belts.py`, its test, and the stages, for belts only | In the job file | Ready, with a [design](notes/15-to-17.md), after 11 |
+| 16 | [16 Planetary sets](16-planetary.md) | The strongest tone gives the wrong count for 72% of them (our calculation) | `benchmarks/planetary.py`, its test, and the stages, for these only | In the job file | Ready, with a [design](notes/15-to-17.md), after 15 |
+| 17 | [17 Linkages](17-linkages.md) | The kickoff wants a real one | `benchmarks/linkages.py`, its test, and the stages, for these only | In the job file | Ready, with a [design](notes/15-to-17.md), after 16 |
 
 ## Targets
 
