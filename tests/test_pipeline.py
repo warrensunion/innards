@@ -15,7 +15,7 @@ import pytest
 from innards import pipeline
 from innards.cli import main
 from innards.clip import Clip, Sound
-from innards.evidence import AngleTrack, Evidence
+from innards.evidence import AngleTrack, Evidence, Measured
 from innards.media import ClipError, open_media, turned, upright, video_frames
 from innards.pipeline import run
 from innards.posterior import Hypothesis, Posterior
@@ -90,7 +90,7 @@ def contents(folder):
 
 def test_a_second_run_leaves_nothing_of_the_first(quick):
     clean = quick("bike", out="clean")
-    assert clean.keys() == {"evidence-bike.json", "posterior.json", "clip.mp4", "twin.xml", "twin.json"}
+    assert clean.keys() == {"evidence-bike.json", "posterior.json", "clip.mp4", "view.json", "twin.xml", "twin.json"}
     assert quick("drill") != clean
     assert quick("bike") == clean
 
@@ -117,6 +117,23 @@ def test_the_first_clip_is_the_one_the_viewer_plays(quick):
     assert quick("drill", "bike")["clip.mp4"] == b"drill"
 
 
+def test_the_page_gets_what_was_seen_in_the_clip_it_plays(quick, tmp_path, monkeypatch):
+    t = np.arange(4) / 30
+    seen = {
+        "drill": Evidence("drill", "crank_steady", (AngleTrack("crank", t, t * 6, t * 0 + 0.01),), warnings=("Dark.",)),
+        "bike": Evidence("bike", "reverse", lost_motion=Measured(0.03, 0.004), warnings=("Shaky.",)),
+    }
+    monkeypatch.setattr(pipeline, "observe", lambda clip: seen[clip.folder.name])
+    view = json.loads(quick("drill", "bike")["view.json"])
+    assert view["schema"] == "innards.view/1"
+    assert view["clip"] == {"name": "drill", "action": "crank_steady", "synthetic": False, "slow_motion": 1.0}
+    (crank,) = view["tracks"]
+    assert crank["part"] == "crank" and crank["t"] == pytest.approx(t, abs=1e-6) and crank["angle"] == pytest.approx(t * 6, abs=1e-5)
+    assert view["measured"] == [{"clip": "bike", "what": "lost_motion", "value": 0.03, "sigma": 0.004}]
+    assert view["warnings"] == [{"clip": "drill", "text": "Dark."}, {"clip": "bike", "text": "Shaky."}]
+    assert view["advice"]["why"].endswith(".") and view["advice"]["shot"]["seconds"] > 0
+
+
 def test_a_run_that_fails_leaves_the_last_one_whole(quick, tmp_path, monkeypatch):
     before = quick("drill")
 
@@ -129,7 +146,7 @@ def test_a_run_that_fails_leaves_the_last_one_whole(quick, tmp_path, monkeypatch
     assert contents(tmp_path / "run") == before
 
 
-@pytest.mark.parametrize("last", ["posterior.json", "evidence-bike.json", "clip.mp4", "twin.xml", "twin.json.part"])
+@pytest.mark.parametrize("last", ["posterior.json", "evidence-bike.json", "clip.mp4", "view.json", "twin.xml", "twin.json.part"])
 @pytest.mark.parametrize("written", [0, 0.5, 1])
 @pytest.mark.parametrize("used_before", [True, False])
 def test_a_run_stopped_while_writing_shows_no_twin_and_can_be_run_again(quick, tmp_path, monkeypatch, used_before, written, last):
@@ -526,3 +543,13 @@ def test_every_frame_is_turned_like_the_first(tmp_path):
                 f.mux(noted)
     (tmp_path / "clip.json").write_text('{"object": "box"}')
     assert [image.shape for _, image in Clip.open(tmp_path).frames(gray=True)] == [(160, 96)] * 5
+
+
+def test_the_weight_somebody_hung_on_it_reaches_the_evidence(tmp_path, monkeypatch):
+    clip = folder_with(tmp_path / "hung", b"video")
+    info = json.loads((clip.folder / "clip.json").read_text())
+    (clip.folder / "clip.json").write_text(json.dumps({**info, "action": "hang_weight", "weight_kg": 0.2, "weight_radius_m": 0.02}))
+    monkeypatch.setattr(pipeline.stages, "track", lambda clip: Evidence(clip.folder.name, clip.info.action))
+    monkeypatch.setattr(pipeline.stages, "listen", lambda clip, seen: seen)
+    monkeypatch.setattr(pipeline.stages, "measure_dynamics", lambda seen: seen)
+    assert pipeline.observe(Clip.open(clip.folder)).weight == (0.2, 0.02)

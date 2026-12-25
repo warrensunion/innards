@@ -66,14 +66,16 @@ def test_mechanism_round_trip():
 def test_evidence_and_posterior_round_trip(tmp_path):
     t = np.arange(5) / 30
     e = Evidence(
-        "a", "reverse", (AngleTrack("crank", t, t * 6, t * 0 + 0.01),),
+        "a", "reverse", (AngleTrack("crank", t, t * 6, t * 0 + 0.01, centre=(320.5, 200.0), radius=61.0),),
         (OrderSpectrum("crank", np.arange(4.0), np.array([0, 1, 20, 1.0]), 0.1, (OrderPeak(2, 0.01, 20),)),),
-        lost_motion=Measured(0.03, 0.004), warnings=("dark",),
+        lost_motion=Measured(0.03, 0.004), inertia=Measured(2e-4, 1e-5), weight=(0.2, 0.02), warnings=("dark",),
     )
     e.save(tmp_path / "e.json")
     back = Evidence.load(tmp_path / "e.json")
     assert back.track("crank").angle == pytest.approx(t * 6)
     assert back.spectra[0].level_at(2.05) == 20
+    assert (back.track("crank").centre, back.track("crank").radius) == ((320.5, 200.0), 61.0)
+    assert (back.weight, back.inertia) == (e.weight, e.inertia)
     assert back.lost_motion == e.lost_motion and back.coast_viscous is None and back.warnings == ("dark",)
 
     p = Posterior((Hypothesis(TWO_STAGE, 0.9, 0),), 0.1)

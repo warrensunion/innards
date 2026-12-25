@@ -116,7 +116,7 @@ def report(p: Posterior) -> None:
     print(f"  None of the mechanisms considered: {p.none_of_these:.1%}")
 
 
-RUN_FILES = ("twin.json", "twin.xml", "posterior.json", "clip.mp4")
+RUN_FILES = ("twin.json", "twin.xml", "posterior.json", "view.json", "clip.mp4")
 HEADERS = {
     "Cache-Control": "no-store",  # the next run is served from the same address
     # MuJoCo's browser package builds its functions from strings, so the page can't do without unsafe-eval.
