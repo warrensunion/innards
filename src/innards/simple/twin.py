@@ -65,7 +65,9 @@ def _gears(m: Mechanism) -> list[dict]:
 
 
 def _alternatives(posterior: Posterior, most: int = 12) -> list[dict]:
+    """The one that was built comes first."""
+    best = posterior.best
     return [
         {"probability": h.probability, "group": h.group, "couplings": h.mechanism.to_json()["couplings"]}
-        for h in posterior.hypotheses[:most]
+        for h in [best, *(h for h in posterior.hypotheses if h is not best)][:most]
     ]

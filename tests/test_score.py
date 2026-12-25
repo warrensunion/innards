@@ -12,6 +12,8 @@ import innards
 import score
 from innards import version
 from innards.evidence import Evidence
+from innards.posterior import Hypothesis, Posterior
+from innards.simple.generate import one_mesh
 from innards.version import CodeChanged, code_of
 
 
@@ -210,3 +212,16 @@ def test_changed_video_or_sound_code_measures_again(bench, monkeypatch):
     bench.code = "second"
     score.measured(folder)
     assert len(seen) == 3
+
+
+@pytest.mark.parametrize("none, right, claim", [(0.1, True, 0.6), (0.65, False, 0.65)])
+def test_the_true_train_has_to_be_in_the_likeliest_answer(tmp_path, monkeypatch, none, right, claim):
+    """Four trains that can't be told apart beat a likelier one on its own, and "none of these" is an answer too."""
+    true = one_mesh(22, 66)
+    (tmp_path / "truth.json").write_text(json.dumps({"mechanism": true.to_json(), "recording": {"noise_db": -20}}))
+    together = [Hypothesis(one_mesh(20 + k, 60 + 3 * k), 0.15, 1) for k in range(4)]
+    monkeypatch.setattr(score, "film", lambda seed: tmp_path)
+    monkeypatch.setattr(score, "measured", lambda folder, fresh: None)
+    monkeypatch.setattr(score, "infer", lambda evidence: Posterior((Hypothesis(one_mesh(45, 15), 0.3, 0), *together), none))
+    row = score.score((5, False))
+    assert (row["group_right"], row["group_probability"]) == (right, pytest.approx(claim))
