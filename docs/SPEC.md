@@ -22,7 +22,7 @@ make_clip ──► clip folder ──► track ──► listen ──► measu
 | `track` | `(Clip) -> Evidence` | Angle of every visible part over time |
 | `listen` | `(Clip, Evidence) -> Evidence` | Adds sound power against cycles per turn of each visible shaft, and the audio delay. The simple version leaves out `reverse` clips |
 | `measure_dynamics` | `(Evidence) -> Evidence` | Fills in play from `reverse` clips and friction from `coast` clips |
-| `candidates` | `(list[Evidence]) -> list[Candidate]` | Mechanisms that could explain the evidence, each with a prior |
+| `candidates` | `(list[Evidence]) -> list[Candidate]` | Mechanisms that could explain the evidence, each with a prior, and how well it fits the tracks when the search has worked that out |
 | `weigh` | `(list[Candidate], list[Evidence]) -> Posterior` | Probability of each, grouped by what can't be told apart |
 | `fit_dynamics` | `(Posterior, list[Evidence]) -> Posterior` | Puts friction and play on the mechanisms |
 | `advise` | `(Posterior, list[Evidence]) -> list[Advice]` | Which clip to film next, best first |
@@ -36,6 +36,8 @@ A stage that needs another one, such as `make_clip` calling `synthesize`, import
 
 - SI everywhere: metres, radians, seconds, kilograms, newton metres, hertz. Speeds shown to people are in turns per second. Names say so when a number isn't SI (`tilt_deg`, `noise_db`, `crank_hz` for turns per second).
 - A clip gives no scale, so a tracked slide's position is in radii of the part, as given in `clip.json`. In a `Mechanism` and in `truth.json` it's in metres.
+- A linkage's `phase` is where its input link points when that shaft reads 0. The same four links go together two ways, and `branch` says which.
+- A belt's or friction wheel's "teeth" are its size in any unit, whole or not.
 - A shaft's `position` is where its axis is. For a slide it's where the slide is when its position reads 0.
 - With a clutch, `Mechanism.dynamics` is what the crank feels while it coasts, because the output runs on alone. `driven` in `truth.json` is what it feels while it drives.
 - The larger gear of an `internal` mesh is the ring. Play in a planetary set is stated at the sun, even when the sun is the part that's fixed.
@@ -67,6 +69,7 @@ Shaft names are fixed: `crank` is the driven input, `output` is the visible outp
 `Evidence` holds everything learned from one clip. A stage leaves a field empty when it couldn't measure it, and adds a plain sentence to `warnings`. It never fills in a guess.
 
 - `AngleTrack.sigma` is random error, independent between frames. `drift` is error that neighbouring frames share. They are separate because averaging removes the first and not the second. `end_to_end` is the error of the whole turn from start to finish, for the gear ratio. It's None when a tracker doesn't work it out, and the ratio then uses the other two, which overstates its error.
+- `AngleTrack.direction` marks a slide: the way its position grows, counterclockwise from the right. It's None for a part that turns. A slide's `turns` is 0, so nothing mistakes it for a shaft.
 - `AngleTrack.centre` and `radius` are where the part really is, worked out from the picture. The clicks in `clip.json` can be 10% off, so a tracker that didn't work it out leaves them None.
 - `weight` is what somebody hung on the machine, copied from `clip.json`. `inertia` needs one.
 - `AngleTrack.aliases` lists other speeds that would look the same on film, with their probabilities. The video stage doesn't choose between them. Inference does.
@@ -103,6 +106,8 @@ Job 08 adds these keys. Until then they're missing, and whoever reads a twin has
 | `position_from` on each shaft, `size_from` on each gear | `"video"` or `"assumed"` |
 | `role` and `offset` on each gear | `"sun"`, `"planet"` or `"ring"` in a planetary set, and where a planet sits from its carrier's axis, in metres |
 | `xml`, `shafts` and `gears` on each of the 12 `alternatives` | a whole model as text, laid out with the outside parts where the best one has them |
+| `pulleys` | `shaft`, `radius`, `width`, `z`, `coupling`: the wheels of belts and friction drives, which aren't in `gears` |
+| `slide` on each shaft that slides | `direction`, in radians counterclockwise from +x, and `scale`, metres in the model for each radius of the part on film |
 | `fitted` | `play`, `viscous`, `coulomb`, `inertia`, each as `value` and `sigma`, when a clip gave them |
 
 To let go of the crank, switch off the actuator group that `hand` is in: `opt.disableactuator = 1 << actuator_group[hand]`. Setting its speed to 0 is a brake. `hand` has a group of its own, because a clutch is an actuator too and must stay on. Look its number up.

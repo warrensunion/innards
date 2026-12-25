@@ -441,6 +441,9 @@ def test_one_machine_can_be_filmed_again_and_told_what_to_do():
     assert len({repr(case[2:]) for case in again}) == 4
     with pytest.raises(ValueError, match="take"):
         random_case(11, 3, take=-1)  # it would draw from the machine's own numbers
+    # The room and the phone change from one take to the next. How uneven the teeth are doesn't.
+    recordings = [recording, told[3], *(case[3] for case in again)]
+    assert len({r.unevenness for r in recordings}) == 1 < len({r.noise_db for r in recordings})
 
 
 def test_higher_levels_are_filmed_worse():

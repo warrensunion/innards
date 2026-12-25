@@ -24,13 +24,14 @@ class AngleTrack:
     aliases: tuple[tuple[float, float], ...] = ((0.0, 1.0),)
     centre: tuple[float, float] | None = None  # where the part turns about in the first frame, in pixels, from the picture itself
     radius: float | None = None  # and its size, in pixels
+    direction: float | None = None  # for a slide, the way its position grows: radians counterclockwise from the right
 
     def at(self, t: np.ndarray) -> np.ndarray:
         return np.interp(t, self.t, self.angle)
 
     @property
     def turns(self) -> float:
-        return float(np.ptp(self.angle) / (2 * np.pi))
+        return 0.0 if self.direction is not None else float(np.ptp(self.angle) / (2 * np.pi))
 
 
 @dataclass(frozen=True)
