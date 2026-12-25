@@ -389,7 +389,7 @@ def get(tmp_path):
     run.mkdir(parents=True)
     (page / "index.html").write_text("the page")
     (page / "assets" / "a.js").write_text("1")
-    for name in ("twin.json", "twin.xml", "clip.mp4", "posterior.json", "private.txt"):
+    for name in ("twin.json", "twin.xml", "clip.mp4", "posterior.json", "view.json", "private.txt"):
         (run / name).write_text(name)
     (tmp_path / "data" / "truth.json").write_text("secret")
     server = make_server(run, port=0, page=page)
@@ -412,7 +412,8 @@ def test_the_server_gives_the_page_and_the_run(get):
     ask, server = get
     assert ask("/")[:2] == (200, "the page")
     assert ask("/assets/a.js")[0] == 200
-    assert ask("/run/twin.json")[:2] == (200, "twin.json")
+    for name in ("twin.json", "twin.xml", "posterior.json", "view.json"):
+        assert ask(f"/run/{name}")[:2] == (200, name)
     assert ask("/run/clip.mp4", host=f"localhost:{server.server_port}")[0] == 200
     assert server.server_address[0] == "127.0.0.1"
 

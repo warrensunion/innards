@@ -1,3 +1,5 @@
+import json
+
 import numpy as np
 import pytest
 
@@ -77,6 +79,15 @@ def test_evidence_and_posterior_round_trip(tmp_path):
     assert (back.track("crank").centre, back.track("crank").radius) == ((320.5, 200.0), 61.0)
     assert (back.weight, back.inertia) == (e.weight, e.inertia)
     assert back.lost_motion == e.lost_motion and back.coast_viscous is None and back.warnings == ("dark",)
+
+    raw = json.loads((tmp_path / "e.json").read_text())
+    for new in ("weight", "inertia"):
+        del raw[new]
+    for new in ("centre", "radius", "end_to_end"):
+        del raw["tracks"][0][new]
+    (tmp_path / "old.json").write_text(json.dumps(raw))
+    old = Evidence.load(tmp_path / "old.json")  # saved before there were such fields
+    assert (old.weight, old.inertia, old.track("crank").centre) == (None, None, None)
 
     p = Posterior((Hypothesis(TWO_STAGE, 0.9, 0),), 0.1)
     p.save(tmp_path / "p.json")

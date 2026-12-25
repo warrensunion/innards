@@ -134,6 +134,24 @@ def test_the_page_gets_what_was_seen_in_the_clip_it_plays(quick, tmp_path, monke
     assert view["advice"]["why"].endswith(".") and view["advice"]["shot"]["seconds"] > 0
 
 
+def test_a_page_that_cannot_be_made_leaves_the_last_run_whole(quick, tmp_path, monkeypatch):
+    before = quick("drill")
+    monkeypatch.setattr(pipeline.stages, "advise", lambda posterior, evidence: 1 / 0)
+    with pytest.raises(ZeroDivisionError):
+        quick("bike")
+    assert contents(tmp_path / "run") == before
+
+
+def test_numbers_that_are_not_numbers_stay_off_the_page(quick, monkeypatch):
+    """A browser refuses a file with NaN in it, and would show nothing at all."""
+    t, nan = np.arange(3.0), float("nan")
+    seen = Evidence("bike", "coast", (AngleTrack("crank", t, np.array([0, nan, 2.0]), t),), lost_motion=Measured(0.1, nan), inertia=Measured(1.0, 0.1))
+    monkeypatch.setattr(pipeline, "observe", lambda clip: seen)
+    view = json.loads(quick("bike")["view.json"], parse_constant=lambda name: pytest.fail(name))
+    assert view["tracks"] == [{"part": "crank", "t": [0, 2], "angle": [0, 2]}]
+    assert [m["what"] for m in view["measured"]] == ["inertia"]
+
+
 def test_a_run_that_fails_leaves_the_last_one_whole(quick, tmp_path, monkeypatch):
     before = quick("drill")
 
@@ -174,6 +192,8 @@ def test_a_run_stopped_while_writing_shows_no_twin_and_can_be_run_again(quick, t
         with pytest.raises(KeyboardInterrupt):
             quick("bike")
     assert not (tmp_path / "run" / "twin.json").exists()
+    if last in ("posterior.json", "evidence-bike.json", "clip.mp4"):
+        assert not (tmp_path / "run" / "view.json").exists()  # it would be the last machine's
     assert quick("drill") == quick("drill", out="clean")
 
 

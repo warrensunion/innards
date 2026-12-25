@@ -182,3 +182,18 @@ def test_a_twin_turns_all_the_way_round(kind):
     crank, output = data.joint("crank").qpos[0], data.joint("output").qpos[0]
     assert crank > 2 * np.pi
     assert output / crank == pytest.approx(m.couplings[0].ratio, rel=0.01)
+
+
+def test_a_crank_that_is_let_go_runs_on():
+    """The hand has an actuator group of its own, so switching it off leaves a clutch working."""
+    model = mujoco.MjModel.from_xml_string(to_mjcf(one_mesh(45, 15)))
+    data = mujoco.MjData(model)
+    hand = model.actuator("hand").id
+    data.ctrl[hand] = 6.0
+    mujoco.mj_step(model, data, 1000)
+    data.ctrl[hand] = 0.0
+    group = int(model.actuator_group[hand])
+    model.opt.disableactuator = 1 << group
+    mujoco.mj_step(model, data, 200)
+    assert group != 0  # where MuJoCo puts every actuator that doesn't say
+    assert data.joint("crank").qvel[0] > 3

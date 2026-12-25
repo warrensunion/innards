@@ -103,7 +103,7 @@ Job 08 adds these keys. Until then they're missing, and whoever reads a twin has
 | `xml`, `shafts` and `gears` on each of the 12 `alternatives` | a whole model as text, laid out with the outside parts where the best one has them |
 | `fitted` | `play`, `viscous`, `coulomb`, `inertia`, each as `value` and `sigma`, when a clip gave them |
 
-To let go of the crank, switch off the actuator group that `hand` is in: `opt.disableactuator = 1 << actuator_group[hand]`. Setting its speed to 0 is a brake. Never assume the group's number, because a clutch is an actuator too and must stay on.
+To let go of the crank, switch off the actuator group that `hand` is in: `opt.disableactuator = 1 << actuator_group[hand]`. Setting its speed to 0 is a brake. `hand` has a group of its own, because a clutch is an actuator too and must stay on. Look its number up.
 
 `view.json` (`innards.view/1`) is for the viewer's page:
 

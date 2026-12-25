@@ -80,7 +80,7 @@ def to_mjcf(m: Mechanism) -> str:
 {"".join(bodies)}
 </worldbody>
 <equality>{"".join(ties)}</equality>
-<actuator><velocity name="hand" joint="{m.input}" kv="0.2"/></actuator>
+<actuator><velocity name="hand" group="1" joint="{m.input}" kv="0.2"/></actuator>
 </mujoco>"""
 
 
