@@ -4,8 +4,11 @@ import numpy as np
 import pytest
 
 from innards.evidence import AngleTrack, Evidence, Measured, OrderPeak, OrderSpectrum
+from innards.cli import report
 from innards.mechanism import GROUND, Clutch, Dynamics, Linkage, Mechanism, Mesh, Planetary, Shaft
 from innards.posterior import Hypothesis, Posterior
+from innards.simple.generate import one_mesh
+from innards.stages import build
 
 CRANK, OUT, MID = Shaft("crank", True), Shaft("output", True), Shaft("s1", False)
 TWO_STAGE = Mechanism((CRANK, OUT, MID), (Mesh("crank", "s1", 48, 16), Mesh("s1", "output", 36, 12)))
@@ -114,3 +117,32 @@ def test_an_unknown_rolling_shutter_is_not_the_same_as_none(tmp_path):
     for written, means in (("", None), (', "readout_s": null', None), (', "readout_s": 0', 0), (', "readout_s": 0.02', 0.02)):
         (tmp_path / "clip.json").write_text('{"object": "box"' + written + "}")
         assert read_info(tmp_path / "clip.json").readout_s == means
+
+
+# One train at 30% on its own, against four at 15% that can't be told apart: 60% together.
+ALONE = Hypothesis(one_mesh(45, 15), 0.30, 0)
+TOGETHER = [Hypothesis(one_mesh(20 + k, 60 + 3 * k), 0.15, 1) for k in range(4)]
+
+
+def test_the_answer_comes_from_the_likeliest_group():
+    p = Posterior((ALONE, *TOGETHER), 0.1)
+    assert p.best is TOGETHER[0]
+    assert p.group_probability(p.best.group) == pytest.approx(0.6)
+
+
+def test_the_twin_lists_its_own_mechanism_first(tmp_path):
+    """The page names the first one as the answer, beside a model of the best one."""
+    build(Posterior((ALONE, *TOGETHER), 0.1), tmp_path, "box")
+    twin = json.loads((tmp_path / "twin.json").read_text())
+    assert twin["probability"]["group"] == pytest.approx(0.6)
+    listed = [(a["couplings"][0]["teeth_a"], a["group"]) for a in twin["alternatives"]]
+    assert listed == [(20, 1), (45, 0), (21, 1), (22, 1), (23, 1)]
+
+
+def test_the_report_says_when_none_of_them_is_the_likeliest_answer(capsys):
+    report(Posterior((ALONE,), 0.7))
+    assert capsys.readouterr().out.startswith("Most likely, it's none of the mechanisms considered (70%).")
+    report(Posterior((ALONE, *TOGETHER), 0.1))
+    assert capsys.readouterr().out.startswith("Hidden gears: crank 20 : 60 output")
+    report(Posterior(tuple(TOGETHER), 0.4))  # likelier than any one of them, but not than all four
+    assert capsys.readouterr().out.startswith("Hidden gears: crank 20 : 60 output")
