@@ -85,7 +85,7 @@ def save(sound: np.ndarray, rec: Recording, voice: Voice, counted: slice) -> np.
 
 FRAME, HOP = RATE // 50, RATE // 100  # 20 ms, every 10
 MEMORY = 150  # frames in which the suppressor looks for its quietest moment
-QUIETEST = 0.6  # of steady noise, how the quietest of MEMORY smoothed frames compares with the mean
+QUIETEST = 0.58  # of steady noise, how the quietest of MEMORY smoothed frames compares with the mean (measured)
 
 
 def suppress(sound: np.ndarray, most_db: float, over: float) -> np.ndarray:
