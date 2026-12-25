@@ -51,6 +51,7 @@ truth.json             synthetic only: mechanism, true angles, how it was filmed
 
 - `parts` gives each visible part's rough centre and radius in the first frame. A person clicks these for real clips. Expect them to be off by up to 10% of the radius.
 - `slow_motion` and `slow_audio` are how much the picture and the sound were stretched when stored. Phones differ, and a wrong value scales every frequency, so a loader must never guess them silently.
+- `media.py` opens every media file, with limits on size, length and what it may contain. Never open one with `av` directly. A problem with a clip is a `ClipError` whose message says what to do.
 - `use: "score"` marks a clip kept for scoring. `pipeline.run` refuses to fit on it.
 
 Shaft names are fixed: `crank` is the driven input, `output` is the visible output, and hidden shafts are `s1`, `s2` and so on. "Hidden" means never visible in any clip.
@@ -92,7 +93,7 @@ Whoever loads a twin, including `../botyard`, must be able to see `assumed`. Add
 
 | Job | Owns |
 |---|---|
-| Lead | `src/innards/*.py`, `src/innards/simple/`, `benchmarks/score.py`, `tests/test_types.py`, `tests/test_simple.py`, `tests/test_pipeline.py`, `tests/test_heavy.py`, `docs/`, `pyproject.toml`, `README.md` |
+| Lead | `src/innards/*.py`, `src/innards/simple/`, `benchmarks/score.py`, `tests/test_types.py`, `tests/test_simple.py`, `tests/test_pipeline.py`, `tests/test_heavy.py`, `tests/test_safety.py`, `docs/`, `pyproject.toml`, `README.md` |
 | 01 Generator | `src/innards/generator/`, `tests/test_generator.py`, `benchmarks/generator.py` |
 | 02 Sound | `src/innards/acoustics/`, `tests/test_acoustics.py`, `benchmarks/acoustics.py` |
 | 03 Video | `src/innards/video/`, `tests/test_video.py`, `benchmarks/video.py` |
