@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import time
 import wave
 from concurrent.futures import ProcessPoolExecutor
@@ -27,14 +28,21 @@ import numpy as np
 from scipy.fft import rfft
 from scipy.signal import butter, sosfilt, sosfiltfilt
 
+from score import random_mechanism
+
+from innards import stages
 from innards.acoustics import RATE, Voice, synthesize, through_aac
 from innards.acoustics.phone import encode_aac
 from innards.clip import Clip, Sound
 from innards.generator.cases import random_case
-from innards.generator.simulate import driving_way
+from innards.evidence import Evidence
+from innards.generator.simulate import driving_way, simulate
 from innards.heavy import heavy_job
 from innards.mechanism import Clutch, Mechanism, Mesh, Planetary, Shaft
+from innards.pipeline import infer
 from innards.shot import Recording, Shot
+from innards.simple import generate as simple
+from innards.version import code_of
 
 STEP = 0.0005
 DATA = Path(__file__).resolve().parents[1] / "data"
@@ -260,3 +268,183 @@ def run_fields(seed: int, count: int) -> None:
             print(f"{name:15s} set {value:<8g} measured {got.mean():.4g} {unit} (from {got.min():.4g} to {got.max():.4g}, {count} seeds, synthetic)", flush=True)
     found = sum(counted_knocks(0.4, s) for s in range(seed, seed + 20))
     print(f"{'knocks_per_s':15s} set 0.4      counted {found} in 20 x 20 s, expected 160 give or take {2 * 160**0.5:.0f} (synthetic)")
+
+
+# What fools the simple pipeline
+
+
+def machine(seed: int) -> tuple[Mechanism, float]:
+    """The same kind of machine and speed as benchmarks/score.py uses."""
+    m = random_mechanism(np.random.default_rng(seed))
+    return m, min(1.5, 7 / abs(m.speeds()["output"]))
+
+
+def watched(seed: int) -> tuple[Mechanism, np.ndarray, dict, Evidence]:
+    """One machine filmed and tracked once, with the simple generator. Only its sound changes after that."""
+    m, hz = machine(seed)
+    folder = DATA / "acoustics" / f"watched-{code_of(simple.make_clip, stages.track, random_mechanism)}" / f"{seed:05d}"
+    if not (folder / "tracked.json").exists():
+        simple.make_clip(m, folder, shot=Shot(crank_hz=hz), recording=QUIET, seed=seed, name=folder.name)
+        stages.track(Clip.open(folder)).save(folder / "tracked.json")
+    placed = simple.place(m)
+    t, angles = simple.simulate(placed, Shot().seconds, hz, seed)
+    return placed, t, angles, Evidence.load(folder / "tracked.json")
+
+
+def faults(seed: int, m: Mechanism) -> dict[str, tuple[Voice, Recording]]:
+    """One thing wrong at a time, on top of a machine without traps in a quiet room."""
+    plain, ordinary = Voice.plain(seed), Voice.ordinary(seed)
+    first = m.couplings[0].teeth_a
+    cut = int(np.random.default_rng([seed, 2]).choice([g for g in range(8, 81) if g != first]))
+    poor = Recording(noise_db=-5, echo_s=0.5, unevenness=0.25, knocks_per_s=0.8, suppression_db=10, bitrate=64_000)
+    return {
+        "nothing": (plain, QUIET),
+        "trap: two equal contacts per tooth": (replace(plain, second=1.0, second_at=0.5), QUIET),
+        "trap: second contact at half strength": (replace(plain, second=0.5, second_at=0.5), QUIET),
+        "trap: every other tooth strong (0.7)": (replace(plain, alternation=0.7), QUIET),
+        "trap: off centre by 0.2 teeth": (replace(plain, eccentric=0.2), QUIET),
+        "trap: off centre by 0.38 teeth": (replace(plain, eccentric=0.38), QUIET),
+        "trap: case 20 dB louder at twice the tone": (replace(plain, twice_db=20.0), QUIET),
+        "trap: machining marks": (replace(plain, machining=cut), QUIET),
+        "teeth: perfectly even": (plain, replace(QUIET, unevenness=0.0)),
+        "teeth: very uneven (0.4)": (plain, replace(QUIET, unevenness=0.4)),
+        "noise: -10 dB": (plain, replace(QUIET, noise_db=-10)),
+        "noise: 0 dB": (plain, replace(QUIET, noise_db=0)),
+        "echo: 0.7 s": (plain, replace(QUIET, echo_s=0.7)),
+        "bumps: 2 a second": (plain, replace(QUIET, knocks_per_s=2)),
+        "suppressor: 14 dB": (plain, replace(QUIET, suppression_db=14)),
+        "automatic gain: 12 dB": (plain, replace(QUIET, gain_db=12)),
+        "sound 40 ms late": (plain, replace(QUIET, delay_s=0.04)),
+        "AAC at 64 kb/s": (plain, replace(QUIET, bitrate=64_000)),
+        "ordinary machine, quiet room": (ordinary, QUIET),
+        "plain machine, poor recording": (plain, poor),
+        "ordinary machine, poor recording": (ordinary, poor),
+    }
+
+
+SIMPLE = "the simple generator's sound, quiet room"
+
+
+def judge(seed: int) -> list[dict]:
+    """Every row of the table for one machine."""
+    m, t, angles, tracked = watched(seed)
+    rows = []
+    for name, (voice, rec) in {SIMPLE: (None, QUIET), **faults(seed, m)}.items():
+        if voice is None:
+            sound = simple.synthesize(m, t, angles, rec, seed + 1, seed)
+        else:
+            step = t[1] - t[0]
+            before = np.arange(-round(0.1 / step), 0) * step  # as job 01's generator does, so a late sound starts with real sound
+            sound = synthesize(m, np.append(before, t), {k: np.append(np.full(len(before), v[0]), v) for k, v in angles.items()}, rec, seed + 1, seed, voice)
+            start = round((0.1 - rec.delay_s) * RATE)
+            sound = sound[start : start + round(Shot().seconds * RATE)]
+        heard = Sound(through_aac(sound, rec.bitrate), RATE, 0.0)
+        posterior = infer([stages.listen(SimpleNamespace(sound=lambda: heard), tracked)])
+        rows.append({"seed": seed, "row": name, **verdict(m, posterior)})
+    return rows
+
+
+def verdict(m: Mechanism, posterior) -> dict:
+    teeth = lambda m: tuple((c.teeth_a, c.teeth_b, c.kind) for c in m.couplings)
+    match = [h for h in posterior.hypotheses if teeth(h.mechanism) == teeth(m)]
+    if not posterior.hypotheses:
+        return {"right": False, "sure": 0.0, "true": teeth(m), "answer": (), "scale": None}
+    best = posterior.best.mechanism
+    scale = [b.teeth_a / a.teeth_a for a, b in zip(m.couplings, best.couplings)] if len(m.couplings) == len(best.couplings) else None
+    return {
+        "right": bool(match) and match[0].group == posterior.best.group,
+        "sure": posterior.group_probability(posterior.best.group),
+        "true": teeth(m), "answer": teeth(best), "scale": scale,
+    }
+
+
+def run_traps(seed: int, count: int, workers: int) -> None:
+    out = DATA / "acoustics" / f"traps-{seed}-{count}.json"
+    with heavy_job(), ProcessPoolExecutor(workers) as pool:
+        started = time.perf_counter()
+        rows = []
+        for done in pool.map(judge, range(seed, seed + count)):
+            rows += done
+            print(f"{len(rows)} rows after {time.perf_counter() - started:.0f} s", flush=True)
+    out.write_text(json.dumps(rows, indent=1), encoding="utf-8")
+    print_traps(rows)
+
+
+def print_traps(rows: list[dict]) -> None:
+    names = list(dict.fromkeys(r["row"] for r in rows))
+    base = {r["seed"]: r["right"] for r in rows if r["row"] == "nothing"}
+    print(f"\n{'fault':42s} right  lost gained  sure  doubled halved   ({len(base)} machines, synthetic)")
+    for name in names:
+        some = [r for r in rows if r["row"] == name]
+        lost = sum(base[r["seed"]] and not r["right"] for r in some)
+        gained = sum(r["right"] and not base[r["seed"]] for r in some)
+        near = lambda k: sum(bool(r["scale"]) and any(abs(s - k) < 0.01 for s in r["scale"]) for r in some)
+        print(f"{name:42s} {sum(r['right'] for r in some):3d}/{len(some)} {lost:4d} {gained:4d}   {np.mean([r['sure'] for r in some]):4.0%} {near(2):6d} {near(0.5):6d}")
+    trains = [machine(s)[0] for s in base]
+    doubles = sum(all(2 * n <= 80 for c in m.couplings for n in (c.teeth_a, c.teeth_b)) for m in trains)
+    halves = sum(all(n % 2 == 0 and n >= 16 for c in m.couplings for n in (c.teeth_a, c.teeth_b)) for m in trains)
+    print(f"The search allows 8 to 80 teeth, so {doubles} of these machines can be read as doubled and {halves} as halved.")
+
+
+# Speed and listening
+
+
+def run_speed(count: int) -> None:
+    m = Mechanism(
+        (Shaft("crank", True), Shaft("s1", False), Shaft("s2", False), Shaft("output", True)),
+        (Mesh("crank", "s1", 48, 16, "chain", 0.01), Planetary("s2", "s1", "ground", 12, 48, 5, 0.01), Clutch("s2", "output")),
+    )
+    t, x = cranked(10, 1.0, 0.08)
+    angles = m.motion(-x)
+    angles["output"] = angles["output"] + 2 * np.pi * t * (m.speeds()["output"] > 0)
+    rec, took = Recording(suppression_db=10, gain_db=10, knocks_per_s=1, echo_s=0.6), []
+    for seed in range(count):
+        started = time.perf_counter()
+        synthesize(m, t, angles, rec, 2900 + seed)
+        took.append(time.perf_counter() - started)
+    print(f"10 s of sound from a chain, five planets and a clutch, with every phone effect: median {np.median(took):.2f} s, worst {max(took):.2f} s of {count}")
+
+
+def run_wav(seed: int) -> None:
+    folder = DATA / "acoustics" / "wav"
+    folder.mkdir(parents=True, exist_ok=True)
+    m = Mechanism((Shaft("crank", True), Shaft("s1", False), Shaft("output", True)), (Mesh("crank", "s1", 48, 16, backlash=0.01), Mesh("s1", "output", 36, 12, backlash=0.02)))
+    kinds = {name.split(":")[-1].strip(): v for name, v in faults(seed, m).items()}
+    examples = {name: (m, *v) for name, v in kinds.items()}
+    planets = Mechanism((Shaft("crank", True), Shaft("output", True)), (Planetary("output", "ground", "crank", 14, 46, 3, 0.02),))
+    chain = Mechanism((Shaft("crank", True), Shaft("s1", False), Shaft("output", True)), (Mesh("crank", "s1", 44, 16, "chain", 0.02), Clutch("s1", "output")))
+    ordinary = Voice.ordinary(seed)
+    for name, machine_, action in (("planets", planets, "crank_steady"), ("bike running on", chain, "coast"), ("coasting to a stop", m, "coast"), ("back and forth", m, "reverse")):
+        examples[name] = machine_, replace(ordinary, ratchet=30), Recording(), action
+    for name, (machine_, voice, rec, *action) in examples.items():
+        run = simulate(machine_, Shot(*(action or ["crank_steady"]), crank_hz=0.4 if action == ["reverse"] else 1.0), seed)
+        sound = through_aac(synthesize(run.mechanism, run.t, run.angles, rec, seed, voice=voice), rec.bitrate)
+        file = folder / f"{re.sub('[^a-z0-9]+', '-', name.lower()).strip('-')}.wav"
+        with wave.open(str(file), "wb") as f:
+            f.setnchannels(1), f.setsampwidth(2), f.setframerate(RATE)
+            f.writeframes((np.clip(sound, -1, 1) * 32767).astype("<i2").tobytes())
+        print(file)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("what", choices=("orders", "fields", "speed", "traps", "wav"))
+    parser.add_argument("--seed", type=int)
+    parser.add_argument("--count", type=int)
+    parser.add_argument("--workers", type=int, default=2)
+    args = parser.parse_args()
+    first = {"orders": 2800, "fields": 2700, "speed": 2900, "traps": 2900, "wav": 2950}[args.what] if args.seed is None else args.seed
+    count = args.count or {"orders": 100, "fields": 8, "speed": 10, "traps": 20, "wav": 1}[args.what]
+    if args.what in ("orders", "fields"):
+        with heavy_job():
+            (run_orders if args.what == "orders" else run_fields)(first, count)
+    elif args.what == "traps":
+        run_traps(first, count, args.workers)
+    elif args.what == "speed":
+        run_speed(count)
+    else:
+        run_wav(first)
+
+
+if __name__ == "__main__":
+    main()
