@@ -69,10 +69,6 @@ def _run(args) -> None:
         _demo(args)
     elif args.command == "run":
         report(run([Clip.open(c) for c in args.clips], args.out))
-        copy = args.out / "clip.mp4"
-        if copy.exists():
-            copy.chmod(0o666)  # an older version left a read-only copy of a read-only clip
-        shutil.copyfile(Clip.open(args.clips[0]).media, copy)
     else:
         serve(args.out or _newest_run(), args.port, not args.no_open)
 
@@ -90,7 +86,6 @@ def _demo(args) -> None:
     print("Working out what is inside, from clip.mp4 alone")
     out = ROOT / "data" / name / "run"
     posterior = run([clip], out)
-    shutil.copyfile(clip.media, out / "clip.mp4")
     report(posterior)
     print(f"True answer: {describe(truth)}")
     if not args.no_view:

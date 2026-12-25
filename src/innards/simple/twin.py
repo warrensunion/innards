@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 from ..mechanism import Mechanism, Mesh
@@ -37,8 +38,9 @@ def build(posterior: Posterior, folder: Path, name: str) -> Path:
         # Numbers in twin.xml that no evidence supports yet. Whoever imports the twin needs to know which they are.
         "assumed": ["scale", "layout", "mass", "friction", "backlash"],
     }
-    path = folder / "twin.json"
-    path.write_text(json.dumps(twin, indent=1), encoding="utf-8")
+    path, part = folder / "twin.json", folder / "twin.json.part"
+    part.write_text(json.dumps(twin, indent=1), encoding="utf-8")
+    os.replace(part, path)  # so it's there whole or not at all
     return path
 
 

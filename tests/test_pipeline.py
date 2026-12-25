@@ -3,6 +3,8 @@
 import ctypes
 import json
 import os
+import shutil
+from pathlib import Path
 
 import av
 import cv2
@@ -16,7 +18,7 @@ from innards.clip import Clip, Sound
 from innards.evidence import AngleTrack, Evidence
 from innards.media import ClipError
 from innards.pipeline import run
-from innards.posterior import Posterior
+from innards.posterior import Hypothesis, Posterior
 from innards.shot import Shot
 from innards.simple.generate import make_clip, one_mesh
 from innards.simple.dynamics import measure_dynamics
@@ -58,10 +60,130 @@ def nothing_fits(tmp_path, monkeypatch):
     turning = {"name": "crank", "centre": [10, 10], "radius": 5}, {"name": "output", "centre": [30, 10], "radius": 5}
     (tmp_path / "clip").mkdir()
     (tmp_path / "clip" / "clip.json").write_text(json.dumps({"object": "box", "action": "crank_steady", "parts": turning}))
+    (tmp_path / "clip" / "clip.mp4").write_bytes(b"video")
     monkeypatch.setattr(pipeline, "observe", lambda clip: Evidence(clip.folder.name, clip.info.action))
     monkeypatch.setattr(pipeline.stages, "candidates", lambda evidence: [])
     monkeypatch.setattr(pipeline.stages, "weigh", lambda candidates, evidence: Posterior((), none_of_these=1.0))
     return tmp_path
+
+
+@pytest.fixture
+def quick(tmp_path, monkeypatch):
+    """Runs a clip whose answer is already known, so only what gets written is tested. Returns what the folder holds."""
+    answers = {"drill": one_mesh(45, 15), "bike": one_mesh(20, 60)}
+    monkeypatch.setattr(pipeline, "observe", lambda clip: Evidence(clip.folder.name, "crank_steady"))
+    monkeypatch.setattr(pipeline.stages, "candidates", lambda evidence: [answers[evidence[0].clip]])
+    monkeypatch.setattr(pipeline.stages, "weigh", lambda found, evidence: Posterior((Hypothesis(found[0], 1.0, 0),), 0.0))
+    monkeypatch.setattr(pipeline.stages, "fit_dynamics", lambda posterior, evidence: posterior)
+    clips = {name: folder_with(tmp_path / name, name.encode()) for name in answers}
+
+    def go(*names, out="run"):
+        run([clips[name] for name in names], tmp_path / out)
+        return contents(tmp_path / out)
+
+    return go
+
+
+def contents(folder):
+    return {f.name: f.read_bytes() for f in folder.iterdir()}
+
+
+def test_a_second_run_leaves_nothing_of_the_first(quick):
+    clean = quick("bike", out="clean")
+    assert clean.keys() == {"evidence-bike.json", "posterior.json", "clip.mp4", "twin.xml", "twin.json"}
+    assert quick("drill") != clean
+    assert quick("bike") == clean
+
+
+def test_files_that_are_not_from_a_run_stay(quick, tmp_path):
+    (tmp_path / "run").mkdir()
+    (tmp_path / "run" / "evidence-photos.json").write_bytes(b'{"photos": 3}')
+    for _ in range(2):  # the second time, the folder already holds a run
+        assert quick("bike") == {**quick("bike", out="clean"), "evidence-photos.json": b'{"photos": 3}'}
+
+
+def test_a_clip_that_arrives_while_the_others_are_measured_stays(quick, tmp_path, monkeypatch):
+    def slowly(clip):
+        (tmp_path / "run" / "clip.mp4").write_bytes(b"mine")
+        return Evidence(clip.folder.name, "crank_steady")
+
+    monkeypatch.setattr(pipeline, "observe", slowly)
+    with pytest.raises(ClipError, match="folder of their own"):
+        quick("bike")
+    assert contents(tmp_path / "run") == {"clip.mp4": b"mine"}
+
+
+def test_the_first_clip_is_the_one_the_viewer_plays(quick):
+    assert quick("drill", "bike")["clip.mp4"] == b"drill"
+
+
+def test_a_run_that_fails_leaves_the_last_one_whole(quick, tmp_path, monkeypatch):
+    before = quick("drill")
+
+    def too_few_turns(evidence):
+        raise ClipError("Film more turns.")
+
+    monkeypatch.setattr(pipeline.stages, "candidates", too_few_turns)
+    with pytest.raises(ClipError, match="more turns"):
+        quick("bike")
+    assert contents(tmp_path / "run") == before
+
+
+@pytest.mark.parametrize("last", ["posterior.json", "evidence-bike.json", "clip.mp4", "twin.xml", "twin.json.part"])
+@pytest.mark.parametrize("written", [0, 0.5, 1])
+@pytest.mark.parametrize("used_before", [True, False])
+def test_a_run_stopped_while_writing_shows_no_twin_and_can_be_run_again(quick, tmp_path, monkeypatch, used_before, written, last):
+    """Or the viewer would show the last machine's twin beside this one's clip, or a twin with its end missing."""
+    if used_before:
+        quick("drill")
+    write_text, copyfile = Path.write_text, shutil.copyfile
+
+    def write(path, text, **kwargs):
+        if path.name != last:
+            return write_text(path, text, **kwargs)
+        write_text(path, text[: int(written * len(text))], **kwargs)
+        raise KeyboardInterrupt
+
+    def copy(source, path):
+        if path.name != last:
+            return copyfile(source, path)
+        film = source.read_bytes()
+        path.write_bytes(film[: int(written * len(film))])
+        raise KeyboardInterrupt
+
+    with monkeypatch.context() as m:
+        m.setattr(Path, "write_text", write)
+        m.setattr(shutil, "copyfile", copy)
+        with pytest.raises(KeyboardInterrupt):
+            quick("bike")
+    assert not (tmp_path / "run" / "twin.json").exists()
+    assert quick("drill") == quick("drill", out="clean")
+
+
+def test_a_run_can_be_done_again_while_the_viewer_plays_its_clip(quick, tmp_path):
+    quick("drill")
+    with (tmp_path / "run" / "clip.mp4").open("rb"):
+        assert quick("bike") == quick("bike", out="clean")
+
+
+def test_a_read_only_copy_from_an_older_run_is_replaced(quick, tmp_path):
+    quick("drill")
+    (tmp_path / "run" / "clip.mp4").chmod(0o444)
+    assert quick("bike") == quick("bike", out="clean")
+
+
+def test_a_read_only_clip_can_be_run_twice(quick, tmp_path):
+    (tmp_path / "bike" / "clip.mp4").chmod(0o444)
+    assert quick("bike") == quick("bike")
+
+
+def test_results_that_cannot_be_written_are_said_plainly(quick, monkeypatch):
+    def full(source, path):
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(shutil, "copyfile", full)
+    with pytest.raises(ClipError, match="can't be written.*No space left"):
+        quick("bike")
 
 
 def test_no_answer_is_said_plainly(nothing_fits):
@@ -267,19 +389,6 @@ def test_an_angle_that_hardly_changes_is_not_trusted():
     assert followed("coast", [0.98, 0.98], crank=0 * turn, output=0 * turn) == set()
 
 
-def test_a_read_only_copy_from_an_older_run_is_replaced(tmp_path, monkeypatch):
-    clip = film(tmp_path / "clip", "crank_steady", TURNING, TURNING)
-    out = tmp_path / "run"
-    out.mkdir()
-    (out / "clip.mp4").write_bytes(b"old")
-    (out / "clip.mp4").chmod(0o444)
-    monkeypatch.setattr("innards.cli.run", lambda clips, out: None)
-    monkeypatch.setattr("innards.cli.report", lambda posterior: None)
-    monkeypatch.setattr("sys.argv", ["innards", "run", str(clip.folder), "--out", str(out)])
-    main()
-    assert (out / "clip.mp4").read_bytes() == clip.media.read_bytes()
-
-
 @pytest.mark.parametrize("action, crank, output, lost", [("crank_steady", STILL, STILL, "crank and the output"), ("crank_slow", TURNING, STILL, "output")])
 def test_a_clip_that_cannot_give_the_ratio_is_refused(tmp_path, action, crank, output, lost):
     with pytest.raises(ClipError, match=f"can't see the {lost} turn"):
@@ -329,18 +438,6 @@ def test_a_folder_that_cannot_be_made_is_said_plainly(nothing_fits, out):
     (nothing_fits / "notes.txt").write_text("mine")
     with pytest.raises(ClipError, match="can't be made"):
         run([Clip.open(nothing_fits / "clip")], nothing_fits / out)
-
-
-def test_a_read_only_clip_can_be_run_twice(tmp_path, monkeypatch):
-    (tmp_path / "clip.json").write_text(json.dumps({"object": "box"}))
-    (tmp_path / "clip.mp4").write_bytes(b"film")
-    (tmp_path / "clip.mp4").chmod(0o444)
-    (tmp_path / "run").mkdir()
-    monkeypatch.setattr("innards.cli.run", lambda clips, out: None)
-    monkeypatch.setattr("innards.cli.report", lambda posterior: None)
-    for _ in range(2):
-        main(["run", str(tmp_path), "--out", str(tmp_path / "run")])
-    assert (tmp_path / "run" / "clip.mp4").read_bytes() == b"film"
 
 
 @pytest.mark.parametrize(
