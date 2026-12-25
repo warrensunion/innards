@@ -2,6 +2,9 @@
 
 import http.client
 import json
+import os
+import socket
+import subprocess
 import time
 import threading
 from pathlib import Path
@@ -10,7 +13,7 @@ import av
 import numpy as np
 import pytest
 
-from innards import media
+from innards import cli, media
 from innards.cli import make_server
 from innards.clip import Clip, mix_down
 from innards.media import ClipError
@@ -395,10 +398,12 @@ def get(tmp_path):
     server = make_server(run, port=0, page=page)
     threading.Thread(target=server.serve_forever, daemon=True).start()
 
-    def ask(path, host=None, method="GET"):
+    def ask(path, host=None, method="GET", **headers):
         c = http.client.HTTPConnection("127.0.0.1", server.server_port, timeout=5)
         c.putrequest(method, path, skip_host=True)
         c.putheader("Host", host or f"127.0.0.1:{server.server_port}")
+        for name, value in headers.items():
+            c.putheader(name.replace("_", "-"), value)
         c.endheaders()
         reply = c.getresponse()
         return reply.status, reply.read().decode(errors="replace"), dict(reply.getheaders())
@@ -465,6 +470,74 @@ def test_other_sites_cannot_frame_or_read_it(get):
         assert "access-control-allow-origin" not in head
 
 
+@pytest.mark.parametrize(
+    "asked, part, where",
+    [
+        ("bytes=0-", "clip.mp4", "bytes 0-7/8"),
+        ("bytes=5-", "mp4", "bytes 5-7/8"),
+        ("bytes=0-3", "clip", "bytes 0-3/8"),
+        ("bytes=4-4", ".", "bytes 4-4/8"),
+        ("bytes=5-999", "mp4", "bytes 5-7/8"),
+        ("bytes=-3", "mp4", "bytes 5-7/8"),
+        ("bytes=-999", "clip.mp4", "bytes 0-7/8"),
+    ],
+)
+def test_a_browser_can_ask_for_part_of_the_clip(get, asked, part, where):
+    """Chrome can't skip to another moment of a film without this."""
+    status, body, head = get[0]("/run/clip.mp4", Range=asked)
+    assert (status, body, head["Content-Range"], head["Content-Length"]) == (206, part, where, str(len(part)))
+    assert head["Content-Type"] == "video/mp4" and head["X-Content-Type-Options"] == "nosniff"
+
+
+def test_the_server_says_it_can_send_parts(get):
+    assert get[0]("/run/clip.mp4")[2]["Accept-Ranges"] == "bytes"
+
+
+@pytest.mark.parametrize("asked", ["bytes=8-", "bytes=999999999999-", "bytes=-0"])
+def test_a_part_past_the_end_is_refused(get, asked):
+    status, _, head = get[0]("/run/clip.mp4", Range=asked)
+    assert status == 416 and head["Content-Range"] == "bytes */8"
+
+
+@pytest.mark.parametrize("asked", ["", "bytes=", "bytes=-", "bytes=3-1", "bytes=a-b", "bytes=0-1,3-4", "lines=0-1", "bytes=" + "9" * 9000 + "-"])
+def test_a_part_that_makes_no_sense_gets_the_whole_file(get, asked):
+    assert get[0]("/run/clip.mp4", Range=asked)[:2] == (200, "clip.mp4")
+
+
+def test_a_part_ends_where_it_should(get):
+    """Read the connection itself, because http.client hides what comes after the promised length."""
+    ask, server = get
+    with socket.create_connection(("127.0.0.1", server.server_port), timeout=5) as s:
+        s.sendall(f"GET /run/clip.mp4 HTTP/1.0\r\nHost: 127.0.0.1:{server.server_port}\r\nRange: bytes=0-3\r\n\r\n".encode())
+        reply = b"".join(iter(lambda: s.recv(4096), b""))
+    assert reply.endswith(b"\r\n\r\nclip")
+
+
+def test_only_a_plain_get_of_the_same_file_gets_a_part(get):
+    ask, _ = get
+    assert ask("/run/clip.mp4", method="HEAD", Range="bytes=0-3")[0] == 200
+    changed = ask("/run/clip.mp4", Range="bytes=0-3")[2]["Last-Modified"]
+    assert ask("/run/clip.mp4", Range="bytes=0-3", If_Range=changed)[:2] == (206, "clip")
+    assert ask("/run/clip.mp4", Range="bytes=0-3", If_Range="Thu, 01 Jan 2015 00:00:00 GMT")[:2] == (200, "clip.mp4")
+
+
+def test_a_part_of_a_file_that_is_gone_is_not_found(get, tmp_path):
+    (tmp_path / "data" / "run" / "clip.mp4").unlink()
+    assert get[0]("/run/clip.mp4", Range="bytes=0-3")[0] == 404
+
+
+def test_asking_for_a_part_opens_no_other_file(get):
+    assert get[0]("/run/private.txt", Range="bytes=0-3")[0] == 404
+    assert get[0]("/run/clip.mp4", host="evil.example", Range="bytes=0-3")[0] == 403
+
+
+def test_the_page_cannot_stand_in_for_a_run(get, tmp_path):
+    """Files made by hand to try the page out must never show up as somebody's result."""
+    (tmp_path / "dist" / "run").mkdir()
+    (tmp_path / "dist" / "run" / "twin.json").write_text("made by hand")
+    assert get[0]("/run/twin.json")[:2] == (200, "twin.json")
+
+
 def test_two_viewers_cannot_share_a_port(get, tmp_path):
     with pytest.raises(ClipError, match="--port"):
         make_server(tmp_path, port=get[1].server_port, page=tmp_path)
@@ -473,3 +546,66 @@ def test_two_viewers_cannot_share_a_port(get, tmp_path):
 def test_the_server_only_reads(get):
     for method in ("POST", "PUT", "DELETE"):
         assert get[0]("/run/twin.json", method=method)[0] == 501
+
+
+@pytest.fixture
+def viewer(tmp_path, monkeypatch):
+    """A viewer folder that was built a minute ago, and the commands `innards view` runs there."""
+    made = time.time() - 60
+    for name in ("src/main.ts", "index.html", "package.json", "package-lock.json", "vite.config.ts", "tsconfig.json"):
+        (tmp_path / name).parent.mkdir(exist_ok=True)
+        (tmp_path / name).write_text("")
+        os.utime(tmp_path / name, (made - 60, made - 60))
+    for name in ("dist/index.html", "node_modules/.package-lock.json"):
+        (tmp_path / name).parent.mkdir()
+        (tmp_path / name).write_text("")
+        os.utime(tmp_path / name, (made, made))
+    asked = []
+    monkeypatch.setattr(cli, "VIEWER", tmp_path)
+    monkeypatch.setattr(cli.shutil, "which", lambda name: name)
+    monkeypatch.setattr(cli.subprocess, "run", lambda command, **_: asked.append(command[1]))
+    return tmp_path, asked
+
+
+def test_a_page_that_is_up_to_date_is_not_built_again(viewer):
+    cli.build_page()
+    assert viewer[1] == []
+
+
+@pytest.mark.parametrize("changed, commands", [("src/main.ts", ["run"]), ("public/icon.svg", ["run"]), ("index.html", ["run"]), ("package-lock.json", ["install", "run"])])
+def test_an_old_page_is_built_again(viewer, changed, commands):
+    """After an update, the old page would show the new results wrongly or not at all."""
+    (viewer[0] / changed).parent.mkdir(exist_ok=True)
+    (viewer[0] / changed).touch()
+    cli.build_page()
+    assert viewer[1] == commands
+
+
+def test_a_missing_page_is_built(viewer):
+    (viewer[0] / "dist" / "index.html").unlink()
+    cli.build_page()
+    assert viewer[1] == ["run"]
+
+
+def test_packages_that_are_missing_are_installed(viewer):
+    (viewer[0] / "node_modules" / ".package-lock.json").unlink()
+    os.utime(viewer[0] / "src" / "main.ts")
+    cli.build_page()
+    assert viewer[1] == ["install", "run"]
+
+
+@pytest.mark.parametrize("problem", ["no Node.js", "a build that fails"])
+def test_an_old_page_is_better_than_none(viewer, monkeypatch, capsys, problem):
+    def fails(command, **_):
+        raise subprocess.CalledProcessError(1, command)
+
+    if problem == "no Node.js":
+        monkeypatch.setattr(cli.shutil, "which", lambda name: None)
+    else:
+        monkeypatch.setattr(cli.subprocess, "run", fails)
+    os.utime(viewer[0] / "src" / "main.ts")
+    cli.build_page()
+    assert "older version" in capsys.readouterr().out
+    (viewer[0] / "dist" / "index.html").unlink()
+    with pytest.raises(SystemExit, match="viewer"):
+        cli.build_page()
