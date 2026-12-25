@@ -83,9 +83,9 @@ def test_a_clip_with_no_steady_turning_says_what_to_film():
         combined_ratio([Evidence("clip", "coast")])
 
 
-def picture_of(crank, output, label=False, half=False, hand=None, nudge=0):
+def picture_of(crank, output, label=False, half=False, hand=None, nudge=0, light=1.0):
     """Two wheels with a blue patch each. A red label can sit still behind them, or a whole red half with the patch in
-    pink, which is hard to tell from red. A hand can pass over them."""
+    pink, which is hard to tell from red. A hand can pass over them, and the light can fade."""
     image = np.full((160, 240, 3), 200, np.uint8)
     for x, angle in ((60, crank), (180, output)):
         cv2.circle(image, (x + nudge, 80), 40, (150, 140, 120), -1)
@@ -97,7 +97,7 @@ def picture_of(crank, output, label=False, half=False, hand=None, nudge=0):
         cv2.circle(image, tip, 10, (200, 60, 160) if half else (30, 60, 220), -1)
     if hand is not None:
         cv2.circle(image, (hand, 95), 30, (220, 170, 140), -1)
-    return image
+    return (image * light).astype(np.uint8)
 
 
 def film(folder, action, crank, output, **others):
@@ -126,6 +126,7 @@ LABEL = {"label": [True] * FRAMES}
 HALF = {"half": [True] * FRAMES}
 HAND = {"hand": [16 * (i - 7) if 7 < i < 18 else None for i in range(FRAMES)]}
 NUDGE = {"nudge": [4 * (i > 12) for i in range(FRAMES)]}
+FADE = {"light": 0.75 + 0.25 * np.cos(np.linspace(0, np.pi, FRAMES))}  # to half, and both parts seem to turn in step
 
 
 @pytest.fixture(autouse=True)
@@ -155,7 +156,9 @@ def test_a_sticker_that_blends_in_still_gives_the_ratio(tmp_path, output):
 
 
 @pytest.mark.parametrize("action", ["hold_output", "crank_steady"])
-@pytest.mark.parametrize("others", [{}, LABEL, HALF, HAND, NUDGE], ids=["plain", "red label behind", "pink on red", "hand crosses", "nudged"])
+@pytest.mark.parametrize(
+    "others", [{}, LABEL, HALF, HAND, NUDGE, FADE], ids=["plain", "red label behind", "pink on red", "hand crosses", "nudged", "light fades"]
+)
 def test_parts_that_stand_still_get_no_made_up_angle(tmp_path, others, action):
     seen = pipeline.stages.track(film(tmp_path / "clip", action, STILL, STILL, **others))
     assert seen.tracks == ()
@@ -183,6 +186,29 @@ def test_an_angle_is_trusted_when_it_turns_in_step_with_another():
     # The others may differ for a reason: play, a clutch, or an output that is held.
     assert followed("reverse", [0.98, 0.7], crank=crank, output=noise) == {"crank", "output"}
     assert followed("crank_steady", [0.98], crank=crank) == {"crank"}
+
+
+def test_how_far_off_step_is_too_far():
+    crank = np.linspace(0, 60, 200)
+    wobble = np.radians(58) * np.sqrt(2) * np.sin(3 * crank)  # an arm in the way did this much, and the ratio was right
+    missed = 2 * np.pi * (np.arange(200) > 100)
+    poor = [0.3, 0.3]
+    assert followed("crank_steady", poor, crank=crank, output=2 * crank + wobble) == {"crank", "output"}
+    assert followed("crank_steady", poor, crank=crank, output=2 * crank + missed) == set()
+    assert followed("crank_steady", poor, crank=crank + missed, output=crank / 12) == set()  # only 7 degrees of the output
+    # Over a short clip that's few degrees whatever happens, so there it's the straight line that counts.
+    short = np.linspace(0, 2.2 * np.pi, 200)
+    assert followed("crank_steady", poor, crank=short, output=0.3 * short + 0.1 * np.sin(5 * short)) == set()
+    assert followed("crank_steady", poor, crank=short, output=0.3 * short + 0.03 * np.sin(5 * short)) == {"crank", "output"}
+
+
+def test_turning_in_step_counts_once_the_crank_has_gone_round():
+    turn = np.linspace(0, 2 * np.pi, 200)
+    for action in ("crank_steady", "reverse"):
+        assert followed(action, [0.3, 0.3], crank=0.9 * turn, output=1.8 * turn) == set()  # a fading light can do this
+        assert followed(action, [0.3, 0.3], crank=1.1 * turn, output=0.25 * turn) == {"crank", "output"}
+    assert followed("crank_steady", [0.99, 0.9], crank=0.9 * turn, output=1.8 * turn) == {"output"}  # too short for a ratio
+    assert followed("reverse", [0.98, 0.98], crank=0.9 * turn, output=1.8 * turn) == {"crank", "output"}
 
 
 def test_an_angle_that_hardly_changes_is_not_trusted():

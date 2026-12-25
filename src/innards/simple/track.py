@@ -8,8 +8,6 @@ moved to where the aligned strips agree best.
 
 from __future__ import annotations
 
-from itertools import combinations
-
 import cv2
 import numpy as np
 from scipy.optimize import minimize
@@ -24,8 +22,9 @@ LEAST_TURNS = 0.2  # a still part seems to turn a tenth of the way round if the 
 # Two parts turn in step when one angle is a straight line against the other: with at least this r squared, and never
 # further off, as a spread in either part's own degrees, than this. A tracker that misses a whole turn is off by about 90.
 # Over 60 small synthetic clips, right ratios had 0.997 and 58 degrees or better. Still parts had at most 0.96, and lost
-# turns at least 100 degrees.
-IN_STEP, OFF_STEP = 0.99, np.radians(75)
+# turns at least 100 degrees. A light that fades over still parts makes both seem to turn in step too, but by 0.82 turns
+# at most in about 30 fades, so it only counts once the crank has gone round this far.
+IN_STEP, OFF_STEP, GONE_ROUND = 0.99, np.radians(75), 1.0
 # Where parts needn't turn in step, one is followed when a single turning picture explains this share of what moves in its
 # ring. Still parts got at most 0.56. It is no proof: a sticker much like what's behind it got 0.4 with the right angle.
 FOLLOWED = 0.6
@@ -43,13 +42,19 @@ def track(clip: Clip) -> Evidence:
 def _followed(action: str, tracks: list[AngleTrack], agreement: list[float]) -> set[str]:
     """The parts whose angle can be believed. For the others it would be made of noise.
 
-    Noise doesn't turn in step with anything, so two parts that do were both followed, however poor the picture. While the
-    crank turns steadily gears keep them in step, so of the parts that aren't, at most the clearest is right.
+    Noise doesn't turn in step with anything, so a part that turns in step with the crank was followed, and so was the
+    crank, however poor the picture. While the crank turns steadily gears keep them in step, so of the parts that aren't,
+    at most the clearest is right.
     """
-    far = {t.part: (t, a) for t, a in zip(tracks, agreement) if t.turns >= LEAST_TURNS}
-    together = {name for a, b in combinations(far, 2) if _in_step(far[a][0], far[b][0]) for name in (a, b)}
+    steady = action in ("crank_steady", "crank_slow")
+    least = {"crank": GONE_ROUND} if steady else {}
+    far = {t.part: (t, a) for t, a in zip(tracks, agreement) if t.turns >= least.get(t.part, LEAST_TURNS)}
+    together = set()
+    if "crank" in far and far["crank"][0].turns >= GONE_ROUND:
+        together = {name for name, (t, _) in far.items() if name != "crank" and _in_step(far["crank"][0], t)}
+        together |= {"crank"} if together else set()
     clear = sorted((name for name in far if far[name][1] >= FOLLOWED), key=lambda name: far[name][1])
-    if action in ("crank_steady", "crank_slow"):
+    if steady:
         return together or set(clear[-1:])
     return together | set(clear)
 
