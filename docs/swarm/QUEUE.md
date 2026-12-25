@@ -8,7 +8,7 @@ Started at 4:25pm on December 24.
 
 - **The research check is finished.** 41 of 45 claims from sources held, and nothing breaks the design. The numbers that didn't hold are corrected in [RESEARCH.md](../RESEARCH.md).
 - **13 landed: clips and the viewer have limits.** Three reviews found seven ways to make a small file use a lot of memory, and all are fixed. The worst file we know of now costs about 100 MB. See it: `.venv\Scripts\python -m pytest tests/test_safety.py`.
-- **01 and 06 are paused until about 9:40pm,** when the 5-hour usage limit resets. It hit 97% at 6:51pm, with all five projects drawing on it. Their work so far is on `job/01-generator` and `job/06-odds`, not reviewed or merged. To pick them up by hand, open a session on the branch and give it the job file.
+- **01 and 06 are running again.** The 5-hour usage limit stopped them from 6:51pm to 9:43pm. Their work so far is on `job/01-generator` and `job/06-odds`, not reviewed or merged.
 - **How jobs run:** the app only lets me start sessions on a turn you begin, so they run as helpers inside the lead session, each in its own worktree.
 - **Why clip 2011 fooled the odds** (synthetic): the prior favours a single pair of gears by about 3,600 to 1 over a train whose second pair is 1:1, and that pair's tone is too faint to argue back. Job 06 starts from this. See it: `benchmarks/belief.py` on the branch `job/06-probabilities`.
 - **What failed:** a first test for hearing the hidden shaft's own rhythm looked good until I ran it on perfectly even gears, where it found the same thing. It only helped with teeth as uneven as our generator assumes, and nobody has measured that on a real machine. Job 04 has to include that control.
@@ -29,15 +29,15 @@ Started at 4:25pm on December 24.
 
 | Job | Where | Files it owns |
 |---|---|---|
-| 01 Generator, paused at 6:51pm | branch `job/01-generator` | `src/innards/generator/`, `tests/test_generator.py`, `benchmarks/generator.py` |
-| 06 Probabilities, paused at 6:51pm | branch `job/06-odds` | `src/innards/belief/`, `tests/test_belief.py`, `benchmarks/belief.py` |
+| 01 Generator, resumed 9:43pm | branch `job/01-generator` | `src/innards/generator/`, `tests/test_generator.py`, `benchmarks/generator.py` |
+| 06 Probabilities, resumed 9:43pm | branch `job/06-odds` | `src/innards/belief/`, `tests/test_belief.py`, `benchmarks/belief.py` |
 
 ## Next, in order
 
 | # | Job | Why it matters | Files | Done when | State |
 |---|---|---|---|---|---|
-| 1 | [01 Generator](01-generator.md) | Every score rests on these clips | `src/innards/generator/`, its test and benchmark | In the job file | **Paused for the usage limit** |
-| 2 | [06 Probabilities](06-probabilities.md) | Trust. Clip 2011 got 91% odds on a wrong answer | `src/innards/belief/`, its test and benchmark | In the job file | **Paused for the usage limit** |
+| 1 | [01 Generator](01-generator.md) | Every score rests on these clips | `src/innards/generator/`, its test and benchmark | In the job file | **Running** |
+| 2 | [06 Probabilities](06-probabilities.md) | Trust. Clip 2011 got 91% odds on a wrong answer | `src/innards/belief/`, its test and benchmark | In the job file | **Running** |
 | 3 | [04 Audio](04-audio.md) | Only the hidden shaft's own rhythm breaks most ties | `src/innards/audio/`, its test and benchmark | In the job file | Ready |
 | 4 | [02 Sound](02-sound.md) | Kind synthetic sound would make every score meaningless | `src/innards/acoustics/`, its test and benchmark | In the job file | Ready |
 | 5 | [03 Video](03-video.md) | Real clips are tilted and shaky. Also most of the running time | `src/innards/video/`, its test and benchmark | In the job file | Ready |
