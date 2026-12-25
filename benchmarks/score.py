@@ -28,7 +28,8 @@ from innards.clip import Clip
 from innards.evidence import Evidence
 from innards.heavy import heavy_job
 from innards.mechanism import Mechanism
-from innards.pipeline import infer, observe
+from innards.inference import infer
+from innards.measure import observe
 from innards.simple.generate import one_mesh, two_mesh
 from innards.shot import Recording, Shot
 from innards.version import check_unedited, code_of

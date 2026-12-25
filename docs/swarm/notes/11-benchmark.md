@@ -3,7 +3,7 @@
 Written before the job by a helper that only read. Treat it as a starting point: change what turns out wrong, and say so in your results.
 
 **Decisions from the lead**
-- **Done by the lead:** `random_case` takes `action` and `take`. `observe` and `infer` are in `inference.py`, so a change to what a run writes doesn't make evidence old. The answer is now the likeliest group, in `Posterior.best`, in the report and in `score.py`.
+- **Done by the lead:** `random_case` takes `action` and `take`. `observe` is in `measure.py` and `infer` in `inference.py`, so a change to what a run writes, or to how the odds are kept, doesn't make evidence old. The answer is now the likeliest group, in `Posterior.best`, in the report and in `score.py`.
 - **The target needs its own run.** It's about 200 clips like today's, and the default run has only 40 of those. Add a way to ask for 200 machines at level 0 alone, and say on the page which run the target was checked with.
 - **The 95% target is met at 190 of 200 or more,** as Warren wrote it. Print the interval beside it, and that a true 95% only gets there 58% of the time.
 - **"None of these":** in the top group, always a miss, as section 3 says. For the odds, it's a claim like any other, and right when the true machine isn't in the space that was searched. Print how many of the claims near 90% were of this kind.

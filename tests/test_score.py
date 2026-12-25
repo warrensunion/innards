@@ -12,6 +12,8 @@ import innards
 import score
 from innards import version
 from innards.evidence import Evidence
+from innards.inference import infer
+from innards.measure import observe
 from innards.posterior import Hypothesis, Posterior
 from innards.simple.generate import one_mesh
 from innards.version import CodeChanged, code_of
@@ -78,10 +80,14 @@ def test_code_edited_while_the_program_runs_is_refused(package, monkeypatch):
 
 def test_the_list_of_stages_is_not_followed():
     """It imports every stage, so following it would refilm every clip whenever any stage changes."""
-    from innards.pipeline import observe
-
     assert "innards.simple.weigh" not in version.modules_of(observe, score.stages.track)
-    assert {"innards.pipeline", "innards.simple.track"} <= version.modules_of(observe, score.stages.track).keys()
+    assert {"innards.measure", "innards.simple.track"} <= version.modules_of(observe, score.stages.track).keys()
+
+
+def test_what_a_run_writes_can_change_without_measuring_every_clip_again():
+    """Nor may a change to how the odds are kept, except that the simple dynamics share a file with a stage that uses them."""
+    assert not {"innards.pipeline", "innards.inference", "innards.posterior"} & version.modules_of(observe, score.stages.track, score.stages.listen).keys()
+    assert "innards.pipeline" not in version.modules_of(observe, infer, *(f for f in vars(score.stages).values() if callable(f)))
 
 
 def test_line_endings_do_not_count_as_a_change(package):

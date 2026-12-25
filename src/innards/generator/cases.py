@@ -20,13 +20,19 @@ BIKE_MODULE = 0.0127 / np.pi  # a bicycle chain has a link every half inch
 ACTIONS = {"crank_steady": 0.45, "crank_slow": 0.15, "reverse": 0.12, "coast": 0.12, "hold_output": 0.08, "hang_weight": 0.08}
 
 
-def random_case(seed: int, level: int) -> tuple[Mechanism, Shot, Camera, Recording]:
-    """The machine depends only on the seed and level, so `replace(shot, action=...)` films the same one again."""
+def random_case(seed: int, level: int, action: str | None = None, take: int = 0) -> tuple[Mechanism, Shot, Camera, Recording]:
+    """The machine depends only on the seed and level, so another `take` films the same one again, in another way.
+
+    Each take picks its own action unless it's given one.
+    """
     if level not in (1, 2, 3, 4, 5):
         raise ValueError(f"there is no level {level}; choose 1 to 5")
-    machine, filming = (np.random.default_rng(s) for s in np.random.SeedSequence([seed, level]).spawn(2))
+    if take < 0:
+        raise ValueError(f"take can't be {take}; the first one is 0")
+    streams = np.random.SeedSequence([seed, level]).spawn(2 + take)
+    machine, filming = np.random.default_rng(streams[0]), np.random.default_rng(streams[1 + take])
     m = _machine(machine, level)
-    shot = _shot(filming, m)
+    shot = _shot(filming, m, action)
     return m, shot, _camera(filming, m, level, shot.seconds), _recording(filming, level)
 
 
@@ -175,9 +181,10 @@ def _linked(rng, level: int) -> tuple[tuple[Coupling, ...], float]:
     return (*front, link), _module(rng)
 
 
-def _shot(rng, m: Mechanism) -> Shot:
+def _shot(rng, m: Mechanism, action: str | None = None) -> Shot:
     ratio = abs(rates(m)["output"]) if not isinstance(m.couplings[-1], Linkage) else 1.0
-    action = str(rng.choice(list(ACTIONS), p=list(ACTIONS.values())))
+    drawn = str(rng.choice(list(ACTIONS), p=list(ACTIONS.values())))  # always, so that the rest comes out the same
+    action = action or drawn
     speed, seconds = {
         "crank_steady": (rng.uniform(0.8, 1.8), rng.uniform(8, 14)),
         "crank_slow": (rng.uniform(0.25, 0.6), rng.uniform(12, 18)),
