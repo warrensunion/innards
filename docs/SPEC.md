@@ -52,7 +52,7 @@ clip.json              ClipInfo: object, action, visible parts, slow motion, fit
 truth.json             synthetic only: mechanism, true angles, how it was filmed
 ```
 
-- `parts` gives each visible part's rough centre and radius in the first frame. A person clicks these for real clips. Expect them to be off by up to 10% of the radius. For a part on a shaft that leaves through the side of the case, it's the end that faces the camera.
+- `parts` gives each visible part's rough centre and radius in the first frame. A person clicks these for real clips. Expect them to be off by up to 10% of the radius. For a part on a shaft that leaves through the side of the case, it's the end that faces the camera, or the middle when no end does.
 - `readout_s` is the rolling shutter, or None when nobody knows it. 0 means there is none.
 - `slow_motion` and `slow_audio` are how much the picture and the sound were stretched when stored. Phones differ, and a wrong value scales every frequency, so a loader must never guess them silently.
 - `media.py` opens every media file, with limits on size, length and what it may contain. Never open one with `av` directly. A problem with a clip is a `ClipError` whose message says what to do.
