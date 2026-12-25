@@ -41,5 +41,10 @@ Start from the branch `job/06-odds` and its [results](results/06-probabilities.m
   - All 18 of its single-pair answers turn the output the same way as the crank, so they need a ring gear or an idler. `score.py` never makes either. Don't fix this by dropping them, because real machines have them. A tone that nothing explains should cost a single pair more than it does.
 - Watch pairs of equal gears, the second round's weak spot.
 - Take job 04's evidence if it has landed.
+- **Use the hidden wheel's rhythm to choose within a tie,** once job 04 is in and its unseen clips show those odds can be trusted. `Evidence.rhythms` gives, for each visible wheel, log odds for every tooth count of the hidden wheel it meets.
+  - For each hidden shaft, add up its wheels **and all clips of the machine,** then call `innards.audio.together` once on the sum. Wheels too even to hear are one fact about the machine. Counted once per clip, silence alone breaks ties: with one pair that can't be ruled out and three that can, five silent clips would say 137 to 1, against 1.1 to 1 when it's counted once (worked out by hand, no clips). Test exactly that case.
+  - It must only move odds between trains with the same ratio and tones. The rhythm was measured after picking those tones, so it says nothing about whether they're right. Scale each group so its total stays what it was, and test that.
+  - A train in the group whose wheels weren't measured gets the group's average, not 0 and not the best.
+  - Then trains in one group no longer have equal odds. Say what the answer shows, and keep the score for "in the top group" the way it's counted now.
 - Check whether the sound of a coasting clip or a falling weight should count as much as steady cranking. On 32 made-up machines (synthetic) a coasting clip raised the true train 4 times and lowered it 3, and the mean log score fell from -1.97 to -2.24. That's too few to decide on. The sound of a rocking clip is already left out, for a clearer reason: only its first stroke was heard.
 - Report once, on seeds 60100 to 60999.

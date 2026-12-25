@@ -13,7 +13,7 @@ Written before the job by a helper that only read. Treat it as a starting point:
 
 Lines are `main` at `c296847`. Every number is synthetic or calculated. "Toy" is my model with made-up noise.
 
-**No clip can break a tie today:** `simple/weigh.py:28` scores trains with equal tones alike. `Evidence` needs a `rhythms` field for job 04's hidden-wheel odds, and `weigh` has to use it.
+**No clip can break a tie today:** `simple/weigh.py:28` scores trains with equal tones alike. `Evidence` needs a `rhythms` field for job 04's hidden-wheel odds, and `weigh` has to use it. Several clips must not each count a silent hidden shaft: see [job 06](../06-probabilities.md).
 
 ## 1. Menu
 
