@@ -6,7 +6,7 @@ Written before the job by a helper that only read. Treat it as a starting point:
 - **Start after jobs 03, 04 and 05 are in service,** and only once the odds use the hidden wheel's rhythm (`rhythms`). Until then no clip can break a tie, and that's most of what this job is for.
 - **Don't expect to beat the expert order.** In section 6's toy, advice took 4.21 clips and the expert's fixed order 4.34, against 5.17 at random (synthetic, made-up noise). If the real comparison comes out the same, say so plainly. A good fixed order that everybody can remember is a useful result too.
 - **Report both** clips and minutes to reach 90%. The brief asks for clips, and the score is per minute, so a long clip can win one and lose the other.
-- **Stopping:** `advise` returns a `Plan(list)`, defined in your folder, with `finish` (`"identified"`, `"tie"`, `"patience"` or None) and `sentence`. The lead writes both to `view.json` and prints the sentence after a run.
+- **Stopping:** `advise` returns a `Plan(list)`, defined in your folder, with `finish` (`"identified"`, `"tie"`, `"patience"` or None) and `sentence`. The lead writes them to `view.json`, the sentence as `why`, and prints it after a run.
 - **The lead adds** `rhythms` to `Evidence` when job 04 lands, and `view` (usual, closer, side) to `Shot` and `ClipInfo` when you start.
 - **The bar for "identified"** comes from the odds in service when you start, not from the 0.95 in section 4. Job 06's third round may change it.
 - **Done on `main`:** a rocking clip's sound no longer counts towards the teeth, and the simple advice no longer asks for slow clips to break ties.

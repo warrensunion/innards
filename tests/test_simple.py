@@ -141,12 +141,15 @@ def test_advice_promises_nothing_for_a_tie_that_no_clip_can_break_yet():
     tie = [Hypothesis(two_mesh(48 // k, 16 // k, 36, 12), 0.4 / k, 0) for k in (1, 2)]
     seen = [Evidence("clip", "crank_steady")]
     tied = advise(Posterior(tuple(tie), 0.4), seen)
-    assert [a.gain_bits for a in tied] == [0, 0, 0, 0]
-    assert [a.shot.action for a in tied[:2]] == ["reverse", "coast"]  # which at least help the twin
+    assert [(a.shot.action, a.gain_bits) for a in tied] == [("reverse", 0), ("coast", 0)]  # which measure play and friction
+    filmed = [*seen, Evidence("rock", "reverse"), Evidence("spin", "coast")]
+    assert advise(Posterior(tuple(tie), 0.4), filmed) == []
+    assert [a.shot.action for a in advise(Posterior((), 1.0), filmed)] == ["crank_steady"]  # nothing fits, so start again
     apart = Posterior((*tie, Hypothesis(one_mesh(20, 60), 0.3, 1)), 0.1)
     steady, slow, *others = advise(apart, seen)
     assert (steady.shot.action, slow.shot.action) == ("crank_steady", "crank_slow")
     assert steady.gain_bits > slow.gain_bits > 0 == max(a.gain_bits for a in others)
+    assert [a.shot.action for a in advise(apart, filmed)] == ["crank_steady", "crank_slow"]
 
 
 def test_a_rocking_clip_says_nothing_about_teeth():
