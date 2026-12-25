@@ -41,4 +41,5 @@ Start from the branch `job/06-odds` and its [results](results/06-probabilities.m
   - All 18 of its single-pair answers turn the output the same way as the crank, so they need a ring gear or an idler. `score.py` never makes either. Don't fix this by dropping them, because real machines have them. A tone that nothing explains should cost a single pair more than it does.
 - Watch pairs of equal gears, the second round's weak spot.
 - Take job 04's evidence if it has landed.
+- Check whether the sound of a coasting clip or a falling weight should count as much as steady cranking. On 32 made-up machines (synthetic) a coasting clip raised the true train 4 times and lowered it 3, and the mean log score fell from -1.97 to -2.24. That's too few to decide on. The sound of a rocking clip is already left out, for a clearer reason: only its first stroke was heard.
 - Report once, on seeds 60100 to 60999.

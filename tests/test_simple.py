@@ -1,6 +1,7 @@
 """The simple stages on made-up inputs: no video, so these run in seconds. test_pipeline.py covers the real thing."""
 
 from dataclasses import replace
+from types import SimpleNamespace
 
 import mujoco
 import numpy as np
@@ -11,9 +12,11 @@ from innards.evidence import AngleTrack, Evidence, OrderSpectrum
 from innards.mechanism import Mechanism, Mesh, Shaft
 from innards.media import ClipError
 from innards.inference import infer
+from innards.posterior import Hypothesis, Posterior
 from innards.simple.advise import advise
 from innards.simple.dynamics import measure_dynamics
 from innards.simple.generate import one_mesh, simulate, two_mesh
+from innards.simple.listen import listen
 from innards.simple.mjcf import to_mjcf
 from innards.simple.search import combined_ratio, measure_ratio
 from innards.simple.twin import build
@@ -132,10 +135,30 @@ def test_play_and_friction_are_measured():
     assert e.coast_coulomb.value == pytest.approx(2.0, rel=0.15)
 
 
-def test_advice_asks_for_the_hidden_shaft_when_only_a_tie_is_left():
-    e = steady(two_mesh(48, 16, 36, 12))
-    first = advise(infer([e]), [e])[0]
-    assert first.shot.action == "crank_slow" and first.gain_bits > 0
+def test_advice_promises_nothing_for_a_tie_that_no_clip_can_break_yet():
+    """weigh gives trains with the same tones the same odds whatever is filmed. Their one difference is the hidden wheel's
+    own rhythm, and it doesn't use that."""
+    tie = [Hypothesis(two_mesh(48 // k, 16 // k, 36, 12), 0.4 / k, 0) for k in (1, 2)]
+    seen = [Evidence("clip", "crank_steady")]
+    tied = advise(Posterior(tuple(tie), 0.4), seen)
+    assert [(a.shot.action, a.gain_bits) for a in tied] == [("reverse", 0), ("coast", 0)]  # which measure play and friction
+    filmed = [*seen, Evidence("rock", "reverse"), Evidence("spin", "coast")]
+    assert advise(Posterior(tuple(tie), 0.4), filmed) == []
+    assert [a.shot.action for a in advise(Posterior((), 1.0), filmed)] == ["crank_steady"]  # nothing fits, so start again
+    apart = Posterior((*tie, Hypothesis(one_mesh(20, 60), 0.3, 1)), 0.1)
+    steady, slow, *others = advise(apart, seen)
+    assert (steady.shot.action, slow.shot.action) == ("crank_steady", "crank_slow")
+    assert steady.gain_bits > slow.gain_bits > 0 == max(a.gain_bits for a in others)
+    assert [a.shot.action for a in advise(apart, filmed)] == ["crank_steady", "crank_slow"]
+
+
+def test_a_rocking_clip_says_nothing_about_teeth():
+    """The gears stop, take up their play and turn back, so its tones don't join up. A few strokes would still have
+    counted as much as a long clip, and could pull the odds away from the true gears."""
+    t = np.linspace(0, 10, 600)
+    seen = Evidence("rock", "reverse", (AngleTrack("crank", t, 20 * np.sin(t), np.full(600, 0.01)),))
+    silent = SimpleNamespace(sound=lambda: pytest.fail("the sound of a rocking clip was used"))
+    assert listen(silent, seen) == seen
 
 
 def test_twin_file_says_what_is_assumed(tmp_path):
