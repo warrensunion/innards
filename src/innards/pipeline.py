@@ -34,5 +34,13 @@ def run(clips: list[Clip], out: Path) -> Posterior:
         e.save(out / f"evidence-{e.clip}.json")
     posterior = stages.fit_dynamics(infer(evidence), evidence)
     posterior.save(out / "posterior.json")
+    if not posterior.hypotheses:
+        for old in ("twin.json", "twin.xml"):  # from an earlier run, and not of this machine
+            (out / old).unlink(missing_ok=True)
+        raise ClipError(
+            "None of the gear trains innards knows fits what it saw and heard. Check that clip.json has the crank and the "
+            "output where they are in the first frame, and that nothing hides them for long. If that's all right, the "
+            f"machine may hold something it can't work out yet. What it measured is in {out}."
+        )
     stages.build(posterior, out, clips[0].info.object)
     return posterior

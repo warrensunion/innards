@@ -2,18 +2,25 @@
 
     python benchmarks/score.py --clips 20 --seed 1000
 
-Clips and results are kept in data/bench/, so a rerun only does what is missing. --fresh scores again from the media.
+Clips and evidence are kept in data/bench/, in a folder named after the code that made them, so a rerun only does what
+is missing and a changed generator, tracker or listener never gets old files. --fresh measures again from the media.
 All numbers are synthetic. Tune on seeds below 1000 and report on seeds from 1000 up.
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
+import inspect
 import json
 import math
+import os
+import shutil
+import time
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
+import innards  # noqa: F401  first, because it notes when the program started
 import numpy as np
 
 from innards import stages
@@ -24,6 +31,7 @@ from innards.mechanism import Mechanism
 from innards.pipeline import infer, observe
 from innards.simple.generate import one_mesh, two_mesh
 from innards.shot import Recording, Shot
+from innards.version import check_unedited, code_of
 
 ROUND = [np.array(p) for p in ((1, 1), (2, 1), (3, 1), (4, 1), (5, 1), (3, 2), (5, 2), (4, 3), (5, 3))]
 BENCH = Path(__file__).resolve().parents[1] / "data" / "bench"
@@ -54,26 +62,54 @@ def shares_factor(m: Mechanism) -> bool:
     return any(math.gcd(c.teeth_a, c.teeth_b) > 1 for c in m.couplings)
 
 
-def film(seed: int) -> Path:
-    folder = BENCH / f"{seed:05d}"
-    if not (folder / "truth.json").exists():
+def film(seed: int, make_clip=None) -> Path:
+    """The folder of this seed's clip, filmed now unless the same code already has."""
+    make_clip = make_clip or stages.make_clip
+    check_unedited(Path(__file__))
+    recipe = repr(ROUND) + inspect.getsource(random_mechanism) + inspect.getsource(film)
+    recipe = hashlib.sha256(recipe.encode()).hexdigest()[:4]
+    folder = BENCH / f"{code_of(make_clip, stages.synthesize, one_mesh, two_mesh)}-{recipe}" / f"{seed:05d}"
+    if not folder.exists():
         rng = np.random.default_rng(seed)
         m = random_mechanism(rng)
         crank_hz = min(1.5, 7 / abs(m.speeds()["output"]))
         noise = Recording(noise_db=float(rng.uniform(-25, 0)), echo_s=float(rng.uniform(0.1, 0.6)))
-        stages.make_clip(m, folder, shot=Shot(crank_hz=crank_hz), recording=noise, seed=seed)
+        half = folder.with_name(f"{folder.name}-{os.getpid()}.part")
+        shutil.rmtree(half, ignore_errors=True)
+        make_clip(m, half, shot=Shot(crank_hz=crank_hz), recording=noise, seed=seed, name=folder.name)
+        _put(half, folder)
     return folder
+
+
+def _put(half: Path, whole: Path) -> None:
+    """Move a finished clip or file into place in one step, so whatever is there is always whole."""
+    for wait in (0.1, 0.5, 2, None):
+        try:
+            return os.replace(half, whole)
+        except OSError:  # another program has it open, or finished the same clip first
+            if whole.is_dir():
+                return shutil.rmtree(half, ignore_errors=True)
+            if wait is None:
+                raise
+            time.sleep(wait)
+
+
+def measured(folder: Path, fresh: bool = False) -> Evidence:
+    """What the video and audio stages see in a clip, measured now unless the same code already has."""
+    saved = folder / f"evidence-{code_of(observe, stages.track, stages.listen, stages.measure_dynamics)}.json"
+    if fresh or not saved.exists():
+        half = saved.with_suffix(f".{os.getpid()}.part")
+        observe(Clip.open(folder)).save(half)
+        _put(half, saved)
+    return Evidence.load(saved)
 
 
 def score(job: tuple[int, bool]) -> dict:
     seed, fresh = job
     folder = film(seed)
-    saved = folder / "evidence.json"
-    if fresh or not saved.exists():
-        observe(Clip.open(folder)).save(saved)
     truth = json.loads((folder / "truth.json").read_text(encoding="utf-8"))
     true = Mechanism.from_json(truth["mechanism"])
-    posterior = infer([Evidence.load(saved)])
+    posterior = infer([measured(folder, fresh)])
     teeth = lambda m: tuple((c.teeth_a, c.teeth_b, c.kind) for c in m.couplings)
     match = [h for h in posterior.hypotheses if teeth(h.mechanism) == teeth(true)]
     best = posterior.group_probability(posterior.best.group) if posterior.hypotheses else 0.0
@@ -96,7 +132,7 @@ def main() -> None:
     parser.add_argument("--clips", type=int, default=20)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--workers", type=int, default=2)
-    parser.add_argument("--fresh", action="store_true", help="run video and audio again on clips already made")
+    parser.add_argument("--fresh", action="store_true", help="run video and audio again on clips already measured")
     args = parser.parse_args()
     jobs = [(s, args.fresh) for s in range(args.seed, args.seed + args.clips)]
     with heavy_job(), ProcessPoolExecutor(args.workers) as pool:

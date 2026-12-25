@@ -14,12 +14,14 @@ import numpy as np
 
 GROUND = "ground"
 
-MeshKind = Literal["external", "internal", "crown", "worm", "chain", "belt", "friction"]
+MeshKind = Literal["external", "internal", "crown", "crown_reversed", "worm", "chain", "belt", "friction"]
 LinkageKind = Literal["crank_slider", "four_bar"]
 
 # Direction of shaft b relative to shaft a. For crown and worm meshes the shafts aren't parallel, so the sign is a
-# convention: positive a (seen from the front) turns b positive about its own axis.
-_SIGN = {"external": -1, "internal": 1, "crown": 1, "worm": 1, "chain": 1, "belt": 1, "friction": -1}
+# convention: positive a (seen from the front) turns b positive about its own axis. A shaft lying between two crown wheels
+# turns them the same way if they touch it from opposite sides, which is two "crown" meshes. If both are on one side they
+# turn opposite ways, and the second is "crown_reversed".
+_SIGN = {"external": -1, "internal": 1, "crown": 1, "crown_reversed": -1, "worm": 1, "chain": 1, "belt": 1, "friction": -1}
 
 
 @dataclass(frozen=True)

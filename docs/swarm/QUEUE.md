@@ -7,14 +7,18 @@ Kept by the lead session. At most two jobs run at once. A job starts only with 4
 Started at 4:25pm on December 24.
 
 - **The research check is finished.** 41 of 45 claims from sources held, and nothing breaks the design. The numbers that didn't hold are corrected in [RESEARCH.md](../RESEARCH.md).
-- **13 is open again.** Limits on clips and the viewer landed, and then a second review got past the header check in four ways. A 100 KB file could still use over 350 MB. The fix is on `job/13-header` and another agent is attacking it now. Until it lands, only open clips you filmed yourself.
-- **The ten swarm jobs haven't started,** because the CPU is pinned by the other projects. Since 4:32pm a check every half minute has found one gap, at 5:37pm, and it closed within 40 seconds. All 17 briefs are written.
+- **13 landed: clips and the viewer have limits.** Three reviews found seven ways to make a small file use a lot of memory, and all are fixed. The worst file we know of now costs about 100 MB. See it: `.venv\Scripts\python -m pytest tests/test_safety.py`.
+- **01 is written and was reviewed. It isn't merged.** The review found crown gears turning the wrong way, friction stated wrongly for clutches, and two ways the clips gave the answer away. It's fixing those now.
+- **06 is still building.** Both jobs lost 6:51pm to 9:43pm to the usage limit.
+- **`innards run` no longer crashes when no gear train fits.** It says what to check.
+- **The benchmark can't score old clips as new ones any more.** Every clip and measurement is stored under a fingerprint of the code that made it. The 187 MB of older clips in `data/bench/` aren't used now, and you can delete them.
+- **How jobs run:** the app only lets me start sessions on a turn you begin, so they run as helpers inside the lead session, each in its own worktree.
 - **Why clip 2011 fooled the odds** (synthetic): the prior favours a single pair of gears by about 3,600 to 1 over a train whose second pair is 1:1, and that pair's tone is too faint to argue back. Job 06 starts from this. See it: `benchmarks/belief.py` on the branch `job/06-probabilities`.
 - **What failed:** a first test for hearing the hidden shaft's own rhythm looked good until I ran it on perfectly even gears, where it found the same thing. It only helped with teeth as uneven as our generator assumes, and nobody has measured that on a real machine. Job 04 has to include that control.
 
 ## Waiting on Warren
 
-- **May I start one job while the CPU is busy?** With five projects running, the "CPU not pinned" rule may block this swarm all night. My suggestion: allow one job at a time here when 4 GB is free, whatever the CPU is doing. It would run slowly and slow the others a little. Until you say so, I'm keeping to the rule.
+- **May I start jobs while the CPU is busy?** With five projects running, the "CPU not pinned" rule can hold a job up for an hour or more. My suggestion: go by memory alone, 4 GB free, still at most two jobs. Everything would run slower. Until you say so, I'm keeping to the rule.
 - **Which phone do you have?** Its camera app may filter out the tones this depends on.
 - **Film one machine when you can.** [FILMING.md](../FILMING.md) says how, and takes about 20 minutes. A bike first, then something with hidden gears. Not an egg beater: no single camera angle shows both ends.
 
@@ -28,14 +32,15 @@ Started at 4:25pm on December 24.
 
 | Job | Where | Files it owns |
 |---|---|---|
-| None yet | | |
+| 01 Generator, resumed 9:43pm | branch `job/01-generator` | `src/innards/generator/`, `tests/test_generator.py`, `benchmarks/generator.py` |
+| 06 Probabilities, resumed 9:43pm | branch `job/06-odds` | `src/innards/belief/`, `tests/test_belief.py`, `benchmarks/belief.py` |
 
 ## Next, in order
 
 | # | Job | Why it matters | Files | Done when | State |
 |---|---|---|---|---|---|
-| 1 | [01 Generator](01-generator.md) | Every score rests on these clips | `src/innards/generator/`, its test and benchmark | In the job file | Ready |
-| 2 | [06 Probabilities](06-probabilities.md) | Trust. Clip 2011 got 91% odds on a wrong answer | `src/innards/belief/`, its test and benchmark | In the job file | Started by the lead on `job/06-probabilities`: the cause of the 91% miss is found, the new odds aren't written |
+| 1 | [01 Generator](01-generator.md) | Every score rests on these clips | `src/innards/generator/`, its test and benchmark | In the job file | **Running** |
+| 2 | [06 Probabilities](06-probabilities.md) | Trust. Clip 2011 got 91% odds on a wrong answer | `src/innards/belief/`, its test and benchmark | In the job file | **Running** |
 | 3 | [04 Audio](04-audio.md) | Only the hidden shaft's own rhythm breaks most ties | `src/innards/audio/`, its test and benchmark | In the job file | Ready |
 | 4 | [02 Sound](02-sound.md) | Kind synthetic sound would make every score meaningless | `src/innards/acoustics/`, its test and benchmark | In the job file | Ready |
 | 5 | [03 Video](03-video.md) | Real clips are tilted and shaky. Also most of the running time | `src/innards/video/`, its test and benchmark | In the job file | Ready |
@@ -46,7 +51,7 @@ Started at 4:25pm on December 24.
 | 10 | [10 Red team](10-red-team.md), then fix what it finds | Finds what would embarrass the write-up | `tests/test_attacks.py`, `benchmarks/attacks.py` | Every real problem has a failing test, then a passing one | After 1 to 9 |
 | 11 | [11 Benchmark](11-benchmark.md) (milestone 2) | One command that says how good this is | `benchmarks/score.py`, its test, `docs/BENCHMARK.md` | Hundreds of machines over five levels, one command, and a block of seeds nobody has tuned on | Brief ready, after 1 |
 | 12 | [12 Speed](12-speed.md) | Half of today's time per clip | `src/innards/pipeline.py`, `src/innards/cache.py`, `benchmarks/speed.py` | CPU time per clip halved, and `--compare` finds the answers identical | Brief ready, baseline measured. After 03, which may replace the slow part |
-| 13 | [13 Safety](13-safety.md) | A phone clip is an untrusted file | `src/innards/media.py`, `mp4.py`, `clip.py`, `cli.py`, `tests/test_safety.py` | Limits, each with a test that attacks it | Mostly landed. The stricter header check is in review on `job/13-header` |
+| 13 | ~~[13 Safety](13-safety.md)~~ | A phone clip is an untrusted file | `src/innards/media.py`, `mp4.py`, `clip.py`, `cli.py`, `tests/test_safety.py` | Limits, each with a test that attacks it | **Done**, [results](results/13-safety.md) |
 | 14 | [14 Real clips](14-real-clips.md) | Nothing has met a real machine yet | `src/innards/intake.py`, its test, `docs/FILMING.md` | A drop folder, phone formats, changing frame rates, clear errors, and a one-page filming guide for a bike and a hand-cranked gearbox | Brief ready, after 13 |
 | 15 | [15 Belts](15-belts.md) | No tone to count, and easy to mistake for gears | `benchmarks/belts.py`, its test, and the stages, for belts only | In the job file | Brief ready, after 11 |
 | 16 | [16 Planetary sets](16-planetary.md) | The strongest tone gives the wrong count for 72% of them (our calculation) | `benchmarks/planetary.py`, its test, and the stages, for these only | In the job file | Brief ready, after 15 |

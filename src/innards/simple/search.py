@@ -11,6 +11,7 @@ from itertools import product
 import numpy as np
 
 from ..evidence import AngleTrack, Evidence
+from ..media import ClipError
 from ..mechanism import Mechanism, Mesh, Shaft
 from ..posterior import Candidate
 
@@ -30,7 +31,10 @@ def combined_ratio(evidence: list[Evidence]) -> tuple[float, float]:
     """Output turns per crank turn from every clip that turned one way, and its standard error."""
     clips = [e for e in evidence if e.action in ("crank_steady", "crank_slow")]
     if not clips:
-        raise ValueError("no clip shows the crank and the output turning steadily")
+        raise ClipError(
+            "None of these clips shows the crank turning one way at a steady speed, and at least one has to. Film one, and "
+            'put "action": "crank_steady" in its clip.json.'
+        )
     return _combine([measure_ratio(e.track("crank"), e.track("output")) for e in clips])
 
 
