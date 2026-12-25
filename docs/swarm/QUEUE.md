@@ -7,13 +7,14 @@ Kept by the lead session. At most two jobs run at once. A job starts only with 4
 Started at 4:25pm on December 24.
 
 - **The research check is finished.** 41 of 45 claims from sources held, and nothing breaks the design. The numbers that didn't hold are corrected in [RESEARCH.md](../RESEARCH.md).
-- **13 landed: a clip can no longer harm the computer.** Its review found a 3 KB file that used over 1 GB of memory, now fixed. See it: `.venv\Scripts\python -m pytest tests/test_safety.py`. I did it out of order because it needed little CPU, while the other projects had the CPU at 100%.
-- **The ten swarm jobs haven't started.** Your rules say not to start one while the CPU is pinned, and it has been at almost every check since 4:32pm. All 17 briefs are written.
+- **13 is open again.** Limits on clips and the viewer landed, and then a second review got past the header check in four ways. A 100 KB file could still use over 350 MB. The fix is on `job/13-header` and another agent is attacking it now. Until it lands, only open clips you filmed yourself.
+- **The ten swarm jobs haven't started,** because the CPU is pinned by the other projects. Since 4:32pm a check every half minute has found one gap, at 5:37pm, and it closed within 40 seconds. All 17 briefs are written.
 - **Why clip 2011 fooled the odds** (synthetic): the prior favours a single pair of gears by about 3,600 to 1 over a train whose second pair is 1:1, and that pair's tone is too faint to argue back. Job 06 starts from this. See it: `benchmarks/belief.py` on the branch `job/06-probabilities`.
 - **What failed:** a first test for hearing the hidden shaft's own rhythm looked good until I ran it on perfectly even gears, where it found the same thing. It only helped with teeth as uneven as our generator assumes, and nobody has measured that on a real machine. Job 04 has to include that control.
 
 ## Waiting on Warren
 
+- **May I start one job while the CPU is busy?** With five projects running, the "CPU not pinned" rule may block this swarm all night. My suggestion: allow one job at a time here when 4 GB is free, whatever the CPU is doing. It would run slowly and slow the others a little. Until you say so, I'm keeping to the rule.
 - **Which phone do you have?** Its camera app may filter out the tones this depends on.
 - **Film one machine when you can.** [FILMING.md](../FILMING.md) says how, and takes about 20 minutes. A bike first, then something with hidden gears. Not an egg beater: no single camera angle shows both ends.
 
@@ -45,7 +46,7 @@ Started at 4:25pm on December 24.
 | 10 | [10 Red team](10-red-team.md), then fix what it finds | Finds what would embarrass the write-up | `tests/test_attacks.py`, `benchmarks/attacks.py` | Every real problem has a failing test, then a passing one | After 1 to 9 |
 | 11 | [11 Benchmark](11-benchmark.md) (milestone 2) | One command that says how good this is | `benchmarks/score.py`, its test, `docs/BENCHMARK.md` | Hundreds of machines over five levels, one command, and a block of seeds nobody has tuned on | Brief ready, after 1 |
 | 12 | [12 Speed](12-speed.md) | Half of today's time per clip | `src/innards/pipeline.py`, `src/innards/cache.py`, `benchmarks/speed.py` | CPU time per clip halved, and `--compare` finds the answers identical | Brief ready, baseline measured. After 03, which may replace the slow part |
-| 13 | ~~[13 Safety](13-safety.md)~~ | A phone clip is an untrusted file | `src/innards/media.py`, `clip.py`, `cli.py`, `tests/test_safety.py` | Limits, each with a test that attacks it | **Done**, [results](results/13-safety.md) |
+| 13 | [13 Safety](13-safety.md) | A phone clip is an untrusted file | `src/innards/media.py`, `mp4.py`, `clip.py`, `cli.py`, `tests/test_safety.py` | Limits, each with a test that attacks it | Mostly landed. The stricter header check is in review on `job/13-header` |
 | 14 | [14 Real clips](14-real-clips.md) | Nothing has met a real machine yet | `src/innards/intake.py`, its test, `docs/FILMING.md` | A drop folder, phone formats, changing frame rates, clear errors, and a one-page filming guide for a bike and a hand-cranked gearbox | Brief ready, after 13 |
 | 15 | [15 Belts](15-belts.md) | No tone to count, and easy to mistake for gears | `benchmarks/belts.py`, its test, and the stages, for belts only | In the job file | Brief ready, after 11 |
 | 16 | [16 Planetary sets](16-planetary.md) | The strongest tone gives the wrong count for 72% of them (our calculation) | `benchmarks/planetary.py`, its test, and the stages, for these only | In the job file | Brief ready, after 15 |
