@@ -14,7 +14,7 @@ Up to ten sessions build this project at once, each in its own worktree. These r
 
 **Machine**
 - 6 cores, 16 GB of memory, no NVIDIA card, and several other projects running at the same time. Use at most 2 worker processes and 1.5 GB of memory between them.
-- Wrap anything that keeps the machine busy for more than two minutes in `with heavy_job():` from `innards.heavy`. Only one such job runs at a time across all projects, so you may wait. Run it in the background.
+- Wrap anything that keeps the machine busy for more than two minutes in `with heavy_job():` from `innards.heavy`. Only one such job runs at a time across all projects, so you may wait. Run it in the background. Splitting a long run into short pieces doesn't get around this: add the pieces up, and if they pass two minutes, take the lock for each.
 - Python is `C:\Users\warre\Projects\innards\.venv\Scripts\python`, shared by everyone, so install nothing. Set `PYTHONPATH=src` when you run a script, or you'll import the main checkout's code and not yours. pytest does this by itself.
 - Spend nothing, create no accounts and upload nothing. Don't download models or datasets. Reading public pages is fine.
 

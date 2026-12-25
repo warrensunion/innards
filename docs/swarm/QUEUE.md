@@ -10,8 +10,7 @@ Started at 4:25pm on December 24.
 - **13 landed: clips and the viewer have limits.** Three reviews found seven ways to make a small file use a lot of memory, and all are fixed. The worst file we know of now costs about 100 MB. See it: `.venv\Scripts\python -m pytest tests/test_safety.py`.
 - **01 is written, but isn't merged.** A first review found crown gears turning the wrong way, friction stated wrongly for clutches, and two ways the clips gave the answer away. All but one are fixed: the size of the hung weight still says a lot about the hidden parts (synthetic correlation 0.89, was 0.95), though a real clip would show much of that too. Motion, lost motion and coasting meet their targets on unused seeds (synthetic). Next is a second review.
 - **06 is written, but isn't merged. It's better overall and misses two targets** (all synthetic). On 300 unseen machines its log score is 0.92, against 1.99 for the simple version (lower is better), mostly because it notices machines the search can't list. On listed machines the two are about level, and on easy single pairs it's worse. It's still too sure of itself: claims of 85 to 95% were right 10 times in 16. On 100 whole clips the true train came top in 92, against 86 for the simple version and a target of 95. See it: `git show job/06-odds:docs/swarm/results/06-probabilities.md`.
-- **A rule was broken:** job 06 ran part of its test without the heavy-job lock while another project held it, in pieces just under two minutes. It slowed that project's job, but no numbers changed. The next briefs will say that splitting a long run doesn't get around the lock.
-- **Usage:** the 5-hour limit was at 90% at 1:21am and resets at 2:40am. Nothing new starts before then.
+- **A rule was broken:** job 06 ran part of its test without the heavy-job lock while another project held it, in pieces just under two minutes. It slowed that project's job, but no numbers changed. The shared rules now say that splitting a long run doesn't get around the lock.
 - **`innards run` no longer crashes when no gear train fits.** It says what to check.
 - **The benchmark can't score old clips as new ones any more.** Every clip and measurement is stored under a fingerprint of the code that made it. The 187 MB of older clips in `data/bench/` aren't used now, and you can delete them.
 - **How jobs run:** the app only lets me start sessions on a turn you begin, so they run as helpers inside the lead session, each in its own worktree.
@@ -32,7 +31,6 @@ Started at 4:25pm on December 24.
 - **Job 06, next round:** review it first. Then fix "none of these" beating easy single pairs, by paying a real pair for the faint lines that "none" gets paid for. Tune on seeds below 1000. Its held-out seeds 6100 to 6249, 6500 to 6649 and 6900 to 6999 are read, so report the fix on others, after checking that nobody has read those. Switch `stages.py` to `belief` only once easy single pairs are no worse than with the simple version.
 - **`simple/track.py`, line 105:** job 06 suggests `drift=np.radians(0.03)`. The ratio's stated error is 18 times too wide (synthetic). Job 03 replaces this file, and its brief already asks for an honest error.
 - **Job 05:** its brief should make it settle how likely idlers and ring gears are. That prior is behind the simple version's false 97% claims (synthetic).
-- **Every new brief:** don't split a long run into short pieces to avoid the heavy-job lock.
 
 ## Start gate
 
@@ -44,15 +42,17 @@ Started at 4:25pm on December 24.
 
 | Job | Where | Files it owns |
 |---|---|---|
-| 01 Generator, last timing runs only | branch `job/01-generator` | `src/innards/generator/`, `tests/test_generator.py`, `benchmarks/generator.py` |
+| 04 Audio, started 2:45am | branch `job/04-audio` | `src/innards/audio/`, `tests/test_audio.py`, `benchmarks/audio.py` |
+| 01 Generator, second review | branch `job/01-generator` | read-only |
+| 06 Probabilities, first review | branch `job/06-odds` | read-only |
 
 ## Next, in order
 
 | # | Job | Why it matters | Files | Done when | State |
 |---|---|---|---|---|---|
-| 1 | [01 Generator](01-generator.md) | Every score rests on these clips | `src/innards/generator/`, its test and benchmark | In the job file | **Needs its second review** |
-| 2 | [06 Probabilities](06-probabilities.md) | Trust. Clip 2011 got 91% odds on a wrong answer | `src/innards/belief/`, its test and benchmark | In the job file | **Needs review, then a second round** |
-| 3 | [04 Audio](04-audio.md) | Only the hidden shaft's own rhythm breaks most ties | `src/innards/audio/`, its test and benchmark | In the job file | Ready |
+| 1 | [01 Generator](01-generator.md) | Every score rests on these clips | `src/innards/generator/`, its test and benchmark | In the job file | **In its second review** |
+| 2 | [06 Probabilities](06-probabilities.md) | Trust. Clip 2011 got 91% odds on a wrong answer | `src/innards/belief/`, its test and benchmark | In the job file | **In review, then a second round** |
+| 3 | [04 Audio](04-audio.md) | Only the hidden shaft's own rhythm breaks most ties | `src/innards/audio/`, its test and benchmark | In the job file | **Running** |
 | 4 | [02 Sound](02-sound.md) | Kind synthetic sound would make every score meaningless | `src/innards/acoustics/`, its test and benchmark | In the job file | Ready |
 | 5 | [03 Video](03-video.md) | Real clips are tilted and shaky. Also most of the running time | `src/innards/video/`, its test and benchmark | In the job file | Ready |
 | 6 | [05 Search](05-search.md) | Finds only four layouts today | `src/innards/search/`, its test and benchmark | In the job file | Ready |
