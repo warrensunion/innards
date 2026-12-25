@@ -3,33 +3,21 @@
 from __future__ import annotations
 
 import filecmp
+import json
 import shutil
+from dataclasses import asdict
 from itertools import combinations
 from pathlib import Path
+
+import numpy as np
 
 from . import stages
 from .clip import Clip
 from .evidence import Evidence
+from .inference import infer
+from .measure import check_parts, observe
 from .media import LOCKED, ClipError
 from .posterior import Posterior
-
-
-def observe(clip: Clip) -> Evidence:
-    seen = stages.track(clip)
-    if seen.action in ("crank_steady", "crank_slow"):  # the ratio comes from these
-        lost = sorted({"crank", "output"} - {t.part for t in seen.tracks})
-        if lost:
-            raise ClipError(
-                f"innards can't see the {' and the '.join(lost)} turn in {clip.folder}. The crank has to go round at least once "
-                "and the output a third of the way, and they have to keep turning for most of the clip. Check that clip.json has "
-                "each part where it is in the first frame, that there's a coloured sticker on it, and that nothing hides it. If "
-                "it turns very slowly, film more turns of the crank."
-            )
-    return stages.measure_dynamics(stages.listen(clip, seen))
-
-
-def infer(evidence: list[Evidence]) -> Posterior:
-    return stages.weigh(stages.candidates(evidence), evidence)
 
 
 def run(clips: list[Clip], out: Path) -> Posterior:
@@ -41,12 +29,13 @@ def run(clips: list[Clip], out: Path) -> Posterior:
             'you don\'t need them for scoring, put "use": "fit" in their clip.json.'
         )
     for c in clips:
-        missing = {"crank", "output"} - {p.name for p in c.info.parts if p.kind == "rotation"}
-        if missing:
-            raise ClipError(f"clip.json in {c.folder} has to say where the crank and the output are. Missing: {', '.join(sorted(missing))}.")
+        check_parts(c)
     _all_different(clips)
     _make_room(out)
-    evidence = [observe(c) for c in clips]
+    evidence = []
+    for number, c in enumerate(clips, 1):
+        print(f"Measuring {c.folder.name}, {number} of {len(clips)}. This can take a few minutes.", flush=True)
+        evidence.append(observe(c))
     for e in evidence:
         for warning in e.warnings:
             print(f"Note on {e.clip}: {warning}")
@@ -68,8 +57,9 @@ def _write(out: Path, clips: list[Clip], evidence: list[Evidence], posterior: Po
     """Replace an earlier run's files with this one's. The old twin goes first and the new one comes last, so a run that is
     stopped halfway never leaves a twin beside another machine's clip."""
     _make_room(out)  # again, because somebody may have put a clip there in the minutes since
+    view = json.dumps(_for_the_page(clips[0], evidence, posterior), allow_nan=False)  # before anything old goes
     odds, video = out / "posterior.json", out / "clip.mp4"
-    for old in ("twin.json", "twin.xml"):
+    for old in ("twin.json", "twin.xml", "view.json"):
         (out / old).unlink(missing_ok=True)
     if odds.exists():
         for old in out.glob("evidence-*.json"):
@@ -83,8 +73,37 @@ def _write(out: Path, clips: list[Clip], evidence: list[Evidence], posterior: Po
     if video.exists():
         video.chmod(0o666)  # an older version left a read-only copy of a read-only clip
     shutil.copyfile(clips[0].media, video)
+    (out / "view.json").write_text(view, encoding="utf-8")
     if posterior.hypotheses:
         stages.build(posterior, out, clips[0].info.object)
+
+
+def _for_the_page(clip: Clip, evidence: list[Evidence], posterior: Posterior) -> dict:
+    """What the viewer shows beside the twin. The tracks are of the clip it plays, so the two can turn in step."""
+    advice = stages.advise(posterior, evidence)
+    start = {p.name: float(np.arctan2(p.centre[1] - p.tip[1], p.tip[0] - p.centre[0])) for p in clip.info.parts if p.tip}
+    real = {t.part: np.isfinite(t.t) & np.isfinite(t.angle) for t in evidence[0].tracks}
+    return {
+        "schema": "innards.view/1",
+        "clip": {"name": evidence[0].clip, "action": clip.info.action, "synthetic": clip.info.synthetic, "slow_motion": clip.info.slow_motion},
+        "tracks": [
+            {
+                "part": t.part,
+                "t": t.t[real[t.part]].round(6).tolist(),
+                "angle": t.angle[real[t.part]].round(5).tolist(),
+                "start": start.get(t.part),
+            }
+            for t in evidence[0].tracks
+        ],
+        "measured": [
+            {"clip": e.clip, "what": what, **asdict(number)}
+            for e in evidence
+            for what in ("lost_motion", "coast_viscous", "coast_coulomb", "inertia")
+            if (number := getattr(e, what)) and np.isfinite([number.value, number.sigma]).all()
+        ],
+        "warnings": [{"clip": e.clip, "text": text} for e in evidence for text in e.warnings],
+        "advice": {"why": advice[0].why, "shot": asdict(advice[0].shot)} if advice else None,
+    }
 
 
 def _all_different(clips: list[Clip]) -> None:

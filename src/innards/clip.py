@@ -34,6 +34,7 @@ class VisiblePart:
     centre: tuple[float, float]
     radius: float
     kind: Literal["rotation", "slide"] = "rotation"
+    tip: tuple[float, float] | None = None  # a spot on it away from the centre, such as the end of the crank's arm
 
 
 @dataclass(frozen=True)
@@ -159,9 +160,10 @@ def _part(raw) -> VisiblePart:
         "centre": lambda v: isinstance(v, list) and len(v) == 2 and all(_number(x, -10_000, 10_000) for x in v),
         "radius": lambda v: _number(v, 1, 10_000),
         "kind": lambda v: v in ("rotation", "slide"),
+        "tip": lambda v: v is None or (checks["centre"](v) and v != raw["centre"]),
     }
     _check("clip.json, parts", raw, checks)
-    return VisiblePart(**{**raw, "centre": tuple(raw["centre"])})
+    return VisiblePart(**{**raw, "centre": tuple(raw["centre"]), "tip": tuple(raw["tip"]) if raw.get("tip") else None})
 
 
 def _fields(where: str, raw, kind: type) -> dict:

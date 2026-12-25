@@ -32,8 +32,7 @@ STAGES = ("track", "listen", "measure_dynamics", "candidates", "weigh", "fit_dyn
 def fingerprint(folder: Path) -> str:
     digest = hashlib.sha256()
     for f in sorted(folder.iterdir()):
-        # Baselines saved before tracks could have an end_to_end don't list it, and an empty one changes no answer.
-        digest.update(f.name.encode() + f.read_bytes().replace(b', "end_to_end": null', b""))
+        digest.update(f.name.encode() + f.read_bytes())
     return digest.hexdigest()[:16]
 
 

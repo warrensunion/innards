@@ -34,7 +34,12 @@ class Posterior:
 
     @property
     def best(self) -> Hypothesis:
-        return self.hypotheses[0]
+        """The likeliest mechanism in the likeliest group. One in a smaller group can be likelier on its own."""
+        totals: dict[int, float] = {}
+        for h in self.hypotheses:
+            totals[h.group] = totals.get(h.group, 0.0) + h.probability
+        top = max(totals, key=totals.get)
+        return next(h for h in self.hypotheses if h.group == top)
 
     def group(self, number: int) -> tuple[Hypothesis, ...]:
         return tuple(h for h in self.hypotheses if h.group == number)

@@ -38,6 +38,8 @@ This draws 20 of the new synthetic machines, from easy to nasty: planetary sets,
 - **Clear messages for clips it can't use.** It says what's wrong and what to film, where it used to crash or make up an answer. It also refuses to write results into a folder that holds a clip.
 - **Clips it shouldn't combine are refused:** the same video twice, or clips that contradict each other, such as a bike filmed in two gears. Both made it far too sure.
 - **Films that a phone stored on their side, upside down or mirrored** are read the way a player shows them, checked against ffmpeg on small synthetic films. No real phone file has been tried.
+- **A twin with one gear inside another turns.** Before, its crank stuck after 2° at most (synthetic).
+- **You can skip through the clip in the viewer.** Before, it jumped back to the start. `innards view` also builds its page again after an update.
 - **Limits on clips and on the viewer** ([job 13](swarm/results/13-safety.md)), because a clip from someone else could be made to attack the program.
 
 ## How good it is
@@ -69,7 +71,7 @@ It's right about its surest answers and too sure of the next ones. Claims of 95%
 The three misses of the first 24:
 - **2011, the worst one:** it gave 91% to a single 24:36 mesh when the truth was 24:36 followed by 11:11. The odds can't be trusted yet.
 - **2005:** it read 21:21 as 22:22, at 32%.
-- **2008:** wrong, at 2%, so at least it knew.
+- **2008:** wrong, at 33% (2% before December 25, when the answer became the likeliest group instead of the group of the likeliest train).
 
 To rerun it:
 

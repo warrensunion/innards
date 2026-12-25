@@ -1,9 +1,14 @@
+import json
+
 import numpy as np
 import pytest
 
 from innards.evidence import AngleTrack, Evidence, Measured, OrderPeak, OrderSpectrum
+from innards.cli import report
 from innards.mechanism import GROUND, Clutch, Dynamics, Linkage, Mechanism, Mesh, Planetary, Shaft
 from innards.posterior import Hypothesis, Posterior
+from innards.simple.generate import one_mesh
+from innards.stages import build
 
 CRANK, OUT, MID = Shaft("crank", True), Shaft("output", True), Shaft("s1", False)
 TWO_STAGE = Mechanism((CRANK, OUT, MID), (Mesh("crank", "s1", 48, 16), Mesh("s1", "output", 36, 12)))
@@ -66,15 +71,26 @@ def test_mechanism_round_trip():
 def test_evidence_and_posterior_round_trip(tmp_path):
     t = np.arange(5) / 30
     e = Evidence(
-        "a", "reverse", (AngleTrack("crank", t, t * 6, t * 0 + 0.01),),
+        "a", "reverse", (AngleTrack("crank", t, t * 6, t * 0 + 0.01, centre=(320.5, 200.0), radius=61.0),),
         (OrderSpectrum("crank", np.arange(4.0), np.array([0, 1, 20, 1.0]), 0.1, (OrderPeak(2, 0.01, 20),)),),
-        lost_motion=Measured(0.03, 0.004), warnings=("dark",),
+        lost_motion=Measured(0.03, 0.004), inertia=Measured(2e-4, 1e-5), weight=(0.2, 0.02), warnings=("dark",),
     )
     e.save(tmp_path / "e.json")
     back = Evidence.load(tmp_path / "e.json")
     assert back.track("crank").angle == pytest.approx(t * 6)
     assert back.spectra[0].level_at(2.05) == 20
+    assert (back.track("crank").centre, back.track("crank").radius) == ((320.5, 200.0), 61.0)
+    assert (back.weight, back.inertia) == (e.weight, e.inertia)
     assert back.lost_motion == e.lost_motion and back.coast_viscous is None and back.warnings == ("dark",)
+
+    raw = json.loads((tmp_path / "e.json").read_text())
+    for new in ("weight", "inertia"):
+        del raw[new]
+    for new in ("centre", "radius", "end_to_end"):
+        del raw["tracks"][0][new]
+    (tmp_path / "old.json").write_text(json.dumps(raw))
+    old = Evidence.load(tmp_path / "old.json")  # saved before there were such fields
+    assert (old.weight, old.inertia, old.track("crank").centre) == (None, None, None)
 
     p = Posterior((Hypothesis(TWO_STAGE, 0.9, 0),), 0.1)
     p.save(tmp_path / "p.json")
@@ -101,3 +117,32 @@ def test_an_unknown_rolling_shutter_is_not_the_same_as_none(tmp_path):
     for written, means in (("", None), (', "readout_s": null', None), (', "readout_s": 0', 0), (', "readout_s": 0.02', 0.02)):
         (tmp_path / "clip.json").write_text('{"object": "box"' + written + "}")
         assert read_info(tmp_path / "clip.json").readout_s == means
+
+
+# One train at 30% on its own, against four at 15% that can't be told apart: 60% together.
+ALONE = Hypothesis(one_mesh(45, 15), 0.30, 0)
+TOGETHER = [Hypothesis(one_mesh(20 + k, 60 + 3 * k), 0.15, 1) for k in range(4)]
+
+
+def test_the_answer_comes_from_the_likeliest_group():
+    p = Posterior((ALONE, *TOGETHER), 0.1)
+    assert p.best is TOGETHER[0]
+    assert p.group_probability(p.best.group) == pytest.approx(0.6)
+
+
+def test_the_twin_lists_its_own_mechanism_first(tmp_path):
+    """The page names the first one as the answer, beside a model of the best one."""
+    build(Posterior((ALONE, *TOGETHER), 0.1), tmp_path, "box")
+    twin = json.loads((tmp_path / "twin.json").read_text())
+    assert twin["probability"]["group"] == pytest.approx(0.6)
+    listed = [(a["couplings"][0]["teeth_a"], a["group"]) for a in twin["alternatives"]]
+    assert listed == [(20, 1), (45, 0), (21, 1), (22, 1), (23, 1)]
+
+
+def test_the_report_says_when_none_of_them_is_the_likeliest_answer(capsys):
+    report(Posterior((ALONE,), 0.7))
+    assert capsys.readouterr().out.startswith("Most likely, it's none of the mechanisms considered (70%).")
+    report(Posterior((ALONE, *TOGETHER), 0.1))
+    assert capsys.readouterr().out.startswith("Hidden gears: crank 20 : 60 output")
+    report(Posterior(tuple(TOGETHER), 0.4))  # likelier than any one of them, but not than all four
+    assert capsys.readouterr().out.startswith("Hidden gears: crank 20 : 60 output")

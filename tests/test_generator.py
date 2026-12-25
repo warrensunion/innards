@@ -427,6 +427,22 @@ def test_a_case_comes_out_the_same_twice_and_different_with_another_seed():
         random_case(0, 6)
 
 
+def test_one_machine_can_be_filmed_again_and_told_what_to_do():
+    from innards.generator import random_case
+
+    machine, shot, camera, recording = random_case(11, 3)
+    told = random_case(11, 3, action="crank_slow")
+    assert told[0] == machine and told[1].action == "crank_slow"
+    assert told[1].seconds >= 12 and told[1].crank_hz <= 0.6  # as slow clips are, whatever it would have picked
+    assert random_case(11, 3, action=shot.action) == (machine, shot, camera, recording)
+    again = [random_case(11, 3, take=take) for take in range(4)]
+    assert again[0] == (machine, shot, camera, recording)
+    assert all(case[0] == machine for case in again)
+    assert len({repr(case[2:]) for case in again}) == 4
+    with pytest.raises(ValueError, match="take"):
+        random_case(11, 3, take=-1)  # it would draw from the machine's own numbers
+
+
 def test_higher_levels_are_filmed_worse():
     cameras = [[case[2] for case in machines(level, 40)] for level in (1, 2, 5)]
     for name in ("tilt_deg", "shake_px", "readout_s", "exposure_s", "crf"):
