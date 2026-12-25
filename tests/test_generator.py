@@ -412,7 +412,7 @@ def test_cutting_off_empty_margins_changes_nothing(exposure, monkeypatch):
     tight, one = frame()
 
     def untrimmed(self):
-        self._radius, self._round = max(self.picture.shape[:2]), False
+        self._radius, self._round, self._tipped, self._travels = max(self.picture.shape[:2]), False, False, False
 
     monkeypatch.setattr(film.Flat, "__post_init__", untrimmed)
     loose, two = frame()

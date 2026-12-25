@@ -236,7 +236,12 @@ class Stage:
         length = 1.25 * np.hypot(WIDTH, HEIGHT) * self.fine  # enough to leave the picture
         fingers, sleeve, middle = looks.hand(grip, length, self.fine, rng)
         path = Way(STEP, x, y, wrist)
-        return [Flat(sleeve, 3 * self.fine, path, height + 0.004, (middle, 0.0), soft=True), Flat(fingers, self.fine, path, height + 0.004)]
+        # The arm goes in four pieces, because a long slanted thing in one piece is mostly empty box.
+        n = sleeve.shape[1]
+        pieces = [(a, min(b + 2, n)) for a, b in zip(range(0, n, n // 4 + 1), range(n // 4 + 1, n + n // 4 + 1, n // 4 + 1))]
+        at = [(middle + ((a + b) / 2 - n / 2) * 3 * self.fine, 0.0) for a, b in pieces]
+        arm = [Flat(sleeve[:, a:b], 3 * self.fine, path, height + 0.004, x, soft=True) for (a, b), x in zip(pieces, at)]
+        return [*arm, Flat(fingers, self.fine, path, height + 0.004)]
 
     def _away(self, name: str, rng) -> float:
         """Which way an arm comes in from. People keep it off the other part they are filming, more or less."""

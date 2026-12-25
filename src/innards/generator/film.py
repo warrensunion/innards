@@ -20,7 +20,7 @@ WIDTH, HEIGHT = 640, 400
 FOCAL = HEIGHT / 2 / np.tan(0.35)  # 60 degrees across, a phone's main camera filming video
 MIDDLE = np.array([(WIDTH - 1) / 2, (HEIGHT - 1) / 2])
 OVERSCAN, SHARP = 48, 2  # the still scene is kept larger and finer than the frame, so shake can move it
-COARSE = 4  # where a pixel's ray lands is worked out for one pixel in 4 x 4, and is a straight line in between
+COARSE = 4
 SMEAR_STEP = np.log(1.12)  # blurred pictures are kept for reuse, in lengths 12% apart
 
 
@@ -80,6 +80,29 @@ class Shake:
 
 
 @dataclass
+class Rays:
+    """One frame: when each row is read, and which way each pixel looks. Kept for one pixel in 4 x 4, because between
+    those both are straight lines to a hundredth of a pixel."""
+
+    t: np.ndarray
+    out: np.ndarray  # (rows, columns, 3) directions in the world, the middle of the frame having length 1
+    axes: np.ndarray  # the camera's directions at the middle row
+
+    @staticmethod
+    def of(view: View, shake: Shake | None, camera: Camera, start: float) -> Rays:
+        x, y = (COARSE * np.arange(-1, n // COARSE + 1) + (COARSE - 1) / 2 for n in (WIDTH, HEIGHT))  # where cv2.resize expects them
+        t = start + y / (HEIGHT - 1) * camera.readout_s
+        axes = view.axes[None] if shake is None else view.axes @ shake.rotations(t)
+        row = axes[:, :, 1] * (-(y - MIDDLE[1]) / FOCAL)[:, None] - axes[:, :, 2]
+        out = row[:, None, :] + axes[:, None, :, 0] * ((x - MIDDLE[0]) / FOCAL)[None, :, None]
+        return Rays(t, out.astype(np.float32), axes[len(axes) // 2])
+
+    def part(self, box) -> tuple[np.ndarray, np.ndarray]:
+        x0, y0, x1, y1 = (v // COARSE for v in box)
+        return self.t[y0 : y1 + 2], self.out[y0 : y1 + 2, x0 : x1 + 2]
+
+
+@dataclass
 class Path:
     """Something's position and angle at a regular rate, starting at t = 0."""
 
@@ -125,6 +148,8 @@ class Flat:
         self._radius = max(rows, columns) / 2 + 1
         outside = (x - (columns - 1) / 2) ** 2 + (y - (rows - 1) / 2) ** 2 > self._radius**2
         self._round = not (self.picture[:, :, 3] * outside).any()  # a disc looks the same size whichever way it's turned
+        self._tipped = not np.array_equal(self.basis, np.eye(3))
+        self._travels = np.ptp(self.path.x) + np.ptp(self.path.y) > 1e-9
 
     def middle(self, t: np.ndarray, turning: bool = True) -> np.ndarray:
         """The picture's middle at some moments, or what it turns about if not turning."""
@@ -145,32 +170,26 @@ class Flat:
         v = self.offset[1] + np.array([-1, 1, 1, -1]) * rows * self.scale / 2
         return self._out(x + u * np.cos(a) - v * np.sin(a), y + u * np.sin(a) + v * np.cos(a)).reshape(-1, 3), 0.0
 
-    def draw(self, canvas: np.ndarray, view: View, box, axes: np.ndarray, t: np.ndarray, exposure: float) -> None:
-        """axes: the camera's directions at each row of the box. t: when each of those rows was read."""
+    def draw(self, canvas: np.ndarray, view: View, box, rays: Rays, exposure: float) -> None:
         x0, y0, x1, y1 = box
-        picture = self.picture if self.soft or exposure <= 0 else self._smeared(t[len(t) // 2], exposure)
-        x, y = _sparse(x0, x1), _sparse(y0, y1)
-        row = np.clip(y - y0, 0, len(t) - 1)
-        whole = row.astype(int).clip(0, max(len(t) - 2, 0))
-        between = row - whole
-        nearby = lambda v: v[whole] * (1 - between).reshape(-1, *[1] * (v.ndim - 1)) + v[np.minimum(whole + 1, len(v) - 1)] * between.reshape(-1, *[1] * (v.ndim - 1))
-        px, py, angle = self.path.at(nearby(t))
+        t, out = rays.part(box)
+        middle = t[len(t) // 2]
+        picture = self.picture if self.soft or exposure <= 0 else self._smeared(middle, exposure)
+        px, py, angle = self.path.at(t)
         u0, v0, n0 = (view.position - self.origin) @ self.basis
-        n0 = n0 - self.height
-        along = self.basis.T @ nearby(axes)  # (rows, 3, 3): camera directions in the plane's own frame
-        ray = along[:, :, 1] * (-(y - MIDDLE[1]) / FOCAL)[:, None] - along[:, :, 2]
-        ray = ray[:, None, :] + along[:, None, :, 0] * ((x - MIDDLE[0]) / FOCAL)[None, :, None]
-        far = -n0 / ray[:, :, 2]  # how many times its length the ray goes before it hits the plane
-        u, v = u0 + far * ray[:, :, 0] - px[:, None], v0 + far * ray[:, :, 1] - py[:, None]
-        c, s = np.cos(angle)[:, None], np.sin(angle)[:, None]
+        if self._tipped:
+            out = out @ self.basis.astype(np.float32)
+        far = np.float32(self.height - n0) / out[:, :, 2]  # how many times its length the ray goes before it hits the plane
+        u = far * out[:, :, 0] + (u0 - px).astype(np.float32)[:, None]
+        v = far * out[:, :, 1] + (v0 - py).astype(np.float32)[:, None]
+        c, s = (np.cos(angle) / self.scale).astype(np.float32)[:, None], (np.sin(angle) / self.scale).astype(np.float32)[:, None]
         rows, columns = picture.shape[:2]
-        at_x = (c * u + s * v - self.offset[0]) / self.scale + (columns - 1) / 2
-        at_y = (s * u - c * v + self.offset[1]) / self.scale + (rows - 1) / 2
-        patch = cv2.remap(picture, _dense(at_x, box), _dense(at_y, box), cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT)
-        if exposure > 0:
-            moved = self.middle(t[len(t) // 2] + np.array([-0.5, 0.5]) * exposure, turning=False)
-            if np.abs(moved[1] - moved[0]).max() > 1e-6:
-                patch = _streak(patch, *np.diff(View(view.position, axes[len(t) // 2]).project(moved), axis=0)[0])
+        at_x = c * u + s * v + np.float32((columns - 1) / 2 - self.offset[0] / self.scale)
+        at_y = s * u - c * v + np.float32((rows - 1) / 2 + self.offset[1] / self.scale)
+        patch = cv2.remap(picture, _dense(at_x), _dense(at_y), cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT)
+        if exposure > 0 and self._travels:
+            moved = self.middle(middle + np.array([-0.5, 0.5]) * exposure, turning=False)
+            patch = _streak(patch, *np.diff(View(view.position, rays.axes).project(moved), axis=0)[0])
         _blend(canvas[y0:y1, x0:x1], patch)
 
     def _smeared(self, t: float, exposure: float) -> np.ndarray:
@@ -217,27 +236,25 @@ class Drum:
     def bounds(self, t: np.ndarray) -> tuple[np.ndarray, float]:
         return np.broadcast_to(self.centre, (len(t), 3)), float(np.hypot(self.radius, self.length / 2))
 
-    def draw(self, canvas: np.ndarray, view: View, box, axes: np.ndarray, t: np.ndarray, exposure: float) -> None:
+    def draw(self, canvas: np.ndarray, view: View, box, rays: Rays, exposure: float) -> None:
         x0, y0, x1, y1 = box
+        t, out = rays.part(box)
         front = np.array([0.0, 0.0, 1.0])
         basis = np.stack([front, np.cross(self.axis, front), self.axis], axis=1)
         o1, o2, o3 = (view.position - self.centre) @ basis
-        along = basis.T @ axes
-        down = -(np.arange(y0, y1) - MIDDLE[1]) / FOCAL
-        fixed = along[:, :, 1] * down[:, None] - along[:, :, 2]
-        across = (np.arange(x0, x1) - MIDDLE[0]) / FOCAL
-        d1, d2, d3 = (fixed[:, k, None] + along[:, k, 0, None] * across for k in range(3))
+        d1, d2, d3 = (_dense(d) for d in np.moveaxis(out @ basis, 2, 0))
         a, b = d1 * d1 + d2 * d2, o1 * d1 + o2 * d2
         inside = b * b - a * (o1 * o1 + o2 * o2 - self.radius**2)
         s = (-b - np.sqrt(np.maximum(inside, 0))) / a
         around = np.arctan2(o2 + s * d2, o1 + s * d1)
         lengthwise = (o3 + s * d3) / self.length + 0.5
         rows, columns = self.picture.shape[:2]
-        turn = (around - self.path.at(t)[2][:, None]) / (2 * np.pi) % 1.0
+        angle = _dense(np.repeat(self.path.at(t)[2][:, None], out.shape[1], axis=1))
         a0, a1 = self.path.at(t[len(t) // 2] + np.array([-0.5, 0.5]) * exposure)[2]
         smear = int(abs(a1 - a0) / (2 * np.pi) * rows) | 1
         skin = np.concatenate([self.picture] * 3)
         skin = cv2.blur(skin, (1, min(smear, rows)))[rows : 2 * rows] if smear > 1 else self.picture
+        turn = (around - angle) / (2 * np.pi) % 1.0
         skin = cv2.remap(skin, (lengthwise * columns - 0.5).astype(np.float32), (turn * rows - 0.5).astype(np.float32),
                          cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
         seen = (inside > 0) & (lengthwise > 0) & (lengthwise < 1)
@@ -246,16 +263,11 @@ class Drum:
         _blend(canvas[y0:y1, x0:x1], skin)
 
 
-def _sparse(low: int, high: int) -> np.ndarray:
-    """Every fourth pixel, in the places cv2.resize expects, from before the first to after the last."""
-    return low + COARSE * np.arange(-1, (high - low) // COARSE + 2) + (COARSE - 1) / 2
-
-
-def _dense(values: np.ndarray, box) -> np.ndarray:
-    x0, y0, x1, y1 = box
+def _dense(values: np.ndarray) -> np.ndarray:
+    """From one pixel in 4 x 4, with one spare on every side, to all of them."""
     rows, columns = values.shape
     full = cv2.resize(values.astype(np.float32), (columns * COARSE, rows * COARSE), interpolation=cv2.INTER_LINEAR)
-    return full[COARSE : COARSE + y1 - y0, COARSE : COARSE + x1 - x0]
+    return full[COARSE:-COARSE, COARSE:-COARSE]
 
 
 def _blend(region: np.ndarray, patch: np.ndarray) -> None:
@@ -275,7 +287,6 @@ class Scene:
 def shoot(scene: Scene, view: View, camera: Camera, shake: Shake, times: np.ndarray, seed: int) -> Iterator[np.ndarray]:
     """Yield each frame as RGB."""
     rng = np.random.default_rng(seed)
-    row_delay = np.arange(HEIGHT) / (HEIGHT - 1) * camera.readout_s
     steady = camera.shake_px == 0
     wide = _still(scene, view)
     room = cv2.resize(wide, (WIDTH + 2 * OVERSCAN, HEIGHT + 2 * OVERSCAN), interpolation=cv2.INTER_AREA)
@@ -286,39 +297,42 @@ def shoot(scene: Scene, view: View, camera: Camera, shake: Shake, times: np.ndar
     tone = np.clip(level + 0.5, 0, 255).astype(np.uint8)
     light = np.repeat(scene.light.astype(np.float32)[..., None], 3, axis=2)
     noise = scene.grain * max(1.0, camera.brightness**-0.5)  # a dark room means a noisier picture
-    grain = rng.normal(0, noise, (HEIGHT + 64, WIDTH + 64, 3)).astype(np.float32)
-    axes = np.broadcast_to(view.axes, (HEIGHT, 3, 3))
-    for start in times:
-        t = float(start) + row_delay
+    grain = rng.normal(0, noise, 3 * HEIGHT * WIDTH + 300_000).astype(np.float32)
+    rays = Rays.of(view, None if steady else shake, camera, 0.0)
+    boxes = [_boxes(layer, view, None if steady else shake, camera, times) for layer in scene.moving]
+    half = np.array([-0.5, 0.5]) * camera.exposure_s
+    for i, start in enumerate(times):
         if steady:
-            canvas = room.copy()
+            canvas, rays.t = room.copy(), rays.t - rays.t[1] + start + 1.5 / (HEIGHT - 1) * camera.readout_s
         else:
-            turned = shake.rotations(t)
-            axes, canvas = view.axes @ turned, _swayed(wide, turned)
-        for layer in scene.moving:
-            box = _box(layer, view, axes, t, camera.exposure_s)
-            if box:
-                layer.draw(canvas, view, box, axes[box[1] : box[3]], t[box[1] : box[3]], camera.exposure_s)
+            rays = Rays.of(view, shake, camera, float(start))
+            canvas = _swayed(wide, view, rays)
+        for layer, box in zip(scene.moving, boxes):
+            if box[i, 2] > box[i, 0] and box[i, 3] > box[i, 1]:
+                layer.draw(canvas, view, box[i], rays, camera.exposure_s)
         if not steady:
-            pan, tilt, _ = np.diff(shake.at(t[HEIGHT // 2] + np.array([-0.5, 0.5]) * camera.exposure_s), axis=0)[0] * FOCAL
+            pan, tilt, _ = np.diff(shake.at(rays.t[len(rays.t) // 2] + half), axis=0)[0] * FOCAL
             canvas = _streak(canvas, pan, -tilt)
-        i, j = rng.integers(0, 64, 2)
         lit = cv2.multiply(cv2.LUT(canvas, tone), light, dtype=cv2.CV_32F)
-        yield cv2.add(lit, np.ascontiguousarray(grain[i : i + HEIGHT, j : j + WIDTH]), dtype=cv2.CV_8U)
+        first = int(rng.integers(0, 300_000))
+        yield cv2.add(lit, grain[first : first + lit.size].reshape(lit.shape), dtype=cv2.CV_8U)
 
 
-def _box(layer, view: View, axes: np.ndarray, t: np.ndarray, exposure: float):
-    """The part of the frame a layer can touch while the frame is read."""
-    at, reach = layer.bounds(np.array([t[0] - exposure / 2, t[HEIGHT // 2], t[-1] + exposure / 2]))
-    depth = -((at - view.position) @ view.axes[:, 2]).max() - reach
-    if depth < 0.1 * view.position[2]:
-        return 0, 0, WIDTH, HEIGHT  # part of it is beside the camera
-    middle = np.concatenate([View(view.position, axes[k]).project(at) for k in (0, -1)])
-    r = reach * 1.05 * FOCAL / depth + 3
-    x0, y0 = np.floor(middle.min(axis=0) - r).astype(int).clip(0)
-    x1, y1 = np.ceil(middle.max(axis=0) + r).astype(int) + 1
-    x1, y1 = min(x1, WIDTH), min(y1, HEIGHT)
-    return (x0, y0, x1, y1) if x1 > x0 and y1 > y0 else None
+def _boxes(layer: Flat | Drum, view: View, shake: Shake | None, camera: Camera, times: np.ndarray) -> np.ndarray:
+    """The part of each frame that a layer can touch while the frame is read, in whole blocks of 4 x 4 pixels."""
+    moments = times[:, None] + np.array([-camera.exposure_s / 2, camera.readout_s / 2, camera.readout_s + camera.exposure_s / 2])
+    at, reach = layer.bounds(moments.ravel())
+    at = at.reshape(len(times), -1, 3) - view.position
+    seen = []
+    for t in (times, times + camera.readout_s):
+        axes = view.axes[None] if shake is None else view.axes @ shake.rotations(t)
+        p = at @ axes
+        depth = np.maximum(-p[:, :, 2], 0.05 * view.position[2])  # nothing sensible lies nearer than this
+        seen.append(MIDDLE + FOCAL * np.stack([p[:, :, 0], -p[:, :, 1]], -1) / depth[..., None])
+    seen, r = np.concatenate(seen, axis=1), (reach * 1.05 * FOCAL / (depth.min(axis=1) - reach).clip(0.05 * view.position[2]) + 3)[:, None]
+    low = np.floor((seen.min(axis=1) - r) / COARSE) * COARSE
+    high = np.ceil((seen.max(axis=1) + r) / COARSE) * COARSE
+    return np.concatenate([low.clip(0, [WIDTH, HEIGHT]), high.clip(0, [WIDTH, HEIGHT])], axis=1).astype(int)
 
 
 def _streak(picture: np.ndarray, dx: float, dy: float) -> np.ndarray:
@@ -360,13 +374,10 @@ def _still(scene: Scene, view: View) -> np.ndarray:
     return canvas
 
 
-def _swayed(wide: np.ndarray, turned: np.ndarray) -> np.ndarray:
+def _swayed(wide: np.ndarray, view: View, rays: Rays) -> np.ndarray:
     """The still scene from a phone that has turned a little, row by row."""
-    box = 0, 0, WIDTH, HEIGHT
-    x, y = (_sparse(0, WIDTH) - MIDDLE[0]) / FOCAL, _sparse(0, HEIGHT)
-    turned = turned[np.clip(np.round(y), 0, HEIGHT - 1).astype(int)]
-    ray = turned[:, :, 1] * (-(y - MIDDLE[1]) / FOCAL)[:, None] - turned[:, :, 2]
-    ray = ray[:, None, :] + turned[:, None, :, 0] * x[None, :, None]
-    at_x = (MIDDLE[0] - FOCAL * ray[:, :, 0] / ray[:, :, 2] + OVERSCAN + 0.5) * SHARP - 0.5
-    at_y = (MIDDLE[1] + FOCAL * ray[:, :, 1] / ray[:, :, 2] + OVERSCAN + 0.5) * SHARP - 0.5
-    return cv2.remap(wide, _dense(at_x, box), _dense(at_y, box), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+    ray = rays.out @ view.axes.astype(np.float32)
+    under = np.float32(-FOCAL * SHARP) / ray[:, :, 2]
+    at_x = ray[:, :, 0] * under + np.float32((MIDDLE[0] + OVERSCAN + 0.5) * SHARP - 0.5)
+    at_y = np.float32((MIDDLE[1] + OVERSCAN + 0.5) * SHARP - 0.5) - ray[:, :, 1] * under
+    return cv2.remap(wide, _dense(at_x), _dense(at_y), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
