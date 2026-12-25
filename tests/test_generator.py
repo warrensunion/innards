@@ -259,6 +259,25 @@ ACTIONS = ("crank_steady", "crank_slow", "reverse", "coast", "hold_output", "han
 
 
 @pytest.mark.slow
+def test_a_tracker_that_never_saw_this_code_reads_the_true_angles(tmp_path):
+    """The simple tracker was written for the simple clips. It should agree on which way things turn, and how far."""
+    from innards.clip import Clip
+    from innards.generator import make_clip
+    from innards.generator.look import Look
+    from innards.simple.track import track
+
+    dressed = Look.random(np.random.default_rng(0), Camera())
+    dressed = replace(dressed, output="solid", mark="sticker", output_colour="white", mark_colour="blue", crank="arm", crank_mark=True, hand=False, sheen=0.0)
+    make_clip(train(Mesh("crank", "output", 40, 20)), tmp_path, Shot(seconds=4, crank_hz=1.0), seed=1, look=dressed)
+    truth = json.loads((tmp_path / "truth.json").read_text())
+    for part in track(Clip.open(tmp_path)).tracks:
+        true = np.array(truth["angles"][part.part])
+        assert np.ptp(true) > 6
+        off = part.angle - true
+        assert np.degrees(np.std(off)) < 1, part.part
+
+
+@pytest.mark.slow
 @pytest.mark.parametrize("level, seed", [(3, 2), (3, 20), (4, 0), (4, 4), (4, 6), (5, 1), (5, 5)])
 def test_every_kind_of_machine_makes_a_clip(level, seed, tmp_path):
     """Crowns, belts, planetary sets, a salad spinner, a bike, a slide and a four-bar, filmed as badly as the level says."""

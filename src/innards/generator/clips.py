@@ -61,7 +61,7 @@ def _make(m: Mechanism, folder: Path, shot: Shot, camera: Camera, recording: Rec
         "mechanism": run.mechanism.to_json(),
         "t": times.tolist(),
         "angles": {k: np.interp(times, run.t, v).tolist() for k, v in run.angles.items()},
-        "shot": asdict(shot),
+        "shot": asdict(replace(shot, weight_kg=kg, weight_radius_m=radius)),
         "camera": asdict(camera),
         "recording": asdict(recording),
         "seed": seed,
