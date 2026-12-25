@@ -14,11 +14,12 @@ Started at 4:25pm on December 24.
 - **Clips that contradict each other are refused.** Two clips of different machines, or of a bike in two gears, were averaged, and got 95% and 98% odds on gears that fitted neither (synthetic).
 - **A results folder holds one run only.** A second machine run into the same folder could show the first one's twin.
 - **A film that the phone stored on its side is read upright.** Before, a click on the crank would have pointed somewhere else and the clip would have been refused.
+- **The answer is now the likeliest group of gear trains.** Before, one train at 30% beat four at 15% that nobody can tell apart. On 200 synthetic clips that changed 10 verdicts: 6 for the better and 4 for the worse.
 - **Two faults in the viewer:** you couldn't skip through a clip, and a twin with one gear inside another got stuck.
 - **The benchmark can't score old clips as new ones.** You can delete the 187 MB of older clips in `data/bench/`.
 - **The research check:** 41 of 45 claims from sources held, and nothing breaks the design. The wrong numbers are corrected in [RESEARCH.md](../RESEARCH.md).
 
-**Scores before and after:** no change, because the pipeline still uses the simple version of every stage. It now has a firmer baseline: the true gear train was on top in 171 of 200 whole clips (synthetic). It got 90 of 92 single pairs right, and 81 of 108 two-stage trains, so those are the gap to 95%. In 14 of the 27 it missed, the second pair could be heard clearly and it still answered with a single pair.
+**Scores before and after:** no change, because the pipeline still uses the simple version of every stage. It now has a firmer baseline: the true gear train was on top in 171 of 200 whole clips (synthetic), or 169 before the likeliest group became the answer. It got 90 of 92 single pairs right, and 81 of 108 two-stage trains, so those are the gap to 95%. In 14 of the 27 it missed, the second pair could be heard clearly and it still answered with a single pair.
 
 **What failed**
 - **06, the new odds, didn't make it.** They won on made-up measurements and lost on whole clips: 77 of 100 right against 85 for the simple version (synthetic). They had been tuned on made-up measurements only. The simple version stays, and 06 gets a third round, tuned on whole clips, once 02 and 03 have made those clips realistic. [Results](results/06-probabilities.md).

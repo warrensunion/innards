@@ -8,6 +8,7 @@ Written before the job by a helper that only read. Treat it as a starting point:
 - **The 95% target is met at 190 of 200 or more,** as Warren wrote it. Print the interval beside it, and that a true 95% only gets there 58% of the time.
 - **"None of these":** in the top group, always a miss, as section 3 says. For the odds, it's a claim like any other, and right when the true machine isn't in the space that was searched. Print how many of the claims near 90% were of this kind.
 - **Reporting seeds wear out.** Print how many different versions have been scored on the block, counted from the saved answers. Jobs that are still changing things use `--tune`.
+- **The 171 of 200 in the queue** came from `belief.py`. `score.py` now goes by the same rule, and agrees on all 200 clips.
 - **Groups come from the stage being scored.** Regroup them by ratio and tones as section 3 says, and print a warning when a stage put trains together that differ in those.
 - **Start after jobs 03 and 05 are in service.** Before that, levels 1 to 5 would mostly be refusals.
 
