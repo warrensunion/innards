@@ -5,12 +5,15 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
+from innards import stages
 from innards.evidence import AngleTrack, Evidence, OrderSpectrum
 from innards.mechanism import Mechanism
+from innards.media import ClipError
 from innards.pipeline import infer
 from innards.simple.advise import advise
 from innards.simple.dynamics import measure_dynamics
 from innards.simple.generate import one_mesh, simulate, two_mesh
+from innards.simple.search import combined_ratio
 from innards.simple.twin import build
 
 DRIFT = np.radians(0.5)
@@ -31,10 +34,13 @@ def heard(m: Mechanism, reference: str = "output", turns: float = 50, clutter: f
     return OrderSpectrum(reference, orders, level, 1 / turns)
 
 
-def steady(m: Mechanism) -> Evidence:
+def steady(m: Mechanism, name: str = "made-up", late: float = 0.0) -> Evidence:
+    """late: how far the output lags, in radians, because play was taken up during the clip."""
     t = np.arange(480) / 60
-    tracks = [AngleTrack(p, t, 9 * t * m.speeds()[p], np.full(480, 1e-3), DRIFT) for p in ("crank", "output")]
-    return Evidence("made-up", "crank_steady", tuple(tracks), (heard(m),))
+    angle = {p: 9 * t * m.speeds()[p] for p in ("crank", "output")}
+    angle["output"] = angle["output"] - np.sign(m.speeds()["output"]) * late * (t > t[-1] / 2)
+    tracks = [AngleTrack(p, t, angle[p], np.full(480, 1e-3), DRIFT) for p in angle]
+    return Evidence(name, "crank_steady", tuple(tracks), (heard(m),))
 
 
 @pytest.mark.parametrize("a, b", [(45, 15), (30, 10), (60, 20), (17, 41), (24, 24)])
@@ -52,6 +58,36 @@ def test_two_stage_train_leaves_exactly_seven_that_no_one_could_tell_apart():
     assert pairs == {(4 * k, 9 * k) for k in range(2, 9)}  # the hidden shaft's scale is free
     total = sum(h.probability for h in p.hypotheses) + p.none_of_these + p.dropped
     assert total == pytest.approx(1)
+
+
+@pytest.mark.parametrize("other", [one_mesh(60, 20), one_mesh(44, 16), two_mesh(48, 16, 36, 12)])
+@pytest.mark.parametrize("order", [1, -1])
+def test_clips_that_contradict_each_other_are_refused(other, order):
+    """Averaging a bike's ratio over two of its gears gave 95% to a pair of gears that isn't on it."""
+    clips = [steady(one_mesh(45, 16), "low"), steady(one_mesh(45, 16), "low again"), steady(other, "high")]
+    for stage in (stages.candidates, infer):
+        with pytest.raises(ClipError, match="one gear.*low.*high|one gear.*high.*low"):
+            stage(clips[::order])
+
+
+def test_too_many_trains_from_clips_that_disagree_a_little_says_to_leave_one_out():
+    train = two_mesh(20, 30, 15, 30)
+    with pytest.raises(ClipError, match="leave out"):
+        infer([steady(train), steady(train, late=np.radians(6))])
+
+
+def test_play_taken_up_in_one_clip_is_not_a_contradiction():
+    p = infer([steady(one_mesh(45, 15)), steady(one_mesh(45, 15), late=np.radians(26))])  # as loose as machines get
+    assert (p.best.mechanism.couplings[0].teeth_a, p.best.mechanism.couplings[0].teeth_b) == (45, 15)
+
+
+def test_clips_that_disagree_a_little_make_the_ratio_less_certain():
+    alone, loose = steady(one_mesh(45, 15)), steady(one_mesh(45, 15), late=np.radians(26))
+    ratio, sigma = combined_ratio([alone, loose])
+    apart = abs(combined_ratio([alone])[0] - combined_ratio([loose])[0])
+    assert sigma == pytest.approx(apart / 2, rel=0.05)
+    agreed = combined_ratio([alone, alone])
+    assert agreed == pytest.approx((-3, combined_ratio([alone])[1] / np.sqrt(2)))  # and no surer than before when they agree
 
 
 def test_silence_leaves_the_tooth_count_open():
