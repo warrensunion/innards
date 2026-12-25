@@ -19,7 +19,7 @@ from typing import Iterable, Iterator, Literal, get_args
 import av
 import numpy as np
 
-from .media import ClipError, open_media, sound_frames, upright, video_frames
+from .media import ClipError, open_media, sound_frames, turned, upright, video_frames
 
 MAX_INFO_BYTES = 64_000
 
@@ -89,8 +89,9 @@ class Clip:
         with open_media(self.media) as f:
             first = None
             for frame in video_frames(f):
-                first = frame.time if first is None else first
-                yield (frame.time - first) / self.info.slow_motion, upright(frame, "gray" if gray else "rgb24")
+                if first is None:
+                    first, way = frame.time, turned(frame)  # for the whole film, because some note it only once
+                yield (frame.time - first) / self.info.slow_motion, upright(frame, "gray" if gray else "rgb24", way)
 
     def sound(self) -> Sound:
         with open_media(self.media) as f:

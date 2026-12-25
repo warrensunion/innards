@@ -97,10 +97,10 @@ def turned(frame: av.VideoFrame) -> tuple[bool, bool, bool]:
     return swap, (c if swap else a) < 0, (b if swap else d) < 0
 
 
-def upright(frame: av.VideoFrame, format: str) -> np.ndarray:
-    """The picture the way a player shows it."""
+def upright(frame: av.VideoFrame, format: str, way: tuple[bool, bool, bool]) -> np.ndarray:
+    """The picture the way a player shows it. `way` is what `turned` says about the film's first frame."""
     image = frame.to_ndarray(format=format)
-    swap, across, down = turned(frame)
+    swap, across, down = way
     if swap:
         image = cv2.transpose(image)
     if across or down:

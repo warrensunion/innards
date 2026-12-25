@@ -501,8 +501,28 @@ def test_turned_says_which_way_the_shutter_ran(tmp_path, degrees, mirrored):
         f.mux(video.encode(None))
     with open_media(tmp_path / "clip.mp4") as f:
         frame = next(video_frames(f))
-    shown = upright(frame, "gray").astype(float)
+    shown = upright(frame, "gray", turned(frame)).astype(float)
     by_column, right_to_left, bottom_to_top = turned(frame)
     later = np.diff(shown.mean(0) if by_column else shown.mean(1)).mean()
     assert abs(later) > 1
     assert (later < 0) == (right_to_left if by_column else bottom_to_top)
+
+
+def test_every_frame_is_turned_like_the_first(tmp_path):
+    """The note can also sit inside the pictures, and then only some of them carry it."""
+    from av.bitstream import BitStreamFilterContext
+
+    with av.open(str(tmp_path / "plain.mp4"), "w") as f:
+        video = f.add_stream("libx264", rate=30, width=160, height=96, pix_fmt="yuv420p")
+        for _ in range(5):
+            f.mux(video.encode(av.VideoFrame.from_ndarray(np.zeros((96, 160, 3), np.uint8), format="rgb24")))
+        f.mux(video.encode(None))
+    with av.open(str(tmp_path / "plain.mp4")) as plain, av.open(str(tmp_path / "clip.mp4"), "w") as f:
+        video = f.add_stream_from_template(plain.streams.video[0])
+        add_note = BitStreamFilterContext("h264_metadata=display_orientation=insert:rotate=90", plain.streams.video[0], video)
+        for packet in plain.demux(video=0):
+            for noted in add_note.filter(packet if packet.size else None):
+                noted.stream = video
+                f.mux(noted)
+    (tmp_path / "clip.json").write_text('{"object": "box"}')
+    assert [image.shape for _, image in Clip.open(tmp_path).frames(gray=True)] == [(160, 96)] * 5
