@@ -6,17 +6,21 @@ Kept by the lead session. At most two jobs run at once. A job starts only with 4
 
 Started at 4:25pm on December 24.
 
-- **The research check is finished.** 41 of 45 claims from sources held, and nothing breaks the design. The numbers that didn't hold are corrected in [RESEARCH.md](../RESEARCH.md).
-- **13 landed: clips and the viewer have limits.** Three reviews found seven ways to make a small file use a lot of memory, and all are fixed. The worst file we know of now costs about 100 MB. See it: `.venv\Scripts\python -m pytest tests/test_safety.py`.
-- **01 landed: clips of every kind of machine.** Five levels of random machines, filmed with a hand, play, friction and a phone's flaws. Two reviews found crown gears turning the wrong way, wrong friction and inertia for clutches, and three ways the clips gave the answer away. All are fixed but one: the size of the hung weight still says a lot about the hidden parts (synthetic correlation 0.89, was 0.95), though a real clip would show much of that too. Motion, lost motion and coasting meet their targets on unused seeds (synthetic). The pipeline still uses the simple clips until job 03's tracker is in. See it: `.venv\Scripts\python benchmarks/generator.py sheet` draws 20 of them. [Results](results/01-generator.md).
-- **06 is reviewed and in its second round. Its gain is much smaller than it first looked** (all synthetic). Its numbers are right, but it had tuned how likely "none of these" is, and the simple version hadn't. With both tuned, its log score on 300 unseen machines is 0.92 against 1.15 (lower is better), not against 1.99, and the simple version puts the right answer on top more often, 277 times against 268. The review also found that a second clip can wrongly rule out "none of these". If the second round doesn't clearly beat the tuned simple version, we keep the simple one. See it: `git show job/06-odds:docs/swarm/results/06-probabilities.md`.
-- **A rule was broken:** job 06 ran part of its test without the heavy-job lock while another project held it, in pieces just under two minutes. It slowed that project's job, but no numbers changed. The shared rules now say that splitting a long run doesn't get around the lock.
-- **`innards run` now says what's wrong with a clip.** It used to crash, search for minutes, or make up an angle for a part that stood still. It also no longer writes over a clip: `--out` refuses a folder that holds one. It took three reviews, because the first versions refused some good clips and let some bad ones through. All 69 benchmark clips still pass the new check for parts that stand still (synthetic).
-- **One clip given twice no longer makes the odds too sure.** Each copy counted as new evidence, and took one synthetic clip from 90% to 99%. `innards run` refuses that now. Whether the odds stay honest over several different clips of one machine hasn't been checked. Job 11 has to.
-- **The benchmark can't score old clips as new ones any more.** Every clip and measurement is stored under a fingerprint of the code that made it. The 187 MB of older clips in `data/bench/` aren't used now, and you can delete them.
-- **How jobs run:** the app only lets me start sessions on a turn you begin, so they run as helpers inside the lead session, each in its own worktree.
-- **Why clip 2011 fooled the odds** (synthetic): the prior favours a single pair of gears by about 3,600 to 1 over a train whose second pair is 1:1, and that pair's tone is too faint to argue back. Job 06 starts from this. See it: `benchmarks/belief.py` on the branch `job/06-probabilities`.
-- **What failed:** a first test for hearing the hidden shaft's own rhythm looked good until I ran it on perfectly even gears, where it found the same thing. It only helped with teeth as uneven as our generator assumes, and nobody has measured that on a real machine. Job 04 has to include that control.
+**Landed**
+- **01, clips of every kind of machine,** filmed with a hand, play, friction and a phone's flaws. `.venv\Scripts\python benchmarks\generator.py sheet` draws 20 of them. The pipeline still uses the simple clips until job 03's tracker is in. One flaw is left: the size of the hung weight still says a lot about the hidden parts. [Results](results/01-generator.md).
+- **13, limits on clips and the viewer.** The worst file we know of now costs about 100 MB of memory. [Results](results/13-safety.md).
+- **`innards run` says what's wrong with a clip,** where it used to crash, search for minutes or make up an angle.
+- **The same clip twice is refused.** It took one synthetic clip from 90% to 99% without anything new in it.
+- **The benchmark can't score old clips as new ones.** You can delete the 187 MB of older clips in `data/bench/`.
+- **The research check:** 41 of 45 claims from sources held, and nothing breaks the design. The wrong numbers are corrected in [RESEARCH.md](../RESEARCH.md).
+
+**Scores before and after:** no change on `main` yet, because the pipeline still uses the simple version of every stage.
+
+**What failed**
+- **06's gain is much smaller than it first looked** (synthetic). It had tuned how likely "none of these" is, and the simple version hadn't. With both tuned, its log score is 0.92 against 1.15 (lower is better), and the simple version puts the right answer on top more often, 277 times in 300 against 268. If its second round doesn't clearly win, we keep the simple one.
+- **Job 06 broke a rule.** It ran a long test without the heavy-job lock and slowed another project's job. No numbers changed, and the rules now say that splitting a run doesn't get around the lock.
+
+**Jobs run as helpers inside the lead session,** each in its own worktree, because the app only lets me start sessions on a turn you begin.
 
 ## Waiting on Warren
 
