@@ -101,11 +101,20 @@ def _write(out: Path, clips: list[Clip], evidence: list[Evidence], posterior: Po
 def _for_the_page(clip: Clip, evidence: list[Evidence], posterior: Posterior) -> dict:
     """What the viewer shows beside the twin. The tracks are of the clip it plays, so the two can turn in step."""
     advice = stages.advise(posterior, evidence)
+    start = {p.name: float(np.arctan2(p.centre[1] - p.tip[1], p.tip[0] - p.centre[0])) for p in clip.info.parts if p.tip}
     real = {t.part: np.isfinite(t.t) & np.isfinite(t.angle) for t in evidence[0].tracks}
     return {
         "schema": "innards.view/1",
         "clip": {"name": evidence[0].clip, "action": clip.info.action, "synthetic": clip.info.synthetic, "slow_motion": clip.info.slow_motion},
-        "tracks": [{"part": t.part, "t": t.t[real[t.part]].round(6).tolist(), "angle": t.angle[real[t.part]].round(5).tolist()} for t in evidence[0].tracks],
+        "tracks": [
+            {
+                "part": t.part,
+                "t": t.t[real[t.part]].round(6).tolist(),
+                "angle": t.angle[real[t.part]].round(5).tolist(),
+                "start": start.get(t.part),
+            }
+            for t in evidence[0].tracks
+        ],
         "measured": [
             {"clip": e.clip, "what": what, **asdict(number)}
             for e in evidence
