@@ -14,12 +14,9 @@ Get ready for the first real machine. Warren should be able to drop a file in a 
 - `docs/FILMING.md` has a first draft from the lead. Check every setting it names against the phone maker's own help pages, and keep it to one page.
 - A phone sound test: a one-minute WAV of steady tones and clicks at known pitches and levels, and a command that reads the phone's recording of it and says what the camera app did to the sound.
 
-**Known ways to get a raw traceback** (a review found these on 24 December). Each needs a failing test and a message that says what to do:
-- A clip marked `"use": "score"`: `ValueError` in `pipeline.py`.
-- A coasting clip where nothing moves: `LinAlgError` in `simple/dynamics.py`.
-- `--out` set to the clip's own folder: `PermissionError` in `cli.py`.
-- `demo --teeth 0,15` and `--teeth a,b`.
-- A steady clip where nothing moves doesn't crash, but hadn't finished after 55 seconds. Refuse it early, because there is no ratio to work out.
+**Already handled by the lead** (tests in `tests/test_pipeline.py`): clips kept for scoring, clips where nothing turns, a coast that never slows down, too few turns to narrow the gears down, `--out` set to a clip's own folder or to a file, and impossible `--teeth`.
+
+**Still open:** two clips from folders with the same name, such as `a/clip` and `b/clip`, write the same `evidence-clip.json`, so the second replaces the first. The drop folder has to give every clip its own name, and `innards run` should refuse two that match.
 
 **Done when**
 - One synthetic clip re-encoded into every format above gives the same answer as the original, or a clear reason why not.

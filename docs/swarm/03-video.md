@@ -24,6 +24,8 @@ Use classical methods. The research found no CPU timings for neural point tracke
 
 Job 01's generator won't exist when you start, so film with the simple one and add tilt, shake, blur and rolling shutter to its frames in your benchmark.
 
+**A part that stands still.** In `hold_output` and `hang_weight` clips a part may not move at all. The simple tracker takes away everything that stays put and used to read what was left, which is noise, as turning: on a frozen picture it said the output had turned 0.5 to 1.4 times, give or take 0.04° in the noisy ones (synthetic). It now says 0, give or take 3°, when a part strays little from its usual look, but it can't tell rocking by less than about 3° from standing still. Yours should, because the play in the gears shows up as exactly that. `pipeline.py` refuses clips where the crank turns less than 0.01 times, and counts on you to say 0 and not guess.
+
 **Done when,** on 40 held-out clips
 - Facing the machine: error under 0.2° rms, and under 0.1° for the part that repeats once per turn.
 - At 30° tilt with 2 px of shake and 20 ms of rolling shutter: under 0.6° rms.

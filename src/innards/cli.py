@@ -26,7 +26,7 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="innards", description="Phone clips in, a working twin out.")
     commands = parser.add_subparsers(dest="command", required=True)
     demo = commands.add_parser("demo", help="make a synthetic clip, work out what is inside, and show the twin")
-    demo.add_argument("--teeth", default="45,15", help="crank,output or crank,hidden,hidden,output")
+    demo.add_argument("--teeth", type=_teeth, default="45,15", help="crank,output or crank,hidden,hidden,output")
     demo.add_argument("--seed", type=int, default=0)
     demo.add_argument("--no-view", action="store_true", help="stop after printing the answer")
     real = commands.add_parser("run", help="work out what is inside from one object's clip folders")
@@ -43,6 +43,18 @@ def main(argv: list[str] | None = None) -> None:
         sys.exit(str(e))
 
 
+def _teeth(text: str) -> list[int]:
+    from .simple.search import TEETH
+
+    low, high = int(TEETH[0]), int(TEETH[-1])
+    teeth = [int(n) if n.strip().isdecimal() else 0 for n in text.split(",")]
+    if len(teeth) not in (2, 4) or not all(low <= n <= high for n in teeth):
+        raise argparse.ArgumentTypeError(
+            f"it needs two or four whole numbers from {low} to {high}, such as 45,15 or 48,16,36,12"
+        )
+    return teeth
+
+
 def _run(args) -> None:
     if args.command == "demo":
         _demo(args)
@@ -57,11 +69,8 @@ def _demo(args) -> None:
     from .simple.generate import one_mesh, two_mesh
     from .stages import make_clip
 
-    teeth = [int(n) for n in args.teeth.split(",")]
-    if len(teeth) not in (2, 4):
-        sys.exit("--teeth needs two or four numbers, such as 45,15 or 48,16,36,12")
-    truth = one_mesh(*teeth) if len(teeth) == 2 else two_mesh(*teeth)
-    name = f"demo-{'-'.join(map(str, teeth))}-{args.seed}"
+    truth = one_mesh(*args.teeth) if len(args.teeth) == 2 else two_mesh(*args.teeth)
+    name = f"demo-{'-'.join(map(str, args.teeth))}-{args.seed}"
     # Keep the fastest visible shaft near 5 turns a second, so a 60 fps camera can follow it.
     crank_hz = min(1.5, 7 / abs(truth.speeds()["output"]))
     print("Filming a synthetic clip with sound")

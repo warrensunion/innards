@@ -7,6 +7,7 @@ from dataclasses import replace
 import numpy as np
 
 from ..evidence import Evidence, Measured
+from ..media import ClipError
 from ..posterior import Posterior
 
 
@@ -53,6 +54,11 @@ def _coast(e: Evidence) -> tuple[Measured, Measured]:
     speed = np.abs(np.gradient(np.convolve(crank.at(even), np.ones(width) / width, "valid"), even[1] - even[0]))
     peak, turning = int(speed.argmax()), speed > 0.05 * speed.max()
     turning[:peak] = False
+    if turning.sum() < 5:
+        raise ClipError(
+            f"The crank never slows down in {e.clip}, and a coasting clip has to show that. Spin it, let go, and keep "
+            "filming until it stops."
+        )
     slowing = -np.gradient(speed, even[1] - even[0])
     columns = np.stack([speed, np.ones_like(speed)], axis=1)[turning]
     solution, left, *_ = np.linalg.lstsq(columns, slowing[turning], rcond=None)

@@ -18,6 +18,9 @@ from ..evidence import AngleTrack, Evidence
 BINS = 720  # half a degree each
 KEEP = 120  # angular frequencies used; detail finer than 3 degrees is mostly compression noise
 SAMPLES = 36  # frames used to find the still background and the centre
+# A part stands still when its ring strays from its usual look by less than this share of all there is to see. Synthetic
+# clips: at most 0.06 standing still, at least 0.70 turning. A part that rocks by up to about 3 degrees counts as still.
+STILL = 0.25
 
 
 def track(clip: Clip) -> Evidence:
@@ -30,15 +33,30 @@ def _tracks(clip: Clip) -> list[AngleTrack]:
         return []
     count = sum(1 for _ in clip.frames(gray=True))
     some = [image for i, (_, image) in enumerate(clip.frames()) if i % max(1, count // SAMPLES) == 0]
-    parts = [_recentre(p, some) for p in parts]
+    still_ones = {p.name for p in parts if _stands_still(p, some)}  # or their noise would be read as turning
+    parts = [p if p.name in still_ones else _recentre(p, some) for p in parts]
     maps = [_polar_map(p.centre, p.radius) for p in parts]
-    still = [_background(some, m) for m in maps]
+    backgrounds = [_background(some, m) for m in maps]
     times, spectra = [], [[] for _ in parts]
     for t, image in clip.frames():
         times.append(t)
-        for m, background, out in zip(maps, still, spectra):
-            out.append(_spectrum(image, m, background))
-    return [_finish(p, np.array(times), _align(np.array(s))[0]) for p, s in zip(parts, spectra)]
+        for p, m, background, out in zip(parts, maps, backgrounds, spectra):
+            if p.name not in still_ones:
+                out.append(_spectrum(image, m, background))
+    t = np.array(times)
+    return [_at_rest(p, t) if p.name in still_ones else _finish(p, t, _align(np.array(s))[0]) for p, s in zip(parts, spectra)]
+
+
+def _stands_still(p: VisiblePart, images: list[np.ndarray]) -> bool:
+    m = _polar_map(p.centre, p.radius)
+    usual = _background(images, m)
+    rms = lambda a: float(np.sqrt(np.mean(a**2)))
+    moving, there = rms(np.array([_strip(i, m) - usual for i in images])), rms(usual - usual.mean(axis=1, keepdims=True))
+    return moving <= STILL * (moving + there)
+
+
+def _at_rest(p: VisiblePart, t: np.ndarray) -> AngleTrack:
+    return AngleTrack(p.name, t, np.zeros(len(t)), np.full(len(t), 1e-4), drift=float(np.radians(3)))
 
 
 def _polar_map(centre, radius: float, rings: int = 24) -> tuple[np.ndarray, np.ndarray]:
