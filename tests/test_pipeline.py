@@ -83,6 +83,38 @@ def test_a_clip_with_no_steady_turning_says_what_to_film():
         combined_ratio([Evidence("clip", "coast")])
 
 
+def folder_with(folder, video: bytes):
+    folder.mkdir(parents=True)
+    (folder / "clip.mp4").write_bytes(video)
+    (folder / "clip.json").write_text('{"object": "box", "parts": [{"name": "crank", "centre": [60, 80], "radius": 40}, {"name": "output", "centre": [180, 80], "radius": 40}]}')
+    return Clip.open(folder)
+
+
+def test_one_video_given_twice_is_refused(tmp_path):
+    """It would count as twice the evidence. On one synthetic clip a second copy took the odds from 90% to 99%."""
+    first, copy = folder_with(tmp_path / "steady", b"the same"), folder_with(tmp_path / "steady-again", b"the same")
+    for clips in ([first, first], [first, copy]):
+        with pytest.raises(ClipError, match="hold the same video"):
+            run(clips, tmp_path / "run")
+    assert not (tmp_path / "run").exists()
+
+
+def test_two_clips_whose_results_would_share_a_name_are_refused(tmp_path):
+    clips = [folder_with(tmp_path / "bike" / "Steady", b"one"), folder_with(tmp_path / "drill" / "steady", b"two")]
+    with pytest.raises(ClipError, match="Rename one"):  # Windows sees no difference between the two names
+        run(clips, tmp_path / "run")
+
+
+def test_different_clips_are_all_used(tmp_path, monkeypatch):
+    monkeypatch.setattr(pipeline, "observe", lambda clip: Evidence(clip.folder.name, "crank_steady"))
+    monkeypatch.setattr(pipeline.stages, "candidates", lambda evidence: [])
+    monkeypatch.setattr(pipeline.stages, "weigh", lambda candidates, evidence: Posterior((), none_of_these=1.0))
+    clips = [folder_with(tmp_path / name, video) for name, video in (("a", b"one"), ("b", b"two"), ("c", b"three"))]
+    with pytest.raises(ClipError, match="None of the gear trains"):
+        run(clips, tmp_path / "run")
+    assert sorted(f.name for f in (tmp_path / "run").glob("evidence-*")) == ["evidence-a.json", "evidence-b.json", "evidence-c.json"]
+
+
 def picture_of(crank, output, label=False, half=False, hand=None, nudge=0, light=1.0):
     """Two wheels with a blue patch each. A red label can sit still behind them, or a whole red half with the patch in
     pink, which is hard to tell from red. A hand can pass over them, and the light can fade."""

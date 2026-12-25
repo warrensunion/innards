@@ -16,7 +16,7 @@ Get ready for the first real machine. Warren should be able to drop a file in a 
 
 **Already handled by the lead** (tests in `tests/test_pipeline.py`): clips kept for scoring, clips where nothing turns, a coast that never slows down, too few turns to narrow the gears down, sound at 8 kHz, a read-only clip, `--out` set to a folder that holds a clip or can't be made, and impossible `--teeth`, `--seed` or `--port`.
 
-**Still open:** two clips from folders with the same name, such as `a/clip` and `b/clip`, write the same `evidence-clip.json`, so the second replaces the first. The drop folder has to give every clip its own name, and `innards run` should refuse two that match.
+`innards run` also refuses the same video twice, because every clip counts as new evidence, and two clips from folders with the same name, because their results would replace each other. So the drop folder has to give every clip its own name, and leave out a video it already has. A copy that was compressed again still gets through.
 
 **Done when**
 - One synthetic clip re-encoded into every format above gives the same answer as the original, or a clear reason why not.
