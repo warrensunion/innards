@@ -5,6 +5,7 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
+from innards import stages
 from innards.evidence import AngleTrack, Evidence, OrderSpectrum
 from innards.mechanism import Mechanism
 from innards.media import ClipError
@@ -64,8 +65,15 @@ def test_two_stage_train_leaves_exactly_seven_that_no_one_could_tell_apart():
 def test_clips_that_contradict_each_other_are_refused(other, order):
     """Averaging a bike's ratio over two of its gears gave 95% to a pair of gears that isn't on it."""
     clips = [steady(one_mesh(45, 16), "low"), steady(one_mesh(45, 16), "low again"), steady(other, "high")]
-    with pytest.raises(ClipError, match="one gear.*low.*high|one gear.*high.*low"):
-        infer(clips[::order])
+    for stage in (stages.candidates, infer):
+        with pytest.raises(ClipError, match="one gear.*low.*high|one gear.*high.*low"):
+            stage(clips[::order])
+
+
+def test_too_many_trains_from_clips_that_disagree_a_little_says_to_leave_one_out():
+    train = two_mesh(20, 30, 15, 30)
+    with pytest.raises(ClipError, match="leave out"):
+        infer([steady(train), steady(train, late=np.radians(6))])
 
 
 def test_play_taken_up_in_one_clip_is_not_a_contradiction():

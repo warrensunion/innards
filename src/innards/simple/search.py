@@ -29,9 +29,10 @@ def candidates(evidence: list[Evidence]) -> list[Candidate]:
     ratio, sigma = combined_ratio(evidence)
     found = list(islice(chain(_one_mesh(ratio, sigma), _two_stage(ratio, sigma)), MOST + 1))
     if len(found) > MOST:
+        or_else = ", or leave out a clip that doesn't match the others" if len(evidence) > 1 else ""
         raise ClipError(
             f"The clips only show that the output turns {ratio:.3g} times per turn of the crank, give or take "
-            f"{WIDTH * sigma:.2g}. Over {MOST:,} gear trains fit that. Film more turns of the crank, at least ten."
+            f"{WIDTH * sigma:.2g}. Over {MOST:,} gear trains fit that. Film more turns of the crank, at least ten{or_else}."
         )
     return found
 
