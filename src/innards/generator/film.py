@@ -313,7 +313,7 @@ def one_thread() -> Iterator[None]:
 
 def shoot(scene: Scene, view: View, camera: Camera, shake: Shake, times: np.ndarray, seed: int) -> Iterator[np.ndarray]:
     """Yield each frame as RGB."""
-    rng = np.random.default_rng(seed)
+    rng = np.random.default_rng([seed, 3])  # 3, because the motion is drawn from the same seed
     steady = camera.shake_px == 0
     wide = _still(scene, view)
     room = cv2.resize(wide, (WIDTH + 2 * OVERSCAN, HEIGHT + 2 * OVERSCAN), interpolation=cv2.INTER_AREA)

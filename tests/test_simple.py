@@ -13,7 +13,7 @@ from innards.pipeline import infer
 from innards.simple.advise import advise
 from innards.simple.dynamics import measure_dynamics
 from innards.simple.generate import one_mesh, simulate, two_mesh
-from innards.simple.search import combined_ratio
+from innards.simple.search import combined_ratio, measure_ratio
 from innards.simple.twin import build
 
 DRIFT = np.radians(0.5)
@@ -74,6 +74,14 @@ def test_too_many_trains_from_clips_that_disagree_a_little_says_to_leave_one_out
     train = two_mesh(20, 30, 15, 30)
     with pytest.raises(ClipError, match="leave out"):
         infer([steady(train), steady(train, late=np.radians(6))])
+
+
+def test_the_ratio_uses_the_error_over_the_whole_clip_when_both_parts_give_it():
+    e = steady(one_mesh(45, 15))
+    turned = np.ptp(e.track("crank").angle)
+    crank, output = (replace(e.track(p), end_to_end=x) for p, x in (("crank", 0.01), ("output", 0.04)))
+    assert measure_ratio(crank, output)[1] == pytest.approx(np.hypot(0.04, 3 * 0.01) / turned)
+    assert measure_ratio(e.track("crank"), output) == measure_ratio(*e.tracks)  # one alone isn't enough
 
 
 def test_play_taken_up_in_one_clip_is_not_a_contradiction():

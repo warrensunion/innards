@@ -50,16 +50,15 @@ def _make(
     machine_seed: int | None,
 ) -> Clip:
     folder.mkdir(parents=True, exist_ok=True)
-    streams = [np.random.default_rng(s) for s in np.random.SeedSequence(seed).spawn(5)]
-    if machine_seed is not None:
-        streams[:2] = [np.random.default_rng(s) for s in np.random.SeedSequence(machine_seed).spawn(2)]
+    machine = np.random.SeedSequence(seed if machine_seed is None else machine_seed).spawn(2)
+    streams = [np.random.default_rng(s) for s in [*machine, *np.random.SeedSequence(seed).spawn(5)[2:]]]
     layout = arrange(m, streams[0])
     run = simulate(layout.mechanism, shot, seed, machine_seed)
     look = look or Look.random(streams[1], camera)
     stage = Stage(layout, run, look, camera, streams[2])
     shake = Shake.of(camera, shot.seconds, streams[3])
     times = frame_times(camera, shot, streams[4])
-    sound, recording = _record(run, shot.seconds, recording, seed)
+    sound, recording = _record(run, shot.seconds, recording, seed, seed if machine_seed is None else machine_seed)
     _write(folder / "clip.mp4", shoot(stage.scene, stage.view, camera, shake, times, seed), times, shot.fps, camera.crf, sound, recording.bitrate)
     parts = stage.parts(shake)
     kg, radius = run.weight or (None, None)
@@ -307,7 +306,7 @@ def looked_up(readout_s: float, rng: np.random.Generator) -> float | None:
     return 0.0 if readout_s == 0 else 0.006 if readout_s < 0.0105 else 0.02
 
 
-def _record(run: Run, seconds: float, recording: Recording, seed: int) -> tuple[np.ndarray, Recording]:
+def _record(run: Run, seconds: float, recording: Recording, seed: int, machine_seed: int = 0) -> tuple[np.ndarray, Recording]:
     """The sound, and the settings that really went into it.
 
     A delay is made here: the sound covers more time than the picture, and the clip is cut out of it. Moving a sound of
@@ -322,9 +321,9 @@ def _record(run: Run, seconds: float, recording: Recording, seed: int) -> tuple[
     angles = {k: np.interp(t, run.t, v) for k, v in run.angles.items()}  # it stands still until the clip starts
     machine, used = (run.mechanism, t, angles), recording
     if stages.synthesize.__module__.startswith("innards.simple"):
-        # It only knows pairs of gears, and ignores suppression. Delete this and _as_gears once job 02 is in use.
-        machine, used = _as_gears(*machine), replace(recording, suppression_db=0.0)
-    sound = stages.synthesize(*machine, replace(used, delay_s=0.0), seed + 1)
+        # It only knows pairs of gears, and ignores suppression and gain. Delete this and _as_gears once job 02 is in use.
+        machine, used = _as_gears(*machine), replace(recording, suppression_db=0.0, gain_db=0.0)
+    sound = stages.synthesize(*machine, replace(used, delay_s=0.0), seed + 1, machine_seed)
     start = round((lead - recording.delay_s) * RATE)
     return sound[start : start + round(seconds * RATE)], used
 

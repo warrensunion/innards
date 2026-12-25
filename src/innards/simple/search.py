@@ -62,7 +62,10 @@ def measure_ratio(crank: AngleTrack, output: AngleTrack) -> tuple[float, float]:
     """Output turns per crank turn, and its standard error, from the slope of one angle against the other."""
     x = crank.at(output.t)
     slope = np.polyfit(x, output.angle, 1)[0]
-    error = np.hypot(np.hypot(output.drift, output.sigma[0]), slope * np.hypot(crank.drift, crank.sigma[0]))
+    if output.end_to_end is None or crank.end_to_end is None:
+        error = np.hypot(np.hypot(output.drift, output.sigma[0]), slope * np.hypot(crank.drift, crank.sigma[0]))
+    else:
+        error = np.hypot(output.end_to_end, slope * crank.end_to_end)
     return float(slope), float(error / np.ptp(x))
 
 
