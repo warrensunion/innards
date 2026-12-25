@@ -27,7 +27,7 @@ Up to ten sessions build this project at once, each in its own worktree. These r
 - Match the code that's there: short modules, plain names, and comments only for reasons the code can't show.
 - Check papers and docs at the source, not from memory, and link what you used.
 
-**Keep it lean.** Plan usage is shared and nearly used up. Read only what you need, print little, don't start subagents, and stop when "Done when" is met or you can say exactly why it can't be.
+**Keep it lean.** Five projects share the plan's usage. Read only what you need, print little, don't start subagents, and stop when "Done when" is met or you can say exactly why it can't be.
 
 **Finish** by writing `docs/swarm/results/<your job's file name>`, at most one page, and committing it:
 1. What works, with the command that shows it.
