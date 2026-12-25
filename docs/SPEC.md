@@ -28,7 +28,7 @@ make_clip ──► clip folder ──► track ──► listen ──► measu
 | `advise` | `(Posterior, list[Evidence]) -> list[Advice]` | Which clip to film next, best first |
 | `build` | `(Posterior, folder, name) -> Path` | Writes `twin.xml`, then `twin.json`. That file marks a finished run, so it comes last, and whole or not at all: write `twin.json.part` and rename it |
 
-`make_clip` calls one more stage, the sound generator: `synthesize(Mechanism, t, angles, Recording, seed, machine_seed=None) -> samples` at 48 kHz. Clips with the same `machine_seed` are of one machine, with the same teeth and case. `make_clip` and `synthesize` are only for synthetic clips. A real clip starts at `track`.
+`make_clip` calls one more stage, the sound generator: `synthesize(Mechanism, t, angles, Recording, seed, machine_seed=None, voice=None) -> samples` at 48 kHz. Clips with the same `machine_seed` are of one machine, with the same teeth and case. `voice` holds what the machine sounds like beyond that, such as a gear off centre or a clutch's clicks. It's drawn from the `machine_seed` when it's left out, and `truth.json` lists it. `make_clip` and `synthesize` are only for synthetic clips. A real clip starts at `track`.
 
 A stage that needs another one, such as `make_clip` calling `synthesize`, imports `innards.stages` inside the function, because `stages.py` imports every stage.
 

@@ -10,8 +10,9 @@ from pathlib import Path
 import av
 import numpy as np
 
+from ..acoustics import Voice
 from ..clip import Clip, ClipInfo, VisiblePart
-from ..mechanism import GROUND, Linkage, Mechanism, Mesh, Planetary, Shaft
+from ..mechanism import Linkage, Mechanism
 from ..shot import Camera, Recording, Shot
 from . import look as looks
 from .film import FOCAL, HEIGHT, WIDTH, Drum, Flat, Path as Way, Scene, Shake, View, frame_times, one_thread, shoot
@@ -58,7 +59,9 @@ def _make(
     stage = Stage(layout, run, look, camera, streams[2])
     shake = Shake.of(camera, shot.seconds, streams[3])
     times = frame_times(camera, shot, streams[4])
-    sound, recording = _record(run, shot.seconds, recording, seed, seed if machine_seed is None else machine_seed)
+    which = seed if machine_seed is None else machine_seed
+    voice = Voice.ordinary(which)
+    sound = _record(run, shot.seconds, recording, seed, which, voice)
     _write(folder / "clip.mp4", shoot(stage.scene, stage.view, camera, shake, times, seed), times, shot.fps, camera.crf, sound, recording.bitrate)
     parts = stage.parts(shake)
     kg, radius = run.weight or (None, None)
@@ -75,8 +78,9 @@ def _make(
         "shot": asdict(replace(shot, weight_kg=kg, weight_radius_m=radius)),
         "camera": asdict(camera),
         "recording": asdict(recording),
+        "voice": asdict(voice),
         "seed": seed,
-        "machine_seed": seed if machine_seed is None else machine_seed,
+        "machine_seed": which,
         "driven": asdict(run.driven),
         "shafts": {k: {"inertia": run.inertia[k], "viscous": run.viscous[k], "coulomb": run.coulomb[k]} for k in run.angles},
         "play": run.play,
@@ -306,8 +310,8 @@ def looked_up(readout_s: float, rng: np.random.Generator) -> float | None:
     return 0.0 if readout_s == 0 else 0.006 if readout_s < 0.0105 else 0.02
 
 
-def _record(run: Run, seconds: float, recording: Recording, seed: int, machine_seed: int = 0) -> tuple[np.ndarray, Recording]:
-    """The sound, and the settings that really went into it.
+def _record(run: Run, seconds: float, recording: Recording, seed: int, machine_seed: int = 0, voice: Voice | None = None) -> np.ndarray:
+    """The sound of the clip.
 
     A delay is made here: the sound covers more time than the picture, and the clip is cut out of it. Moving a sound of
     the clip's own length would leave silence as long as the delay.
@@ -319,29 +323,9 @@ def _record(run: Run, seconds: float, recording: Recording, seed: int, machine_s
     lead = max(LEAD, recording.delay_s)
     t = np.arange(round(-lead / STEP), round((seconds + TAIL) / STEP) + 1) * STEP
     angles = {k: np.interp(t, run.t, v) for k, v in run.angles.items()}  # it stands still until the clip starts
-    machine, used = (run.mechanism, t, angles), recording
-    if stages.synthesize.__module__.startswith("innards.simple"):
-        # It only knows pairs of gears, and ignores suppression and gain. Delete this and _as_gears once job 02 is in use.
-        machine, used = _as_gears(*machine), replace(recording, suppression_db=0.0, gain_db=0.0)
-    sound = stages.synthesize(*machine, replace(used, delay_s=0.0), seed + 1, machine_seed)
+    sound = stages.synthesize(run.mechanism, t, angles, replace(recording, delay_s=0.0), seed + 1, machine_seed, voice)
     start = round((lead - recording.delay_s) * RATE)
-    return sound[start : start + round(seconds * RATE)], used
-
-
-def _as_gears(m: Mechanism, t: np.ndarray, angles: dict) -> tuple[Mechanism, np.ndarray, dict]:
-    """Only what makes a tooth tone, as pairs of gears. A planetary set sounds like its sun against its ring, seen from
-    the carrier."""
-    turn = {GROUND: np.zeros(len(t)), **angles}
-    pairs, seen = [], {}
-    for i, c in enumerate(m.couplings):
-        if isinstance(c, Planetary):
-            seen |= {f"sun{i}": turn[c.sun] - turn[c.carrier], f"ring{i}": turn[c.ring] - turn[c.carrier]}
-            pairs.append(Mesh(f"sun{i}", f"ring{i}", c.teeth_sun, c.teeth_ring))
-        elif isinstance(c, Mesh) and c.kind not in ("belt", "friction"):
-            seen |= {c.a: turn[c.a], c.b: turn[c.b]}
-            pairs.append(c)
-    seen = seen or {m.input: angles[m.input]}
-    return Mechanism(tuple(Shaft(k, False) for k in seen), tuple(pairs), input=next(iter(seen))), t, seen
+    return sound[start : start + round(seconds * RATE)]
 
 
 def _write(path: Path, frames, times: np.ndarray, fps: int, crf: int, sound: np.ndarray, bitrate: int) -> None:

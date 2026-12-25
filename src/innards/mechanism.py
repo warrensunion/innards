@@ -182,6 +182,8 @@ class Mechanism:
         moves have none, because they speed up and slow down through the turn.
 
         The tone's frequency in Hz is this order times the input speed in turns per second.
+        For a planetary set this is how often teeth meet. A still phone hears lines beside it, at multiples of the number
+        of planets.
         """
         speed = self.steady() | {GROUND: 0.0}
         orders = []
