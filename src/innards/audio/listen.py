@@ -8,15 +8,18 @@ import numpy as np
 from scipy.signal import find_peaks
 
 from ..clip import Clip
-from ..evidence import AngleTrack, Evidence, OrderPeak, OrderSpectrum
-from .align import Aligned, align
+from ..evidence import AngleTrack, Evidence, Measured, OrderPeak, OrderSpectrum
+from .align import SLOWEST, Aligned, align
 from .bands import Bands, split
 from .clicks import Clicks, count, knocks
 from .hidden import PARTNERS, Rhythm, rhythm, strengths
+from .recording import complaints
 from .orders import MAX_ORDER, even_angles, power_over_floor
 from .tones import find_tones
 
 PAD = 4  # so a line can't fall between two bins
+# A knock is loudest a little after the teeth meet, by an amount that depends on the case.
+RING, RING_SPREAD = 0.0008, 0.0012  # seconds, from tuning machines
 
 
 @dataclass(frozen=True)
@@ -37,13 +40,19 @@ def hear(clip: Clip, evidence: Evidence) -> Heard:
     turning = [t for t in evidence.tracks if t.turns >= 2]
     if not turning:
         return Heard(replace(evidence, warnings=(*evidence.warnings, "No part turned twice, so the sound wasn't used.")))
-    bands = split(clip.sound())
+    sound = clip.sound()
+    bands = split(sound)
     aligned = align(bands, turning)
     spectra = tuple(order_spectrum(bands, t, aligned) for t in turning)
     turns = {t.part: _turns(*aligned.angle(t)) for t in turning}
     rhythms = _rhythms(bands, spectra, turns)
     clicks = tuple(count(knocks(bands), turns)) if evidence.action == "crank_slow" else ()
-    return Heard(replace(evidence, spectra=spectra), rhythms, clicks, aligned)
+    warnings = [*evidence.warnings, *complaints(sound)]
+    if not aligned.sure:
+        warnings.append("The delay between sound and picture can't be told from this clip. Speed up and slow down as you turn.")
+    delay = Measured(aligned.delay - RING, float(np.hypot(aligned.sigma, RING_SPREAD))) if aligned.sure else None
+    heard = replace(evidence, spectra=spectra, audio_delay=delay, warnings=tuple(warnings))
+    return Heard(heard, rhythms, clicks, aligned)
 
 
 def _turns(t: np.ndarray, angle: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -83,7 +92,9 @@ def order_spectrum(bands: Bands, track: AngleTrack, aligned: Aligned) -> OrderSp
 
 
 def _weights(over: np.ndarray, orders: np.ndarray) -> np.ndarray:
-    return np.full(len(over), 1 / len(over))
+    """Bands count by how far their strongest lines stand out in this clip."""
+    clear = np.sort(over[:, orders > SLOWEST], axis=1)[:, -200:].mean(axis=1)
+    return clear / clear.sum()
 
 
 def _peaks(orders: np.ndarray, level_db: np.ndarray, resolution: float, least_db: float = 12.0):

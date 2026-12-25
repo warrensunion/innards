@@ -33,7 +33,11 @@ class Aligned:
     delay: float
     sigma: float  # of the delay
     wobble: dict[str, np.ndarray]  # by part: cosine and sine of the angle error, once per turn, then twice
-    rival: float  # how much worse the best delay somewhere else is, in log odds
+    rival: float  # log odds against the best delay somewhere else
+
+    @property
+    def sure(self) -> bool:
+        return self.sigma < 0.002 and self.rival > 4 and abs(self.delay) < 0.95 * LONGEST
 
     def angle(self, track: AngleTrack) -> tuple[np.ndarray, np.ndarray]:
         """When each angle was heard, and the corrected angle."""
@@ -101,10 +105,11 @@ def align(bands: Bands, tracks: list[AngleTrack]) -> Aligned:
     delay, wobble = float(grid[total.argmax()]), {t.part: still for t in tracks}
     for _ in range(2):  # the second time, the lines are picked from a spectrum that is already sharp
         heard = [_Reference(bands, replace(t, angle=t.angle + _waves(t.angle) @ wobble[t.part]), delay) for t in tracks]
-        change, spread, fall = _climb(heard, wobble, delay, grid)
+        change, spread = _climb(heard, wobble, delay)
         delay += change[0]
         wobble = {t.part: wobble[t.part] + change[1 + i * len(still) :][: len(still)] for i, t in enumerate(tracks)}
-    return Aligned(delay, spread, wobble, fall)
+    elsewhere = total[np.abs(grid - grid[total.argmax()]) > 0.02].max()
+    return Aligned(delay, spread, wobble, float(TRUST * (total.max() - elsewhere)))
 
 
 def _step(tracks: list[AngleTrack]) -> float:
@@ -113,8 +118,8 @@ def _step(tracks: list[AngleTrack]) -> float:
     return float(np.clip(0.5 / (change + 1e-9), 0.003, 0.008))
 
 
-def _climb(heard: list[_Reference], wobble: dict, delay: float, grid: np.ndarray) -> tuple[np.ndarray, float, float]:
-    """Best change of delay and of every wobble, the delay's spread, and how far behind the best delay elsewhere is."""
+def _climb(heard: list[_Reference], wobble: dict, delay: float) -> tuple[np.ndarray, float]:
+    """Best change of the delay and of every wobble, and the delay's spread."""
     waves = 2 * len(WAVES)
     before = np.concatenate([wobble[h.track.part] for h in heard])
     scale = np.r_[USUAL_DELAY, np.full(len(before), USUAL_WOBBLE)]
@@ -136,4 +141,4 @@ def _climb(heard: list[_Reference], wobble: dict, delay: float, grid: np.ndarray
         spread = float(np.sqrt(max(np.linalg.inv((bend + bend.T) / 2)[0, 0], 0)) * scale[0])
     except np.linalg.LinAlgError:
         spread = np.inf
-    return best.x * scale, spread, 0.0
+    return best.x * scale, spread

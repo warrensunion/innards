@@ -9,8 +9,8 @@ import numpy as np
 from ..evidence import OrderSpectrum
 from ..simple.weigh import LineScore
 
-TEETH = range(6, 101)
-LEAST = 4.0  # log odds a tone has to add to be believed
+TEETH = range(8, 101)
+LEAST = 5.0  # log odds a tone has to add to be believed
 MOST = 3
 
 
@@ -27,16 +27,29 @@ def find_tones(spectra: tuple[OrderSpectrum, ...], turns: dict[str, float]) -> l
     score = LineScore(list(spectra), speed.get("output", 1.0) / speed.get("crank", 1.0))
     bases = lambda orders: [{name: o / v for name, v in speed.items()} for o in orders]
     orders = sorted({round(n * v, 6) for v in speed.values() for n in TEETH})
-    found: list[float] = []
-    total = 0.0
-    for _ in range(MOST):
-        gains = [(score(bases([*found, o])) - total, o) for o in orders if all(abs(o - f) > 0.01 * f for f in found)]
-        gain, best = max(gains)
-        if gain < LEAST:
+    alone = {o: score(bases([o])) for o in orders}
+    top = sorted(orders, key=alone.get, reverse=True)[:12]
+    worth = {(o,): alone[o] - LEAST for o in top}
+    # Pairs are tried as pairs. One low count can explain two tones badly, and would otherwise be taken first.
+    worth |= {(a, b): score(bases([a, b])) - _price(a, b) for a in top for b in top if a != b}
+    found = list(max(worth, key=worth.get))
+    total = max(worth.values())
+    if total < 0:
+        return []
+    while len(found) < MOST:
+        gain = {o: score(bases([*found, o])) - sum(_price(f, o) for f in found) - LEAST for o in orders if o not in found}
+        best = max(gain, key=gain.get)
+        if gain[best] < total:
             break
         found.append(best)
-        total += gain
+        total = gain[best]
     return [Tone(o, _whole(o, speed, spectra)) for o in found]
+
+
+def _price(a: float, b: float) -> float:
+    """A second tone at a simple multiple of the first is usually the first one's own harmonics."""
+    ratio = max(a, b) / min(a, b)
+    return 2 * LEAST + (6.0 if min(abs(ratio - k) for k in (1, 2, 3, 4)) < 0.01 else 0.0)
 
 
 def _whole(order: float, speed: dict[str, float], spectra) -> dict[str, int]:
