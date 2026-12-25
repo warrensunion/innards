@@ -22,6 +22,8 @@ class AngleTrack:
     symmetry: int = 1  # the part looks the same after 1/symmetry of a turn, so fast motion may be aliased
     # Other readings of an aliased track: (extra turns per second, probability). Add 2 pi x extra x t to angle.
     aliases: tuple[tuple[float, float], ...] = ((0.0, 1.0),)
+    centre: tuple[float, float] | None = None  # where the part turns about in the first frame, in pixels, from the picture itself
+    radius: float | None = None  # and its size, in pixels
 
     def at(self, t: np.ndarray) -> np.ndarray:
         return np.interp(t, self.t, self.angle)
@@ -79,6 +81,8 @@ class Evidence:
     lost_motion: Measured | None = None  # crank angle in radians between reversing and the output following
     coast_viscous: Measured | None = None  # viscous friction / inertia at the crank, 1/s
     coast_coulomb: Measured | None = None  # dry friction / inertia at the crank, rad/s^2
+    weight: tuple[float, float] | None = None  # kg and metres, as stated for a hang_weight clip
+    inertia: Measured | None = None  # at the crank, kg m^2, which only a hung weight can give
     audio_delay: Measured | None = None  # seconds the sound lags the picture
     warnings: tuple[str, ...] = field(default=())
 
@@ -93,14 +97,19 @@ class Evidence:
         raw = json.loads(path.read_text(encoding="utf-8"))
         arrays = lambda d, keys: {k: np.asarray(v) if k in keys else v for k, v in d.items()}
         raw["tracks"] = tuple(
-            AngleTrack(**{**arrays(t, ("t", "angle", "sigma")), "aliases": tuple(map(tuple, t["aliases"]))})
+            AngleTrack(**{**arrays(t, ("t", "angle", "sigma")), "aliases": tuple(map(tuple, t["aliases"])), "centre": _pair(t.get("centre"))})
             for t in raw["tracks"]
         )
         raw["spectra"] = tuple(
             OrderSpectrum(**{**arrays(s, ("orders", "level_db")), "peaks": tuple(OrderPeak(**p) for p in s["peaks"])})
             for s in raw["spectra"]
         )
-        for key in ("lost_motion", "coast_viscous", "coast_coulomb", "audio_delay"):
-            raw[key] = Measured(**raw[key]) if raw[key] else None
+        for key in ("lost_motion", "coast_viscous", "coast_coulomb", "inertia", "audio_delay"):
+            raw[key] = Measured(**raw[key]) if raw.get(key) else None
+        raw["weight"] = _pair(raw.get("weight"))
         raw["warnings"] = tuple(raw["warnings"])
         return Evidence(**raw)
+
+
+def _pair(v: list | None) -> tuple[float, float] | None:
+    return tuple(v) if v else None

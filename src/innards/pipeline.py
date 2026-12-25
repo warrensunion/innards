@@ -3,9 +3,13 @@
 from __future__ import annotations
 
 import filecmp
+import json
 import shutil
+from dataclasses import asdict, replace
 from itertools import combinations
 from pathlib import Path
+
+import numpy as np
 
 from . import stages
 from .clip import Clip
@@ -16,6 +20,8 @@ from .posterior import Posterior
 
 def observe(clip: Clip) -> Evidence:
     seen = stages.track(clip)
+    if clip.info.weight_kg and clip.info.weight_radius_m:
+        seen = replace(seen, weight=(clip.info.weight_kg, clip.info.weight_radius_m))
     if seen.action in ("crank_steady", "crank_slow"):  # the ratio comes from these
         lost = sorted({"crank", "output"} - {t.part for t in seen.tracks})
         if lost:
@@ -68,8 +74,9 @@ def _write(out: Path, clips: list[Clip], evidence: list[Evidence], posterior: Po
     """Replace an earlier run's files with this one's. The old twin goes first and the new one comes last, so a run that is
     stopped halfway never leaves a twin beside another machine's clip."""
     _make_room(out)  # again, because somebody may have put a clip there in the minutes since
+    view = json.dumps(_for_the_page(clips[0], evidence, posterior), allow_nan=False)  # before anything old goes
     odds, video = out / "posterior.json", out / "clip.mp4"
-    for old in ("twin.json", "twin.xml"):
+    for old in ("twin.json", "twin.xml", "view.json"):
         (out / old).unlink(missing_ok=True)
     if odds.exists():
         for old in out.glob("evidence-*.json"):
@@ -83,8 +90,28 @@ def _write(out: Path, clips: list[Clip], evidence: list[Evidence], posterior: Po
     if video.exists():
         video.chmod(0o666)  # an older version left a read-only copy of a read-only clip
     shutil.copyfile(clips[0].media, video)
+    (out / "view.json").write_text(view, encoding="utf-8")
     if posterior.hypotheses:
         stages.build(posterior, out, clips[0].info.object)
+
+
+def _for_the_page(clip: Clip, evidence: list[Evidence], posterior: Posterior) -> dict:
+    """What the viewer shows beside the twin. The tracks are of the clip it plays, so the two can turn in step."""
+    advice = stages.advise(posterior, evidence)
+    real = {t.part: np.isfinite(t.t) & np.isfinite(t.angle) for t in evidence[0].tracks}
+    return {
+        "schema": "innards.view/1",
+        "clip": {"name": evidence[0].clip, "action": clip.info.action, "synthetic": clip.info.synthetic, "slow_motion": clip.info.slow_motion},
+        "tracks": [{"part": t.part, "t": t.t[real[t.part]].round(6).tolist(), "angle": t.angle[real[t.part]].round(5).tolist()} for t in evidence[0].tracks],
+        "measured": [
+            {"clip": e.clip, "what": what, **asdict(number)}
+            for e in evidence
+            for what in ("lost_motion", "coast_viscous", "coast_coulomb", "inertia")
+            if (number := getattr(e, what)) and np.isfinite([number.value, number.sigma]).all()
+        ],
+        "warnings": [{"clip": e.clip, "text": text} for e in evidence for text in e.warnings],
+        "advice": {"why": advice[0].why, "shot": asdict(advice[0].shot)} if advice else None,
+    }
 
 
 def _all_different(clips: list[Clip]) -> None:

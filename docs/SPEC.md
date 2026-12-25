@@ -66,6 +66,8 @@ Shaft names are fixed: `crank` is the driven input, `output` is the visible outp
 `Evidence` holds everything learned from one clip. A stage leaves a field empty when it couldn't measure it, and adds a plain sentence to `warnings`. It never fills in a guess.
 
 - `AngleTrack.sigma` is random error, independent between frames. `drift` is error that neighbouring frames share. They are separate because averaging removes the first and not the second. `end_to_end` is the error of the whole turn from start to finish, for the gear ratio. It's None when a tracker doesn't work it out, and the ratio then uses the other two, which overstates its error.
+- `AngleTrack.centre` and `radius` are where the part really is, worked out from the picture. The clicks in `clip.json` can be 10% off, so a tracker that didn't work it out leaves them None.
+- `weight` is what somebody hung on the machine, copied from `clip.json`. `inertia` needs one.
 - `AngleTrack.aliases` lists other speeds that would look the same on film, with their probabilities. The video stage doesn't choose between them. Inference does.
 - `OrderSpectrum` is the whole curve, in dB above the local noise floor. Peaks alone would lose two kinds of evidence: tones that should be there and aren't, and faint sidebands.
 - Loudness is never evidence about friction. Phones adjust gain as they record.
@@ -91,6 +93,27 @@ Shaft names are fixed: `crank` is the driven input, `output` is the visible outp
 | `probability` | `mechanism`, `group`, `group_size`, `none_of_these` |
 | `alternatives` | the next most likely mechanisms, with probabilities |
 | `assumed` | which numbers in the model nothing has measured, such as scale or friction |
+
+Job 08 adds these keys. Until then they're missing, and whoever reads a twin has to cope with that.
+
+| Key | Holds |
+|---|---|
+| `position_from` on each shaft, `size_from` on each gear | `"video"` or `"assumed"` |
+| `role` and `offset` on each gear | `"sun"`, `"planet"` or `"ring"` in a planetary set, and where a planet sits from its carrier's axis, in metres |
+| `xml`, `shafts` and `gears` on each of the 12 `alternatives` | a whole model as text, laid out with the outside parts where the best one has them |
+| `fitted` | `play`, `viscous`, `coulomb`, `inertia`, each as `value` and `sigma`, when a clip gave them |
+
+To let go of the crank, switch off the actuator group that `hand` is in: `opt.disableactuator = 1 << actuator_group[hand]`. Setting its speed to 0 is a brake. `hand` has a group of its own, because a clutch is an actuator too and must stay on. Look its number up.
+
+`view.json` (`innards.view/1`) is for the viewer's page:
+
+| Key | Holds |
+|---|---|
+| `clip` | `name`, `action`, `synthetic` and `slow_motion` of `clip.mp4` |
+| `tracks` | `part`, `t` and `angle` for each part followed in that clip. `t` is real seconds, so the player's time divided by `slow_motion` |
+| `measured` | `clip`, `what`, `value` and `sigma`: play, friction and inertia, from every clip |
+| `warnings` | `clip` and `text` |
+| `advice` | the next clip to film: `why`, a sentence, and `shot`. A rule of thumb until job 07 is done |
 
 Whoever loads a twin, including `../botyard`, must be able to see `assumed`. Adding a key keeps the version. Changing or removing one makes it `innards.twin/2`.
 
