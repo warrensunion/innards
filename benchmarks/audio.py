@@ -29,30 +29,30 @@ from pathlib import Path
 
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")  # two workers with six threads each would take the whole laptop
 
-import innards  # noqa: E402, F401  before the others, because it notes when the program started
+import replicore  # noqa: E402, F401  before the others, because it notes when the program started
 import av
 import numpy as np
 from score import BENCH, film, random_mechanism
 from scipy.signal import istft, lfilter, stft
 from scipy.special import logsumexp
 
-from innards.audio import Heard, hear
-from innards.audio.hidden import together
-from innards.clip import Clip, ClipInfo, Sound
-from innards.evidence import AngleTrack, Evidence, OrderSpectrum
-from innards.heavy import heavy_job
-from innards.mechanism import Mechanism
-from innards.shot import Recording, Shot
-from innards.simple import listen as simple
-from innards.simple.generate import make_clip, simulate, two_mesh
-from innards.simple.mjcf import place
-from innards.simple.sound import RATE, synthesize
-from innards.simple.track import track
-from innards.simple.weigh import LineScore
+from replicore.audio import Heard, hear
+from replicore.audio.hidden import together
+from replicore.clip import Clip, ClipInfo, Sound
+from replicore.evidence import AngleTrack, Evidence, OrderSpectrum
+from replicore.heavy import heavy_job
+from replicore.mechanism import Mechanism
+from replicore.shot import Recording, Shot
+from replicore.simple import listen as simple
+from replicore.simple.generate import make_clip, simulate, two_mesh
+from replicore.simple.mjcf import place
+from replicore.simple.sound import RATE, synthesize
+from replicore.simple.track import track
+from replicore.simple.weigh import LineScore
 
 try:  # job 06 breaks ties from the levels alone. Compared with here if its package is in the tree.
-    from innards.belief.weigh import Sound as Belief
-    from innards.belief.weigh import look_of
+    from replicore.belief.weigh import Sound as Belief
+    from replicore.belief.weigh import look_of
 except ImportError:
     Belief = None
 
@@ -386,7 +386,7 @@ SPOILERS = {
 
 
 def spoiled(job: tuple[int, str, str]) -> dict:
-    from innards.audio.recording import complaints
+    from replicore.audio.recording import complaints
 
     seed, action, kind = job
     shot = Shot("crank_slow", seconds=15, crank_hz=0.33) if action == "crank_slow" else None

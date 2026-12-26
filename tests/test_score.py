@@ -11,16 +11,16 @@ from pathlib import Path
 
 import pytest
 
-import innards
+import replicore
 import score
 import speed
-from innards import version
-from innards.evidence import Evidence
-from innards.inference import infer
-from innards.measure import observe
-from innards.posterior import Hypothesis, Posterior
-from innards.simple.generate import one_mesh
-from innards.version import CodeChanged, code_of
+from replicore import version
+from replicore.evidence import Evidence
+from replicore.inference import infer
+from replicore.measure import observe
+from replicore.posterior import Hypothesis, Posterior
+from replicore.simple.generate import one_mesh
+from replicore.version import CodeChanged, code_of
 
 
 @pytest.fixture
@@ -33,7 +33,7 @@ def package(tmp_path, monkeypatch):
     (folder / "other.py").write_text("SIZE = 1\n")
     (folder / "stage.py").write_text("import json\nfrom .helper import SIZE\n\ndef make():\n    return SIZE\n")
     monkeypatch.syspath_prepend(tmp_path)
-    monkeypatch.setattr(innards, "STARTED", float("inf"))  # as if this program started after every edit below
+    monkeypatch.setattr(replicore, "STARTED", float("inf"))  # as if this program started after every edit below
     importlib.invalidate_caches()
     yield folder, importlib.import_module("toy.stage").make
     for name in [n for n in sys.modules if n.split(".")[0] == "toy"]:
@@ -67,8 +67,8 @@ def test_code_of_tells_two_functions_in_one_file_apart(package):
 
 def test_the_start_is_noted_before_any_stage_loads():
     """An edit made while the program is still loading has to count too."""
-    code = "import innards, sys; assert innards.STARTED; print([m for m in sys.modules if m.startswith('innards.')])"
-    here = Path(innards.__file__).parents[1]
+    code = "import replicore, sys; assert replicore.STARTED; print([m for m in sys.modules if m.startswith('replicore.')])"
+    here = Path(replicore.__file__).parents[1]
     done = subprocess.run([sys.executable, "-c", code], cwd=here, capture_output=True, text=True)
     assert done.stdout.strip() == "[]", done.stderr
 
@@ -77,21 +77,21 @@ def test_code_edited_while_the_program_runs_is_refused(package, monkeypatch):
     """The program still runs what it loaded, so the file's new fingerprint would be put on old code's work."""
     folder, make = package
     code_of(make)
-    monkeypatch.setattr(innards, "STARTED", (folder / "helper.py").stat().st_mtime - 1)
+    monkeypatch.setattr(replicore, "STARTED", (folder / "helper.py").stat().st_mtime - 1)
     with pytest.raises(CodeChanged, match="Start it again"):
         code_of(make)
 
 
 def test_the_list_of_stages_is_not_followed():
     """It imports every stage, so following it would refilm every clip whenever any stage changes."""
-    assert "innards.simple.weigh" not in version.modules_of(observe, score.stages.track)
-    assert {"innards.measure", "innards.simple.track"} <= version.modules_of(observe, score.stages.track).keys()
+    assert "replicore.simple.weigh" not in version.modules_of(observe, score.stages.track)
+    assert {"replicore.measure", "replicore.simple.track"} <= version.modules_of(observe, score.stages.track).keys()
 
 
 def test_what_a_run_writes_can_change_without_measuring_every_clip_again():
     """Nor may a change to how the odds are kept, except that the simple dynamics share a file with a stage that uses them."""
-    assert not {"innards.pipeline", "innards.inference", "innards.posterior"} & version.modules_of(observe, score.stages.track, score.stages.listen).keys()
-    assert "innards.pipeline" not in version.modules_of(observe, infer, *(f for f in vars(score.stages).values() if callable(f)))
+    assert not {"replicore.pipeline", "replicore.inference", "replicore.posterior"} & version.modules_of(observe, score.stages.track, score.stages.listen).keys()
+    assert "replicore.pipeline" not in version.modules_of(observe, infer, *(f for f in vars(score.stages).values() if callable(f)))
 
 
 def test_line_endings_do_not_count_as_a_change(package):
@@ -161,7 +161,7 @@ def test_two_programs_filming_the_same_clip_do_not_mix_their_files(bench, monkey
 
 
 def test_the_benchmark_edited_while_it_runs_is_refused(bench, monkeypatch):
-    monkeypatch.setattr(innards, "STARTED", 0)
+    monkeypatch.setattr(replicore, "STARTED", 0)
     with pytest.raises(CodeChanged, match="score.py"):
         score.film(5)
 

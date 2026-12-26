@@ -23,13 +23,13 @@ from tempfile import TemporaryDirectory
 import cv2
 import numpy as np
 
-from innards.clip import Clip
-from innards.generator import make_clip, random_case
-from innards.generator.layout import MARGIN, arrange
-from innards.generator.simulate import simulate
-from innards.heavy import heavy_job
-from innards.mechanism import Clutch, Linkage, Mechanism, Mesh, Planetary
-from innards.shot import Shot
+from replicore.clip import Clip
+from replicore.generator import make_clip, random_case
+from replicore.generator.layout import MARGIN, arrange
+from replicore.generator.simulate import simulate
+from replicore.heavy import heavy_job
+from replicore.mechanism import Clutch, Linkage, Mechanism, Mesh, Planetary
+from replicore.shot import Shot
 
 DATA = Path(__file__).resolve().parents[1] / "data" / "generator"
 
@@ -121,7 +121,7 @@ def motion(seeds: range, workers: int) -> None:
 
 def check_simple(seed: int) -> tuple[float, float]:
     """The same machine turned steadily by both versions."""
-    from innards.simple.generate import simulate as soft
+    from replicore.simple.generate import simulate as soft
 
     m, shot, *_ = random_case(seed, 1 + seed % 2)
     m = without_play(m)

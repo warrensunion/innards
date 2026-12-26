@@ -2,7 +2,7 @@
 
 A phone clip is a file from a stranger. It must not be able to fill the memory, run for hours, read other files or run anything.
 
-**Your files:** `src/innards/clip.py`, `src/innards/cli.py`, `tests/test_safety.py`. The lead hands the first two over for this job.
+**Your files:** `src/replicore/clip.py`, `src/replicore/cli.py`, `tests/test_safety.py`. The lead hands the first two over for this job.
 
 **What's open today**
 - `Clip.frames` and `Clip.sound` decode whatever they're given. `sound` keeps every sample in memory. Nothing limits size, length, resolution, frame count or time.

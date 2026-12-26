@@ -52,7 +52,7 @@ An earlier freeze, `74d36c6`, was withdrawn before it had read any seed. A revie
 **Changes wanted in shared files**
 - `stages.py`: `from .audio import listen` in place of `from .simple.listen import listen`.
 - `evidence.py`: a class `Rhythm` with `reference: str`, `teeth: int`, `partner: np.ndarray` and `log_odds: np.ndarray`; `rhythms: tuple[Rhythm, ...] = ()` on `Evidence`; and in `load`, `raw["rhythms"] = tuple(Rhythm(**arrays(r, ("partner", "log_odds"))) for r in raw.get("rhythms", ()))`. Tried on a copy: it saves and loads, old files too, and `tests/test_types.py` passes. Then `listen` fills it.
-- Whoever reads `rhythms` adds up each wheel's log odds over all clips of the machine, then calls `innards.audio.together` once with the wheels of a shaft, and only chooses between pairs that the tones allow.
+- Whoever reads `rhythms` adds up each wheel's log odds over all clips of the machine, then calls `replicore.audio.together` once with the wheels of a shaft, and only chooses between pairs that the tones allow.
 - `simple/listen.py`, `_floor`: `mode="reflect"` in place of `"nearest"`. A quiet patch at the top edge can make its neighbours look 40 dB loud.
 - Limit BLAS to one thread in the pipeline. The default makes listening two to three times slower.
 

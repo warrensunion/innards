@@ -2,7 +2,7 @@
 
 Every number here is synthetic, and none of it says anything about a real machine: we have no recording of one. Built on seeds 2100 to 2199. The numbers below come from seeds 2700 to 2999, after the sound was frozen at `7c89a91`. The code has changed since, but the sound hasn't: 24 clips of 6 machines, with planetary sets, a chain, clutches and every phone effect among them, are identical sample for sample. Commands need `PYTHONPATH=src`.
 
-**What works.** `innards.acoustics.synthesize` makes a sound for every coupling the generator draws, from the shaft angles it is given.
+**What works.** `replicore.acoustics.synthesize` makes a sound for every coupling the generator draws, from the shaft angles it is given.
 
 | Done when | Measured (synthetic) | `python benchmarks/acoustics.py` |
 |---|---|---|

@@ -9,19 +9,19 @@ The whole pipeline works from end to end on synthetic clips: it reads a video fi
 Run these from the repo folder. The README has the one-time setup.
 
 ```powershell
-.venv\Scripts\innards demo
+.venv\Scripts\replicore demo
 ```
 
 This films a synthetic box hiding a 45-tooth and a 15-tooth gear, prints the answer, and opens the twin. Drag the crank to turn it, and move the X-ray slider to see the hidden gears.
 
 ```powershell
-.venv\Scripts\innards demo --teeth 48,16,36,12
+.venv\Scripts\replicore demo --teeth 48,16,36,12
 ```
 
 This hides two pairs of gears. Seven gear sets explain that clip equally well, so it lists all seven at 14% each. The true one is among them.
 
 ```powershell
-.venv\Scripts\innards view
+.venv\Scripts\replicore view
 ```
 
 This reopens the newest run.
@@ -40,7 +40,7 @@ This draws 20 of the new synthetic machines, from easy to nasty: planetary sets,
 - **Clips it shouldn't combine are refused:** the same video twice, or clips that contradict each other, such as a bike filmed in two gears. Both made it far too sure.
 - **Films that a phone stored on their side, upside down or mirrored** are read the way a player shows them, checked against ffmpeg on small synthetic films. No real phone file has been tried.
 - **A twin with one gear inside another turns.** Before, its crank stuck after 2° at most (synthetic).
-- **You can skip through the clip in the viewer.** Before, it jumped back to the start. `innards view` also builds its page again after an update.
+- **You can skip through the clip in the viewer.** Before, it jumped back to the start. `replicore view` also builds its page again after an update.
 - **Limits on clips and on the viewer** ([job 13](swarm/results/13-safety.md)), because a clip from someone else could be made to attack the program.
 
 ## How good it is

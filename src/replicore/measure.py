@@ -29,7 +29,7 @@ def observe(clip: Clip) -> Evidence:
         lost = sorted({"crank", "output"} - {t.part for t in seen.tracks})
         if lost:
             raise ClipError(
-                f"innards can't see the {' and the '.join(lost)} turn in {clip.folder}. The crank has to go round at least once "
+                f"RepliCore can't see the {' and the '.join(lost)} turn in {clip.folder}. The crank has to go round at least once "
                 "and the output a third of the way, and they have to keep turning for most of the clip. Check that clip.json has "
                 "each part where it is in the first frame, that there's a coloured sticker on it, and that nothing hides it. If "
                 "it turns very slowly, film more turns of the crank."

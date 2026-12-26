@@ -110,7 +110,7 @@ Job 06's answers already read "too sure": 15 of 24, at most 81% (synthetic).
 - **`QUEUE.md:84`:** `belief.py` made the 171 of 200, by largest total and with `KEEP` at 100,000 (`simple/weigh.py:14` has 200). `score.py` may disagree.
 - **`score.py:62`, `:113`** crash on anything without `teeth_a`.
 - **`score.py:138`, `:139`:** waits for the lock with nothing to do, and one refused clip loses the table.
-- **`RULES.md:18`:** without `PYTHONPATH=src`, a worktree scores `main`'s code. Stop unless `innards` is this checkout's.
+- **`RULES.md:18`:** without `PYTHONPATH=src`, a worktree scores `main`'s code. Stop unless `replicore` is this checkout's.
 
 **For the lead**
 - `cases.py:23`: `random_case(seed, level, action=None, take=0)`, with `spawn(2+take)` and filming stream `1+take`. Draw the action before overriding it, to keep old seeds.

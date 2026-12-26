@@ -1,6 +1,6 @@
 # Spec
 
-How the parts of innards fit together. The types below are real code in `src/innards/`, and where this page and the code disagree, the code is right and this page needs fixing.
+How the parts of RepliCore fit together. The types below are real code in `src/replicore/`, and where this page and the code disagree, the code is right and this page needs fixing.
 
 ## The pipeline
 
@@ -12,7 +12,7 @@ make_clip ──► clip folder ──► track ──► listen ──► measu
                          viewer                                  advise ──► next Shot
 ```
 
-`measure.py` turns a clip into evidence, `inference.py` turns evidence into odds, and `pipeline.py` does a whole run and writes the files. They call every stage through `stages.py`, which says which implementation is in use. Every stage already has a small working version in `src/innards/simple/`. A better version goes into its own folder and replaces the simple one by changing one line in `stages.py`. The simple versions stay, because they are the baseline that has to be beaten.
+`measure.py` turns a clip into evidence, `inference.py` turns evidence into odds, and `pipeline.py` does a whole run and writes the files. They call every stage through `stages.py`, which says which implementation is in use. Every stage already has a small working version in `src/replicore/simple/`. A better version goes into its own folder and replaces the simple one by changing one line in `stages.py`. The simple versions stay, because they are the baseline that has to be beaten.
 
 ## Stage functions
 
@@ -30,7 +30,7 @@ make_clip ──► clip folder ──► track ──► listen ──► measu
 
 `make_clip` calls one more stage, the sound generator: `synthesize(Mechanism, t, angles, Recording, seed, machine_seed=None, voice=None) -> samples` at 48 kHz. Clips with the same `machine_seed` are of one machine, with the same teeth and case. `voice` holds what the machine sounds like beyond that, such as a gear off centre or a clutch's clicks. It's drawn from the `machine_seed` when it's left out, and `truth.json` lists it. `make_clip` and `synthesize` are only for synthetic clips. A real clip starts at `track`.
 
-A stage that needs another one, such as `make_clip` calling `synthesize`, imports `innards.stages` inside the function, because `stages.py` imports every stage.
+A stage that needs another one, such as `make_clip` calling `synthesize`, imports `replicore.stages` inside the function, because `stages.py` imports every stage.
 
 ## Units and frames
 
@@ -87,7 +87,7 @@ Shaft names are fixed: `crank` is the driven input, `output` is the visible outp
 
 `twin.xml` is a MuJoCo model. Joints are named after shafts and the crank's velocity actuator is `hand`. Gears are joint constraints, with no tooth contact. Geom group 1 is the case, 2 is parts seen from outside, 3 is hidden parts.
 
-`twin.json` (`innards.twin/1`):
+`twin.json` (`replicore.twin/1`):
 
 | Key | Holds |
 |---|---|
@@ -112,7 +112,7 @@ Job 08 adds these keys. Until then they're missing, and whoever reads a twin has
 
 To let go of the crank, switch off the actuator group that `hand` is in: `opt.disableactuator = 1 << actuator_group[hand]`. Setting its speed to 0 is a brake. `hand` has a group of its own, because a clutch is an actuator too and must stay on. Look its number up.
 
-`view.json` (`innards.view/1`) is for the viewer's page:
+`view.json` (`replicore.view/1`) is for the viewer's page:
 
 | Key | Holds |
 |---|---|
@@ -122,21 +122,21 @@ To let go of the crank, switch off the actuator group that `hand` is in: `opt.di
 | `warnings` | `clip` and `text` |
 | `advice` | the next clip to film: `why`, a sentence, and `shot`. Null when there's nothing left to learn. A rule of thumb until job 07 is done. That job adds `finish`: null, or `"identified"`, `"tie"` or `"patience"` when there is nothing more to film, and then `shot` is null and `why` says what was found |
 
-Whoever loads a twin, including `../botyard`, must be able to see `assumed`. Adding a key keeps the version. Changing or removing one makes it `innards.twin/2`.
+Whoever loads a twin, including `../botyard`, must be able to see `assumed`. Adding a key keeps the version. Changing or removing one makes it `replicore.twin/2`.
 
 ## Who owns what
 
 | Job | Owns |
 |---|---|
-| Lead | `src/innards/*.py`, `src/innards/simple/`, `benchmarks/score.py`, `tests/test_types.py`, `tests/test_simple.py`, `tests/test_pipeline.py`, `tests/test_heavy.py`, `tests/test_safety.py`, `docs/`, `pyproject.toml`, `README.md` |
-| 01 Generator | `src/innards/generator/`, `tests/test_generator.py`, `benchmarks/generator.py` |
-| 02 Sound | `src/innards/acoustics/`, `tests/test_acoustics.py`, `benchmarks/acoustics.py` |
-| 03 Video | `src/innards/video/`, `tests/test_video.py`, `benchmarks/video.py` |
-| 04 Audio | `src/innards/audio/`, `tests/test_audio.py`, `benchmarks/audio.py` |
-| 05 Search | `src/innards/search/`, `tests/test_search.py`, `benchmarks/search.py` |
-| 06 Probabilities | `src/innards/belief/`, `tests/test_belief.py`, `benchmarks/belief.py` |
-| 07 Next clip | `src/innards/nextclip/`, `tests/test_nextclip.py`, `benchmarks/nextclip.py` |
-| 08 Twin | `src/innards/twin/`, `tests/test_twin.py`, `benchmarks/twin.py` |
+| Lead | `src/replicore/*.py`, `src/replicore/simple/`, `benchmarks/score.py`, `tests/test_types.py`, `tests/test_simple.py`, `tests/test_pipeline.py`, `tests/test_heavy.py`, `tests/test_safety.py`, `docs/`, `pyproject.toml`, `README.md` |
+| 01 Generator | `src/replicore/generator/`, `tests/test_generator.py`, `benchmarks/generator.py` |
+| 02 Sound | `src/replicore/acoustics/`, `tests/test_acoustics.py`, `benchmarks/acoustics.py` |
+| 03 Video | `src/replicore/video/`, `tests/test_video.py`, `benchmarks/video.py` |
+| 04 Audio | `src/replicore/audio/`, `tests/test_audio.py`, `benchmarks/audio.py` |
+| 05 Search | `src/replicore/search/`, `tests/test_search.py`, `benchmarks/search.py` |
+| 06 Probabilities | `src/replicore/belief/`, `tests/test_belief.py`, `benchmarks/belief.py` |
+| 07 Next clip | `src/replicore/nextclip/`, `tests/test_nextclip.py`, `benchmarks/nextclip.py` |
+| 08 Twin | `src/replicore/twin/`, `tests/test_twin.py`, `benchmarks/twin.py` |
 | 09 Viewer | `viewer/` |
 | 10 Red team | `tests/test_attacks.py`, `benchmarks/attacks.py` |
 | 11 to 17 | The files in their row of [QUEUE.md](swarm/QUEUE.md). While one of them runs, it owns those files instead of the lead |
@@ -150,5 +150,5 @@ If a job needs an interface changed, it asks the lead session. The lead changes 
 - `python -m pytest -m "not slow"` takes seconds. Tests that render video or run the whole pipeline are marked `slow`.
 - `python benchmarks/score.py --clips 20 --seed 1000` makes random clips with known answers and prints the scores. Clips are kept in `data/bench/`, so a second run is quick.
 - Synthetic seeds below 1000 are for building and tuning. Seeds from 1000 up are only for reporting. A number tuned on a seed isn't a result.
-- Only scoring code opens `truth.json`. Nothing under `src/innards/` may read it, apart from the generator that writes it.
+- Only scoring code opens `truth.json`. Nothing under `src/replicore/` may read it, apart from the generator that writes it.
 - Every score says whether it is synthetic or real.

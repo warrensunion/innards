@@ -4,9 +4,9 @@ Up to ten sessions build this project at once, each in its own worktree. These r
 
 **Files**
 - Create and edit only the files your job lists. The full list of who owns what is in `docs/SPEC.md`.
-- Shared files belong to the lead session: everything directly in `src/innards/`, `src/innards/simple/`, `benchmarks/score.py`, `docs/*.md`, `pyproject.toml` and `README.md`. If you need one changed, send the lead session the exact change and carry on with something else. The lead makes it on `main`, and you merge `main` into your branch.
+- Shared files belong to the lead session: everything directly in `src/replicore/`, `src/replicore/simple/`, `benchmarks/score.py`, `docs/*.md`, `pyproject.toml` and `README.md`. If you need one changed, send the lead session the exact change and carry on with something else. The lead makes it on `main`, and you merge `main` into your branch.
 - Your stage keeps the signature in `docs/SPEC.md`. Export it from your package's `__init__.py`, so the lead can switch to it by changing one line in `stages.py`. Don't switch it yourself.
-- `src/innards/simple/` is the baseline you have to beat. Import from it if that helps. Don't copy it.
+- `src/replicore/simple/` is the baseline you have to beat. Import from it if that helps. Don't copy it.
 
 **Git**
 - Commit to your own branch whenever a piece works, and before any long run, with a message that says what changed and why. A usage limit can cut you off at any moment, and only committed work survives. Don't push, and don't touch `main` or anyone else's branch.
@@ -14,7 +14,7 @@ Up to ten sessions build this project at once, each in its own worktree. These r
 
 **Machine**
 - 6 cores, 16 GB of memory, no NVIDIA card, and several other projects running at the same time. Use at most 2 worker processes and 1.5 GB of memory between them.
-- Wrap anything that keeps the machine busy for more than two minutes in `with heavy_job():` from `innards.heavy`. Only one such job runs at a time across all projects, so you may wait. Run it in the background. Splitting a long run into short pieces doesn't get around this: add the pieces up, and if they pass two minutes, take the lock for each.
+- Wrap anything that keeps the machine busy for more than two minutes in `with heavy_job():` from `replicore.heavy`. Only one such job runs at a time across all projects, so you may wait. Run it in the background. Splitting a long run into short pieces doesn't get around this: add the pieces up, and if they pass two minutes, take the lock for each.
 - Python is `C:\Users\warre\Projects\innards\.venv\Scripts\python`, shared by everyone, so install nothing. Set `PYTHONPATH=src` when you run a script, or you'll import the main checkout's code and not yours. pytest does this by itself.
 - Spend nothing, create no accounts and upload nothing. Don't download models or datasets. Reading public pages is fine.
 

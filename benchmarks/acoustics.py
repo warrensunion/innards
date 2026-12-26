@@ -22,7 +22,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from types import SimpleNamespace
 
-import innards  # noqa: F401  first, because it notes when the program started
+import replicore  # noqa: F401  first, because it notes when the program started
 import av
 import numpy as np
 from scipy.fft import rfft
@@ -30,20 +30,20 @@ from scipy.signal import butter, sosfilt, sosfiltfilt
 
 from score import random_mechanism
 
-from innards import stages
-from innards.acoustics import RATE, Voice, synthesize, through_aac
-from innards.acoustics.phone import encode_aac
-from innards.acoustics.synth import alone
-from innards.clip import Clip, Sound
-from innards.generator.cases import random_case
-from innards.evidence import Evidence
-from innards.generator.simulate import driving_way, simulate
-from innards.heavy import heavy_job
-from innards.mechanism import Clutch, Mechanism, Mesh, Planetary, Shaft
-from innards.pipeline import infer
-from innards.shot import Recording, Shot
-from innards.simple import generate as simple
-from innards.version import code_of
+from replicore import stages
+from replicore.acoustics import RATE, Voice, synthesize, through_aac
+from replicore.acoustics.phone import encode_aac
+from replicore.acoustics.synth import alone
+from replicore.clip import Clip, Sound
+from replicore.generator.cases import random_case
+from replicore.evidence import Evidence
+from replicore.generator.simulate import driving_way, simulate
+from replicore.heavy import heavy_job
+from replicore.mechanism import Clutch, Mechanism, Mesh, Planetary, Shaft
+from replicore.pipeline import infer
+from replicore.shot import Recording, Shot
+from replicore.simple import generate as simple
+from replicore.version import code_of
 
 STEP = 0.0005
 DATA = Path(__file__).resolve().parents[1] / "data"

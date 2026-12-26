@@ -9,20 +9,20 @@ import audio as bench
 import numpy as np
 import pytest
 
-from innards.audio import hear, listen
-from innards.audio.align import Aligned, align
-from innards.audio.bands import Bands, split
-from innards.audio import hidden
-from innards.audio.hidden import rhythm, strengths, together
-from innards.audio.listen import _one_way, order_spectrum
-from innards.audio.orders import floor
-from innards.audio.recording import complaints
-from innards.clip import ClipInfo, Sound
-from innards.evidence import AngleTrack, Evidence, OrderSpectrum
-from innards.shot import Shot
-from innards.simple.generate import one_mesh, two_mesh
-from innards.simple.mjcf import place
-from innards.simple.sound import RATE, synthesize
+from replicore.audio import hear, listen
+from replicore.audio.align import Aligned, align
+from replicore.audio.bands import Bands, split
+from replicore.audio import hidden
+from replicore.audio.hidden import rhythm, strengths, together
+from replicore.audio.listen import _one_way, order_spectrum
+from replicore.audio.orders import floor
+from replicore.audio.recording import complaints
+from replicore.clip import ClipInfo, Sound
+from replicore.evidence import AngleTrack, Evidence, OrderSpectrum
+from replicore.shot import Shot
+from replicore.simple.generate import one_mesh, two_mesh
+from replicore.simple.mjcf import place
+from replicore.simple.sound import RATE, synthesize
 
 TRAIN = two_mesh(40, 67, 72, 77)
 QUIET = {"noise_db": -15.0, "echo_s": 0.25}
@@ -44,7 +44,7 @@ def test_the_delay_is_found_from_the_sound_alone(delay):
 
 def test_a_delay_no_longer_hides_the_tones():
     s = bench.quick(3, machine=one_mesh(45, 15), delay_s=0.055, **QUIET)
-    from innards.simple.listen import listen as simple
+    from replicore.simple.listen import listen as simple
 
     late, fixed = (next(p for p in f(s.clip, s.evidence).spectra if p.reference == "crank") for f in (simple, listen))
     assert fixed.level_at(45) > late.level_at(45) + 6

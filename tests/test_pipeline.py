@@ -13,18 +13,18 @@ import mujoco
 import numpy as np
 import pytest
 
-from innards import pipeline
-from innards.cli import main
-from innards.clip import Clip, Sound
-from innards.evidence import AngleTrack, Evidence, Measured
-from innards.media import ClipError, open_media, turned, upright, video_frames
-from innards.pipeline import run
-from innards.posterior import Hypothesis, Posterior
-from innards.shot import Shot
-from innards.simple.generate import make_clip, one_mesh
-from innards.simple.dynamics import measure_dynamics
-from innards.simple.listen import order_spectrum
-from innards.simple.search import candidates, combined_ratio
+from replicore import pipeline
+from replicore.cli import main
+from replicore.clip import Clip, Sound
+from replicore.evidence import AngleTrack, Evidence, Measured
+from replicore.media import ClipError, open_media, turned, upright, video_frames
+from replicore.pipeline import run
+from replicore.posterior import Hypothesis, Posterior
+from replicore.shot import Shot
+from replicore.simple.generate import make_clip, one_mesh
+from replicore.simple.dynamics import measure_dynamics
+from replicore.simple.listen import order_spectrum
+from replicore.simple.search import candidates, combined_ratio
 
 
 @pytest.mark.slow
@@ -126,7 +126,7 @@ def test_the_page_gets_what_was_seen_in_the_clip_it_plays(quick, tmp_path, monke
     }
     monkeypatch.setattr(pipeline, "observe", lambda clip: seen[clip.folder.name])
     view = json.loads(quick("drill", "bike")["view.json"])
-    assert view["schema"] == "innards.view/1"
+    assert view["schema"] == "replicore.view/1"
     assert view["clip"] == {"name": "drill", "action": "crank_steady", "synthetic": False, "slow_motion": 1.0}
     (crank,) = view["tracks"]
     assert crank["part"] == "crank" and crank["t"] == pytest.approx(t, abs=1e-6) and crank["angle"] == pytest.approx(t * 6, abs=1e-5)
@@ -248,7 +248,7 @@ def test_no_answer_is_said_plainly(nothing_fits):
 
 
 def test_no_answer_reaches_the_command_line_without_a_traceback(nothing_fits, monkeypatch):
-    monkeypatch.setattr("sys.argv", ["innards", "run", str(nothing_fits / "clip"), "--out", str(nothing_fits / "run")])
+    monkeypatch.setattr("sys.argv", ["replicore", "run", str(nothing_fits / "clip"), "--out", str(nothing_fits / "run")])
     with pytest.raises(SystemExit, match="None of the gear trains"):
         main()
 
@@ -356,7 +356,7 @@ FADE = {"light": 0.75 + 0.25 * np.cos(np.linspace(0, np.pi, FRAMES))}  # to half
 def quick_centring(request, monkeypatch):
     """Finding a wheel's centre takes most of the time, and in these small clips clip.json already has it right."""
     if not request.node.get_closest_marker("slow"):
-        monkeypatch.setattr("innards.simple.track.SAMPLES", 10)
+        monkeypatch.setattr("replicore.simple.track.SAMPLES", 10)
 
 
 @pytest.mark.parametrize("others", [{}, LABEL, HAND], ids=["plain", "red label behind", "hand crosses"])
@@ -371,7 +371,7 @@ def test_parts_that_turn_are_followed(tmp_path, output, others):
 @pytest.mark.parametrize("output", [TURNING, SLOWLY], ids=["turning", "slowly"])
 def test_a_sticker_that_blends_in_still_gives_the_ratio(tmp_path, output):
     """The angle wobbles by several degrees as pink crosses red, but the two parts plainly turn in step."""
-    from innards.simple.search import WIDTH, measure_ratio
+    from replicore.simple.search import WIDTH, measure_ratio
 
     seen = pipeline.stages.track(film(tmp_path / "clip", "crank_steady", TURNING, output, **HALF))
     ratio, sigma = measure_ratio(seen.track("crank"), seen.track("output"))
@@ -389,7 +389,7 @@ def test_parts_that_stand_still_get_no_made_up_angle(tmp_path, others, action):
 
 
 def followed(action, agreement, **angles):
-    from innards.simple.track import _followed
+    from replicore.simple.track import _followed
 
     t = np.arange(200) / 30
     return _followed(action, [AngleTrack(k, t, v, np.full(200, 0.01)) for k, v in angles.items()], agreement)

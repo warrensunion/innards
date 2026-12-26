@@ -4,7 +4,7 @@
     {
       "name": "twin",
       "runtimeExecutable": ".venv/Scripts/python.exe",
-      "runtimeArgs": ["-m", "innards.cli", "view", "--no-open"],
+      "runtimeArgs": ["-m", "replicore.cli", "view", "--no-open"],
       "port": 8765
     }
   ]

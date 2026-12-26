@@ -2,7 +2,7 @@
 
 List every machine that could explain the clips, without missing the true one. The simple search knows four layouts with at most two meshes and one hidden shaft.
 
-**Your files:** `src/innards/search/`, `tests/test_search.py`, `benchmarks/search.py`.
+**Your files:** `src/replicore/search/`, `tests/test_search.py`, `benchmarks/search.py`.
 
 **Read:** the design in [notes/05-search.md](notes/05-search.md) first, with the lead's decisions at the top. Then the sections on mechanism search and what can be identified in `docs/RESEARCH.md`.
 
