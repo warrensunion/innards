@@ -2,11 +2,11 @@
 
 Kept by the lead session. At most two jobs run at once. A job starts only with 4 GB free under the Windows commit limit. The CPU may be busy: Warren said so on December 25. Most jobs run as helpers inside the lead session, each in its own worktree.
 
-**This project stops when the week's plan reaches 85% used.** Warren said so on December 26. That counts all projects together, and it covers running jobs as well as new ones: they commit what they have on their own branches and stop. The week resets on December 30.
+**This project stops when the week's plan reaches 85% used.** Warren said so on December 26. That counts all projects together, and it covers running jobs as well as new ones: they commit what they have on their own branches and stop. **It got there at 3:31am on December 26, so everything is stopped.** The week resets on December 30 at 7am Pacific. Start again from [Where to pick up](#where-to-pick-up).
 
 ## While you were away
 
-From 4:25pm on December 24 to 12:40am on December 26.
+From 4:25pm on December 24 to 3:35am on December 26.
 
 **See it:** `.venv\Scripts\replicore demo` films a synthetic box, names its hidden gears and opens the twin. `.venv\Scripts\python benchmarks\generator.py sheet` draws 20 of the new machines. What's new is in [STATUS.md](../STATUS.md).
 
@@ -24,11 +24,12 @@ From 4:25pm on December 24 to 12:40am on December 26.
 **What failed**
 - **Job 06's new odds** won on made-up measurements and lost on whole clips, 77 of 100 against 85 (synthetic). They stay out until a third round ([06](results/06-probabilities.md)).
 - **Machines it can't list:** it's often sure and wrong about them ([numbers](../STATUS.md#how-good-it-is)). Jobs 05 and 06 work on that.
+- **Job 05's new search isn't in use yet.** On machines nobody had tested, it lists the true teeth for all 259 with one or two pairs, but only 20 of 33 with three pairs (synthetic). On filmed clips it's still behind today's search, 54 of 60 against 57.
 - **Two slips in how the work was run:** job 06 ran a long test without the shared lock, and for 40 minutes two agents built job 05. No results were harmed.
 
 ## Waiting on Warren
 
-- **May the lead archive job 05's session?** The project folder can't be renamed to RepliCore while that session is open inside it. Its work is committed, and a new session carries on from there.
+- **May the lead archive job 05's session?** The project folder can't be renamed to RepliCore while that session is open inside it. Job 05 is finished, so nothing gets interrupted. Its commits stay, and its data is copied to `data/job-05-kept`.
 - **Do these sound like gears?** Nobody has listened to the made-up sounds yet. There are 14 short files in `data/acoustics/wav/`. Start with `ordinary-machine-quiet-room.wav`, and say what sounds wrong.
 - **Which phone do you have?** Its camera app may filter out the tones this depends on.
 - **Film one machine when you can.** [FILMING.md](../FILMING.md) says how, and takes about 20 minutes. Start with something that has hidden gears. A bike can be filmed too, but RepliCore doesn't know chains until job 05 is done, and would make up hidden gears for it. Not an egg beater: no single camera angle shows both ends.
@@ -38,13 +39,13 @@ From 4:25pm on December 24 to 12:40am on December 26.
 
 - **Finish the new name, first of all.** Warren wants it everywhere, folders included. In this order:
   1. Job 04's final test is over, so nothing of the lead's runs in the folder any more.
-  2. Job 05's session can't leave its worktree, so it has to be archived, and Warren has been asked. Until there's a yes, it carries on where it is. Then: ask it to commit and stop, copy its `data/` to `data/job-05-kept` again, and archive the session, which also deletes that worktree. After the rename, a new session carries on from "Where this stopped" on its results page.
+  2. Archive job 05's session, once Warren says yes. It's finished, and its data was copied to `data/job-05-kept` at 3:31am. Archiving also deletes its worktree, but not its branch.
   3. The lead moves its session to `C:\Users\warre\Projects`, and checks that no program runs from the project folder.
   4. Rename the folder to `C:\Users\warre\Projects\RepliCore`. Then run `git worktree repair` with every worktree's new path, and reinstall into `.venv` (`pip install --no-deps -e .`, and `pip` and `pytest` again, because their launchers hold the old path).
   5. Change the path in RULES.md. Copy the lead's memory folder in `.claude/projects` to the new path's folder.
   6. Convert the branches: merge `1dca705` into the branch, run `data\work\rename.py <its worktree>`, commit, then merge `main`. Job 04 is merged. 05 merges cleanly, and 06 has one conflict in its results page.
   7. Remove worktrees whose work is on `main`, after looking inside. Rename the package folders in the saved snapshots that are left.
-  8. The lead moves into the new folder, and job 05 starts again there.
+  8. The lead moves into the new folder.
 - **After job 05 merges:** make `simple/weigh.py` use its odds of a ratio, or job 03's honest errors would rule out the true gears.
 - **After job 03 merges:** let `measure.py` accept an output that slides.
 - **After job 03 merges:** switch `stages.py` to job 01's generator, not before. The simple tracker loses parts when a hand passes in front of them.
@@ -66,14 +67,13 @@ From 4:25pm on December 24 to 12:40am on December 26.
 
 ## Running
 
-| Job | Where | Files it owns |
-|---|---|---|
-| 05 Search, started 5:50pm on December 25 | session "RepliCore 05: Search", branch `claude/job-05-search-8022a9` | `src/replicore/search/`, `tests/test_search.py`, `benchmarks/search.py` |
-| Shaft rhythm in the odds, started 1:55am on December 26 | branch `fix/shaft-rhythm-weigh` | `src/replicore/simple/weigh.py`, `tests/test_weigh.py` |
+Nothing.
 
-**05:** reviewed at `ec1786c`. The prior is right. It fixed the review's gaps and froze at `4e5542e`. Next it reads its held-out seeds (5100 to 5999) once, from a copy of that commit. After that the lead converts the branch to the new name, runs all tests and merges it. The simple search stays in service until the new one is at least as good on whole clips: it got 54 of 60 against 57 (synthetic).
+## Where to pick up
 
-**The odds take a hidden shaft's rhythm for teeth.** The review of 05 found this in `simple/weigh.py`: it knows the once-a-turn lines of the crank and the output, but not those of a hidden shaft, so those count as evidence for a train with a tone there. It explains all three clips that job 05 lost, and one that both searches lose. A fix without any tuned number brought the three back. The helper who found it builds it on `fix/shaft-rhythm-weigh`, and somebody else reviews it.
+1. **Job 05 (search)** is finished on `claude/job-05-search-8022a9`, commit `78632b3`: reviewed, frozen at `4e5542e`, and tested once on seeds 5100 to 5224. 5225 to 5999 are unread. Convert the branch to the new name, run all tests, and merge the package **without switching it on**. Its page has the lines for `stages.py`, `simple/weigh.py`, `posterior.py` and `pipeline.py`. With those lines three tests in `test_simple.py` fail, and nobody but job 05 has looked into why. Switch it on when it's at least as good as the simple search on whole clips: 54 of 60 against 57 so far (synthetic).
+2. **The odds take a hidden shaft's rhythm for teeth**, on `fix/shaft-rhythm-weigh`. The change is written and has tests. With the simple search it changes no answer on 100 clips (synthetic). Whether it helps job 05's search is half measured. Its page, `docs/swarm/results/shaft-rhythm.md` on that branch, says what's left. Then somebody who didn't write it reviews it. If it doesn't help either search, drop it.
+3. Then the table below, from job 03.
 
 ## Next, in order
 
@@ -84,7 +84,7 @@ From 4:25pm on December 24 to 12:40am on December 26.
 | 3 | ~~[04 Audio](04-audio.md)~~ | Late sound spoiled the tones | `src/replicore/audio/`, its test and benchmark | In the job file | **Merged**, [results](results/04-audio.md) |
 | 4 | ~~[02 Sound](02-sound.md)~~ | Kind synthetic sound would make every score meaningless | `src/replicore/acoustics/`, its test and benchmark | In the job file | **Done**, [results](results/02-sound.md) |
 | 5 | [03 Video](03-video.md) | Real clips are tilted and shaky. Also most of the running time | `src/replicore/video/`, its test and benchmark | In the job file | Ready, with a [design](notes/03-video.md) |
-| 6 | [05 Search](05-search.md) | Finds only four layouts today | `src/replicore/search/`, its test and benchmark | In the job file | **Running**, with a [design](notes/05-search.md). Its play allowance goes in before 03's tracker |
+| 6 | [05 Search](05-search.md) | Finds only four layouts today | `src/replicore/search/`, its test and benchmark | In the job file | Finished, **not merged yet**. Its play allowance goes in before 03's tracker |
 | 7 | [08 Twin](08-twin.md) | The twin gets the ratio right and little else | `src/replicore/twin/`, its test and benchmark | In the job file | Ready, with a [design](notes/08-twin.md) |
 | 8 | [09 Viewer](09-viewer.md) | What people see first | `viewer/` | In the job file, at 60 fps | Ready, with a [design](notes/09-viewer.md) |
 | 9 | [07 Next clip](07-next-clip.md) | The part nobody else has done | `src/replicore/nextclip/`, its test and benchmark | In the job file | Ready, with a [design](notes/07-next-clip.md). After 03, 04 and 05 |
@@ -108,7 +108,7 @@ All measured on synthetic clips until there is a real one.
 | A typical clip in half today's time | Baseline over 8 clips: 5.8 s of CPU time at p50 and 7.1 s at p95 (8.5 and 10.8 s of waiting). Tracking is over 80% of it. So the goal is 2.9 and 3.6 s of CPU time | `benchmarks/speed.py` |
 | Viewer at 60 fps | Not measured | Job 09 |
 
-**Seeds already used:** 0 to 11 and 100 to 113 for tuning. 1000 to 1019 and 2000 to 2023 for reporting, so they're no longer unseen. Each job reports on its own block, `NN100` to `NN999`: job 06 has read all of 6100 to 6999 and reports its third round on 60100 to 60999, and job 01 has used 1100 to 1499. **90000 to 99999 is kept for the final score. Nobody may run it before then.**
+**Seeds already used:** 0 to 11 and 100 to 113 for tuning. 1000 to 1019 and 2000 to 2023 for reporting, so they're no longer unseen. Each job reports on its own block, `NN100` to `NN999`: job 06 has read all of 6100 to 6999 and reports its third round on 60100 to 60999, job 01 has used 1100 to 1499, and job 05 has read 5100 to 5224. **90000 to 99999 is kept for the final score. Nobody may run it before then.**
 
 ## Scorecard
 
