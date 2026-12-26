@@ -1,8 +1,12 @@
-"""Sound -> evidence about teeth."""
+"""Sound -> evidence about teeth.
+
+Evidence is saved under a label made from the code behind it, so what the pipeline can't use yet is in `hear`. Work on that
+doesn't mean measuring every clip again.
+"""
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import replace
 
 import numpy as np
 from scipy.signal import find_peaks
@@ -11,60 +15,41 @@ from ..clip import Clip, Sound
 from ..evidence import AngleTrack, Evidence, Measured, OrderPeak, OrderSpectrum
 from .align import LONGEST, SLOWEST, Aligned, align
 from .bands import Bands, split
-from .clicks import Clicks, count, knocks
-from .hidden import PARTNERS, Rhythm, rhythm, strengths
 from .orders import MAX_ORDER, even_angles, power_over_floor, top_hz
 from .recording import complaints
-from .tones import find_tones
 
 SILENT = 1e-4  # a phone's quietest noise moves more than this
 TURNED_BACK = 0.6  # radians. Less than this is an unsteady hand or a tracking error
 ENOUGH = 120  # seconds used of a long clip. Ten minutes would need gigabytes
-MOST_KNOCKS = 8000  # of one mesh, for the same reason: these take 250 MB. The hidden shaft has had its say long before
 PAD = 4  # so a line can't fall between two bins
 # A knock is loudest a little after the teeth meet, by an amount that depends on the case.
 RING, RING_SPREAD = 0.0008, 0.0012  # seconds, from tuning machines
 
 
-@dataclass(frozen=True)
-class Heard:
-    """What the sound says. rhythms and clicks have no place in Evidence yet."""
-
-    evidence: Evidence
-    rhythms: tuple[Rhythm, ...] = ()
-    clicks: tuple[Clicks, ...] = ()
-    aligned: Aligned | None = None
-
-
 def listen(clip: Clip, evidence: Evidence) -> Evidence:
-    """Without the rhythm and the clicks, because Evidence has no place for them yet and the rhythm takes most of the time."""
-    return hear(clip, evidence, only_evidence=True).evidence
+    return tones(clip, evidence)[0]
 
 
-def hear(clip: Clip, evidence: Evidence, only_evidence: bool = False) -> Heard:
+def tones(clip: Clip, evidence: Evidence) -> tuple[Evidence, Bands | None, Aligned | None, list[AngleTrack]]:
+    """The evidence, and what `hear` needs to go on from there. No bands when the sound wasn't used."""
     if evidence.action == "reverse":
-        return Heard(evidence)  # rocked back and forth for its play, a stroke too short to hear teeth in
+        return evidence, None, None, []  # rocked back and forth for its play, a stroke too short to hear teeth in
     turning = [t for t in evidence.tracks if t.turns >= 2]
     if not turning:
-        return Heard(replace(evidence, warnings=(*evidence.warnings, "No part turned twice, so the sound wasn't used.")))
-    sound = clip.sound()
-    turning, sound = _one_way(turning, sound)
-    if not turning or _silent(sound, turning[0]):
-        return Heard(replace(evidence, warnings=(*evidence.warnings, "The sound is silent or misses the turning, so it wasn't used.")))
+        return _unused(evidence, "No part turned twice, so the sound wasn't used.")
+    turning, sound = _one_way(turning, clip.sound())
+    if not turning or _silent(sound, turning):
+        return _unused(evidence, "The sound is silent or misses the turning, so it wasn't used.")
     bands = split(sound)
     aligned = align(bands, turning)
     spectra = tuple(order_spectrum(bands, t, aligned) for t in turning)
-    rhythms = clicks = ()
-    if not only_evidence:
-        turns = {t.part: _turns(*aligned.angle(t)) for t in turning}
-        rhythms = _rhythms(bands, spectra, turns)
-        clicks = tuple(count(knocks(bands), turns)) if evidence.action == "crank_slow" else ()
-    warnings = [*evidence.warnings, *complaints(sound)]
-    if not aligned.sure:
-        warnings.append("The delay between sound and picture can't be told from this clip. Speed up and slow down as you turn.")
     delay = Measured(aligned.delay - RING, float(np.hypot(aligned.sigma, RING_SPREAD))) if aligned.sure else None
-    heard = replace(evidence, spectra=spectra, audio_delay=delay, warnings=tuple(warnings))
-    return Heard(heard, rhythms, clicks, aligned)
+    warnings = (*evidence.warnings, *complaints(sound))
+    return replace(evidence, spectra=spectra, audio_delay=delay, warnings=warnings), bands, aligned, turning
+
+
+def _unused(evidence: Evidence, why: str) -> tuple[Evidence, None, None, list[AngleTrack]]:
+    return replace(evidence, warnings=(*evidence.warnings, why)), None, None, []
 
 
 def _one_way(tracks: list[AngleTrack], sound: Sound) -> tuple[list[AngleTrack], Sound]:
@@ -94,41 +79,11 @@ def _one_way(tracks: list[AngleTrack], sound: Sound) -> tuple[list[AngleTrack], 
     return out, replace(sound, samples=sound.samples[a:b], start=sound.start + a / sound.rate)
 
 
-def _silent(sound: Sound, track: AngleTrack) -> bool:
+def _silent(sound: Sound, tracks: list[AngleTrack]) -> bool:
     """Only while the film ran. `_one_way` keeps a little more, and a hiss out there says nothing about the turning."""
-    filmed = sound.samples[(sound.t >= track.t[0]) & (sound.t <= track.t[-1])]
+    since, until = min(t.t[0] for t in tracks), max(t.t[-1] for t in tracks)
+    filmed = sound.samples[(sound.t >= since) & (sound.t <= until)]
     return not len(filmed) or np.ptp(filmed) < SILENT
-
-
-def _turns(t: np.ndarray, angle: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    turned = np.abs(angle - angle[0]) / (2 * np.pi)
-    return t, np.maximum.accumulate(turned) + np.arange(len(turned)) * 1e-9
-
-
-def _ratio(a: tuple[np.ndarray, np.ndarray], b: tuple[np.ndarray, np.ndarray]) -> float:
-    """Turns of b per turn of a, from the whole of both tracks. Their ends alone are off by too much over many turns."""
-    return float(np.polyfit(a[1], np.interp(*a[:1], *b), 1)[0])
-
-
-def _rhythms(bands: Bands, spectra, turns: dict[str, tuple[np.ndarray, np.ndarray]]) -> tuple[Rhythm, ...]:
-    first = spectra[0].reference
-    whole = turns[first][1][-1] - turns[first][1][0]
-    span = {name: whole * _ratio(turns[first], turns[name]) for name in turns}
-    tones = find_tones(spectra, span)
-    out = []
-    for tone in tones:
-        if not tone.teeth:
-            continue
-        name, teeth = next(iter(tone.teeth.items()))
-        t, u = turns[name]
-        knock, own = strengths(bands, t, u, teeth, span[name] / (t[-1] - t[0]))
-        knock, own = knock[:MOST_KNOCKS], own[:MOST_KNOCKS]
-        when = np.interp(own, u, t)
-        shafts = [(np.interp(when, *turns[n]), tone.teeth.get(n)) for n in turns]
-        found = rhythm(knock, shafts, [(o.order / tone.order, list(o.teeth.values())) for o in tones if o is not tone])
-        if found:
-            out += [Rhythm(n, count_, PARTNERS, *found) for n, count_ in tone.teeth.items()]
-    return tuple(out)
 
 
 def order_spectrum(bands: Bands, track: AngleTrack, aligned: Aligned) -> OrderSpectrum:

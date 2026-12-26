@@ -36,7 +36,7 @@ from score import BENCH, film, random_mechanism
 from scipy.signal import istft, lfilter, stft
 from scipy.special import logsumexp
 
-from replicore.audio import Heard, hear
+from replicore.audio.hear import Heard, hear
 from replicore.audio.hidden import together
 from replicore.clip import Clip, ClipInfo, Sound
 from replicore.evidence import AngleTrack, Evidence, OrderSpectrum

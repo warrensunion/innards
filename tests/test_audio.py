@@ -2,7 +2,6 @@
 
 import json
 import os
-import sys
 from contextlib import nullcontext
 from dataclasses import replace
 
@@ -10,12 +9,12 @@ import audio as bench
 import numpy as np
 import pytest
 
-from replicore.audio import hear, listen
+from replicore.audio import hidden, listen
 from replicore.audio.align import Aligned, align
 from replicore.audio.bands import Bands, split
-from replicore.audio import hidden
+from replicore.audio.hear import hear
 from replicore.audio.hidden import rhythm, strengths, together
-from replicore.audio.listen import _one_way, order_spectrum
+from replicore.audio.listen import _one_way, _silent, order_spectrum
 from replicore.audio.orders import floor
 from replicore.audio.recording import complaints
 from replicore.clip import ClipInfo, Sound
@@ -24,6 +23,7 @@ from replicore.shot import Shot
 from replicore.simple.generate import one_mesh, two_mesh
 from replicore.simple.mjcf import place
 from replicore.simple.sound import RATE, synthesize
+from replicore.version import modules_of
 
 TRAIN = two_mesh(40, 67, 72, 77)
 QUIET = {"noise_db": -15.0, "echo_s": 0.25}
@@ -115,14 +115,28 @@ def test_noise_alone_gives_no_delay_and_no_wheels():
     assert all(r.log_odds.max() < bench.SURE for r in h.rhythms)
 
 
-def test_the_pipeline_skips_what_it_cannot_use(train, monkeypatch):
-    """The rhythm took 17 of 20 seconds on one clip, and then listen threw it away."""
+def test_the_pipeline_gets_the_same_evidence_without_the_rhythm(train):
     s, whole = train
-    monkeypatch.setattr(sys.modules["replicore.audio.listen"], "_rhythms", lambda *a: pytest.fail("the rhythm was worked out for nothing"))
     alone = listen(s.clip, s.evidence)
     assert whole.rhythms and alone.audio_delay == whole.evidence.audio_delay and alone.warnings == whole.evidence.warnings
     for a, b in zip(alone.spectra, whole.evidence.spectra, strict=True):
         assert a.reference == b.reference and a.peaks == b.peaks and np.array_equal(a.level_db, b.level_db)
+
+
+def test_work_on_the_rhythm_does_not_mean_measuring_every_clip_again():
+    """Saved evidence is labelled with the code behind it. The rhythm also took 17 of 20 seconds, only to be thrown away."""
+    unused = {f"replicore.audio.{name}" for name in ("hear", "hidden", "clicks", "tones")}
+    assert not unused & modules_of(listen).keys() and unused <= modules_of(hear).keys()
+
+
+def test_sound_counts_while_any_part_is_on_film():
+    """A tracker may lose one part early. The sound after that still belongs to the other."""
+    clip, e = _steady_hand(constant=False)
+    whole, late = e.track("output"), clip.sound()
+    crank = e.track("crank")
+    early = replace(crank, t=crank.t[:200], angle=crank.angle[:200], sigma=crank.sigma[:200])
+    samples = np.where(late.t > early.t[-1] + 0.5, late.samples, 0)
+    assert not _silent(replace(late, samples=samples), [early, whole])
 
 
 @pytest.mark.parametrize("hiss", ["before", "after"])

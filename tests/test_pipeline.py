@@ -6,6 +6,7 @@ import os
 import shutil
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 
 import av
 import cv2
@@ -23,7 +24,6 @@ from replicore.posterior import Hypothesis, Posterior
 from replicore.shot import Shot
 from replicore.simple.generate import make_clip, one_mesh
 from replicore.simple.dynamics import measure_dynamics
-from replicore.simple.listen import order_spectrum
 from replicore.simple.search import candidates, combined_ratio
 
 
@@ -513,8 +513,9 @@ def test_sound_recorded_coarsely_still_gives_the_tooth_count():
     noise = np.random.default_rng(0).normal(0, 0.1, len(t))
     samples = noise * (1 + np.sin(2 * np.pi * 45 * 1.25 * t))
     turning = AngleTrack("crank", t[::100], 2 * np.pi * 1.25 * t[::100], np.full(len(t[::100]), 1e-3))
-    heard = order_spectrum(Sound(samples.astype(np.float32), 8000.0, 0.0), turning)
-    assert max(heard.peaks, key=lambda p: p.snr_db).order == pytest.approx(45, abs=0.1)
+    clip = SimpleNamespace(sound=lambda: Sound(samples.astype(np.float32), 8000.0, 0.0))
+    heard = pipeline.stages.listen(clip, Evidence("clip", "crank_steady", (turning,)))
+    assert max(heard.spectra[0].peaks, key=lambda p: p.snr_db).order == pytest.approx(45, abs=0.1)
 
 
 @pytest.mark.parametrize("mirrored", [False, True])

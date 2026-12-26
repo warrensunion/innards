@@ -54,14 +54,14 @@
 - Not tested: real recordings, the more realistic sound now on `main`, and what this adds to job 06's own hidden-shaft lines since these fixes.
 - Not done: making it faster, and finding out why short clips are too sure.
 - Tried and dropped: counting separate clicks (worse than order spectra at every speed), letting each beat drift in proportion to its size, and taking out the other mesh's leak by its measured strengths.
-- **Changed after the freeze, 1:** a hiss up to 0.3 s before or after the film made a silent clip look heard, so its missing tones would count against the true gears. Now only sound from during the film counts. No held-out clip is silent, so none of their numbers can change.
-- **Changed after the freeze, 2:** the pipeline's `listen` skips the rhythm and the clicks, which `Evidence` has no place for. Clip 274 took 24 s of processor time and now takes 1.5. Tones and delay are the same. Limiting the maths to one thread, which this page used to ask for, makes no difference any more (4 clips, both ways at the same moment).
+- **Changed after the freeze, 1:** a hiss up to 0.3 s before or after the film made a silent clip look heard, so its missing tones would count against the true gears. Now only sound from during the film counts. No held-out clip is silent, so none of their numbers can change. The note that the delay can't be told is gone too: it asked for uneven cranking, and at an even speed the delay doesn't matter.
+- **Changed after the freeze, 2:** the pipeline's `listen` skips the rhythm and the clicks, which `Evidence` has no place for. They're in `audio/hear.py`, so work on them doesn't mean measuring every clip again. Clip 274 took 24 s of processor time and now takes 1.5. Tones and delay are the same. Limiting the maths to one thread, which this page used to ask for, makes no difference any more (4 clips, both ways at the same moment).
 - Tooth counts for seeds 1000 to 1199 were drawn once, to count cases, though tuning should stay below 1000. No clip was made, and none of them is a held-out seed.
 - Most tests were written after the code. Many quick checks ran without the lock and add up to well over two minutes.
 
 **Changes wanted in shared files**
 - `evidence.py`: a class `Rhythm` with `reference: str`, `teeth: int`, `partner: np.ndarray` and `log_odds: np.ndarray`; `rhythms: tuple[Rhythm, ...] = ()` on `Evidence`; and in `load`, `raw["rhythms"] = tuple(Rhythm(**arrays(r, ("partner", "log_odds"))) for r in raw.get("rhythms", ()))`. Tried on a copy: it saves and loads, old files too, and `tests/test_types.py` passes. Then `listen` fills it.
-- Whoever reads `rhythms` adds up each wheel's log odds over all clips of the machine, then calls `replicore.audio.together` once with the wheels of a shaft, and only chooses between pairs that the tones allow.
+- Whoever reads `rhythms` adds up each wheel's log odds over all clips of the machine, then calls `together` in `audio/hidden.py` once with the wheels of a shaft, and only chooses between pairs that the tones allow.
 - `simple/listen.py`, `_floor`: `mode="reflect"` in place of `"nearest"`. A quiet patch at the top edge can make its neighbours look 40 dB loud.
 
 **Seeds read by the final test:** `whole` 4100 to 4159, `fast` 4160 to 4219, `hidden` 4220 to 4239, `slow` 4300 to 4339, `spoiled` 4340 to 4369, `levels` 4370 to 4389. 4400 to 4999 stay unread.
