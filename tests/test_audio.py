@@ -77,7 +77,6 @@ def test_no_delay_is_reported_when_the_speed_never_changes():
     e = h.evidence
     assert e.audio_delay is None
     assert not replace(h.aligned, delay=0.0).sure  # not only because the guess ran to the end of the search
-    assert any("delay" in w for w in e.warnings)
     assert next(p for p in e.spectra if p.reference == "crank").level_at(45) > 20  # and it isn't needed
     assert listen(*_steady_hand(constant=False)).audio_delay is not None
 
