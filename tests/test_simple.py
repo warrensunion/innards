@@ -17,11 +17,11 @@ from replicore.posterior import Candidate, Hypothesis, Posterior
 from replicore.simple.advise import advise
 from replicore.simple.dynamics import measure_dynamics
 from replicore.simple.generate import one_mesh, simulate, two_mesh
-from replicore.simple.listen import listen
 from replicore.simple.mjcf import to_mjcf
 from replicore.simple.search import combined_ratio, measure_ratio
 from replicore.simple.twin import build
 from replicore.simple.weigh import weigh
+from replicore.stages import listen
 
 DRIFT = np.radians(0.5)
 
