@@ -32,6 +32,7 @@ An earlier freeze, `74d36c6`, was withdrawn before it had read any seed. A revie
 - **Why not:** at 12 turns it's too sure. 4 of the 5 wrong breaks are there, the worst at 150 to 1, and even teeth score clearly below an even split (-0.55, give or take 0.22). From 24 turns neither control gave a false alarm, but 0 wrong in 20 still allows up to 14%. The lengths reuse the same 20 machines, so they can't be added up.
 - **It needs uneven teeth and doesn't settle most ties.** At 3% uneven, 19 of 20 or more stay unbroken; at 10 to 25%, 10 of 20 or more. The true wheel came first of 73 in 12 of 40 meshes at 24 turns and 10%, against 3 from the levels alone.
 - **Three faults made ties break without any sound of a hidden wheel,** all fixed: silence was counted once per mesh; two visible patterns multiply into one that looks like a wheel twice as slow (once at 50,000 to 1 in a control); and two visible wheels that fit one tone shared one size. On the machines where the first was found (520 to 539), the control with only visible wheels uneven went from 2 / 6 to 0 / 0 at 48 turns, and 25% uneven teeth from 11 / 0 to 10 / 0.
+- **It can miss a real hidden wheel.** When two visible patterns mix into one that repeats exactly as the true wheel does, that wheel scores 0. With a 33-tooth crank and a hidden 66, it goes from 84 nats to 0. It affects 22 of 100 machines with ties (seeds 0 to 99). On 870 to 889, at 24 and 48 turns and 10 or 25% unevenness, those machines broke 0 of 20 ties and the rest 29 of 60. It loses answers but doesn't make them up.
 - With no hidden shaft, 1 of 40 clips named a wheel at 20 to 1, about what 20 to 1 allows (at `6d87039`). It must never overrule the tones: where they settle the wheel, it named another at 20 to 1 in 1 of 10 meshes (at `296817e`).
 
 **What doesn't work, or isn't known**
@@ -44,6 +45,8 @@ An earlier freeze, `74d36c6`, was withdrawn before it had read any seed. A revie
 - Not tested: real recordings, the more realistic sound now on `main`, and what this adds to job 06's own hidden-shaft lines since these fixes.
 - Not done: making it faster, and finding out why short clips are too sure.
 - Tried and dropped: counting separate clicks (worse than order spectra at every speed), letting each beat drift in proportion to its size, and taking out the other mesh's leak by its measured strengths.
+- **Changed after the freeze:** a hiss up to 0.3 s before or after the film made a silent clip look heard, so its missing tones would count against the true gears. Now only sound from during the film counts. No held-out clip is silent, so none of their numbers can change.
+- Tooth counts for seeds 1000 to 1199 were drawn once, to count cases, though tuning should stay below 1000. No clip was made, and none of them is a held-out seed.
 - Most tests were written after the code. Many quick checks ran without the lock and add up to well over two minutes.
 
 **Changes wanted in shared files**

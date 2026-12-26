@@ -48,7 +48,7 @@ def hear(clip: Clip, evidence: Evidence) -> Heard:
         return Heard(replace(evidence, warnings=(*evidence.warnings, "No part turned twice, so the sound wasn't used.")))
     sound = clip.sound()
     turning, sound = _one_way(turning, sound)
-    if not turning or np.ptp(sound.samples) < SILENT:
+    if not turning or _silent(sound, turning[0]):
         return Heard(replace(evidence, warnings=(*evidence.warnings, "The sound is silent or misses the turning, so it wasn't used.")))
     bands = split(sound)
     aligned = align(bands, turning)
@@ -89,6 +89,12 @@ def _one_way(tracks: list[AngleTrack], sound: Sound) -> tuple[list[AngleTrack], 
             out.append(replace(t, t=t.t[keep], angle=t.angle[keep], sigma=t.sigma[keep]))
     a, b = (int(np.clip((x - sound.start) * sound.rate, 0, len(sound.samples))) for x in (early - LONGEST, late + LONGEST))
     return out, replace(sound, samples=sound.samples[a:b], start=sound.start + a / sound.rate)
+
+
+def _silent(sound: Sound, track: AngleTrack) -> bool:
+    """Only while the film ran. `_one_way` keeps a little more, and a hiss out there says nothing about the turning."""
+    filmed = sound.samples[(sound.t >= track.t[0]) & (sound.t <= track.t[-1])]
+    return not len(filmed) or np.ptp(filmed) < SILENT
 
 
 def _turns(t: np.ndarray, angle: np.ndarray) -> tuple[np.ndarray, np.ndarray]:

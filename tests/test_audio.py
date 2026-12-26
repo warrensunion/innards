@@ -114,6 +114,21 @@ def test_noise_alone_gives_no_delay_and_no_wheels():
     assert all(r.log_odds.max() < bench.SURE for r in h.rhythms)
 
 
+@pytest.mark.parametrize("hiss", ["before", "after"])
+def test_a_hiss_outside_the_film_is_not_the_sound_of_the_turning(hiss):
+    """A little sound from outside the film is kept, in case of a delay. The rest of this clip is silent, and tones that are
+    missing from it say nothing about the gears."""
+    clip, e = _steady_hand(constant=False)
+    t = e.tracks[0].t
+    start, end = t[0] - 0.3, t[-1] + 0.3
+    samples = np.zeros(int((end - start) * RATE), np.float32)
+    when = start + np.arange(len(samples)) / RATE
+    outside = when < t[0] if hiss == "before" else when > t[-1]
+    samples[outside] = np.random.default_rng(0).normal(0, 0.1, outside.sum())
+    heard = listen(replace(clip, tape=Sound(samples, RATE, start)), e)
+    assert heard.spectra == () and heard.audio_delay is None and "silent" in heard.warnings[-1]
+
+
 @pytest.mark.parametrize("which, wave", [(0, np.cos), (1, np.sin), (2, lambda x: np.cos(2 * x)), (3, lambda x: np.sin(2 * x))])
 def test_an_angle_error_that_repeats_every_turn_is_put_right(which, wave):
     s = bench.quick(8, machine=one_mesh(60, 25), **QUIET)
