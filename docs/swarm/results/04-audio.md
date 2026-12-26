@@ -35,6 +35,24 @@ A mesh is **right** when its true tone explains the sound better than any other 
 
 - **Not run yet:** `levels`. Its results go in here whatever they show. If they lead to a change, it gets tested on seeds from 4400 up.
 
+## With job 02's sound
+
+`PYTHONPATH=src python benchmarks/acoustics.py traps`: the same 20 machines as in [job 02's table](02-sound.md), one thing wrong at a time, and the program's own answer. Synthetic. Machines with the true train in the top group:
+
+| | Simple stage | This stage |
+|---|---|---|
+| Nothing wrong | 16 | 18 |
+| **Sound 40 ms late** | **5** | **18** |
+| Off centre by 0.2 teeth; by 0.38 | 2; 2 | 4; 2 |
+| Every other tooth strong | 6 | 6 |
+| Two equal contacts per tooth | 7 | 7 |
+| Noise at 0 dB | 12 | 13 |
+| Very uneven teeth | 15 | 14 |
+| Poor recording, plain or ordinary machine | 12; 12 | 12; 12 |
+
+- **Late sound is the only trap it solves.** In the 12 rows not shown it's within 2 machines of the simple stage, never lower.
+- **With every other tooth strong it's wrong and at least 90% sure in 9 of 20,** up from 7. These readings halve the crank gear. That's for the odds to settle, in job 06.
+
 ## On tuning seeds
 
 - **Time, as it is in service:** 1.1 s of processor time for a 10-second clip (median of 20, worst 1.7), and 1.9 s by the clock with other programs running. The budget is about 0.5 s, so it's still twice too slow. The frozen version took 1.9 s in the final test, 3.9 for fast clips, because it also worked out the rhythm.
@@ -87,7 +105,7 @@ From the final test: 20 machines whose tooth counts tie (`hidden`, seeds 4220 to
 - The level of empty orders drifts by 2 dB from 6 to 150 turns.
 - `fast` skips machines whose output turns more than 3 times per crank turn, 13% of them.
 - The chances that a whole hidden shaft is silent (0.3), or one wheel on it (0.2), are guesses from how small gears are made.
-- Not tested: real recordings, the more realistic sound now on `main`, and this added to job 06's own hidden-shaft odds.
+- Not tested: real recordings, and this added to job 06's own hidden-shaft odds.
 - Not done: making it faster, and finding out why a few ties break the wrong way with great confidence.
 - Tried and dropped: counting separate clicks (worse than order spectra at every speed), letting each beat drift in proportion to its size, and taking out the other mesh's leak by its measured strengths.
 - **Changed after the freeze, 1:** a hiss up to 0.3 s before or after the film made a silent clip look heard, so its missing tones would count against the true gears. Now only sound from during the film counts. No held-out clip is silent, so none of their numbers can change. The note that the delay can't be told is gone too: it asked for uneven cranking, and at an even speed the delay doesn't matter.

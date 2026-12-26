@@ -53,7 +53,7 @@ From 4:25pm on December 24 to 12:40am on December 26.
 - **Wheels of 5 to 7 teeth go in with job 05, and 81 to 120 stay off.** The large ones cost 3 of 56 ordinary machines the top spot and take 1.8 times as long (synthetic). `Space(most=120)` switches them on. Decide again once clips of real gearboxes show how common they are.
 - **Job 06, third round:** "none of these" has to win on machines the search can't list. `benchmarks/attacks.py unknown` measures that.
 - **After jobs 04 and 05 merge:** add a linter and a check that runs on every push. Not before, because it touches their files.
-- **Job 02's traps** (`benchmarks/acoustics.py traps`) haven't been run with the new listening stage. They also belong in job 06's third round and job 11's harder levels. The ordinary sound is too close to the simple one to show a difference.
+- **Job 02's traps** (`benchmarks/acoustics.py traps`): job 04 solved late sound, 5 of 20 to 18 (synthetic). A gear off centre (2 to 4 of 20), every other tooth strong (6, and 9 wrong at 90% or more) and two contacts per tooth (7) are still open. They're for job 06's third round, and then job 11's harder levels.
 - **Job 06, third round:** after 02 and 03 are in service. Its brief says how. Keep `simple/weigh.py` as it is until then, including its "none of these" number: refitting that took whole clips from 85 to 71 of 100 (synthetic).
 - **`simple/track.py`, line 105:** job 06 suggests `drift=np.radians(0.03)`. **Don't do it on its own.** The ratio's stated error is 18 times too wide (synthetic), but that is all that keeps play between the gears from ruling out the true answer. Job 05 has to allow for play first, and then job 03's honest error can go in.
 
