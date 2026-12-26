@@ -65,7 +65,9 @@ The same version on 200 more synthetic clips (seeds 6800 to 6999), a much firmer
 | Two meshes | 108 | 81 |
 | **All** | **200** | **171** |
 
-It's right about its surest answers and too sure of the next ones. Claims of 95% and up were right 131 times in 134, and claims of 85 to 95% only 15 times in 24.
+On machines of the kinds it knows, it's right about its surest answers and too sure of the next ones. Claims of 95% and up were right 131 times in 134, and claims of 85 to 95% only 15 times in 24. The script that counted them is on job 06's branch, not here yet.
+
+**On machines it doesn't know, it's sure and wrong** (synthetic, one of each, on made-up measurements). It gave 98% to a wrong answer for 28 and 7 teeth, and 99.9% for a train with three pairs of gears, because it only looks for one or two pairs with 8 to 80 teeth. [Job 05](swarm/05-search.md) widens that.
 
 [Job 06](swarm/results/06-probabilities.md) tried to fix the odds. Its version won on made-up measurements and lost on whole clips, 77 right against 85 on the same 100, so it isn't in use. It gets another round once jobs 02 and 03 have made the clips realistic.
 
