@@ -9,7 +9,7 @@ From 4:25pm on December 24 to 7:45pm on December 25.
 **See it:** `.venv\Scripts\replicore demo` films a synthetic box, names its hidden gears and opens the twin. `.venv\Scripts\python benchmarks\generator.py sheet` draws 20 of the new machines. What's new is in [STATUS.md](../STATUS.md).
 
 **Landed**
-- **A new name.** innards is now RepliCore, and the command is `replicore`. Twins saved under the old name don't open, so run `replicore demo` again. The folder on the laptop is still called `innards`, because open sessions use its path.
+- **A new name.** The project is RepliCore, and the command is `replicore`. Twins saved before December 25 don't open, so run `replicore demo` again.
 - **Synthetic clips and sound for every kind of machine** ([01](results/01-generator.md), [02](results/02-sound.md)). They go into use with job 03's tracker.
 - **Limits on clips and the viewer** ([13](results/13-safety.md)), and a clear message for a clip it can't use.
 - **Fixes from the [first scorecard](#scorecard).** Two security holes are closed: `replicore view` could run a program planted in a folder of clips, and a clip's text could send commands to your terminal.
@@ -32,7 +32,14 @@ From 4:25pm on December 24 to 7:45pm on December 25.
 
 ## For the lead
 
-- **Branches from before the rename (04, 05 and 06):** merge `1dca705` into the branch, run `.venv\Scripts\python data\work\rename.py <its worktree>`, commit, then merge `main`. Tried on copies: 04 and 05 merge cleanly, and 06 has one conflict in its results page. Until then those jobs keep the old name.
+- **Finish the new name, first of all.** Warren wants it everywhere, folders included. In this order:
+  1. Wait for job 04's held-out run to end and for job 05's session to say "Ready for the folder rename".
+  2. The lead moves its session to `C:\Users\warre\Projects`, and checks that no program runs from the project folder.
+  3. Rename the folder to `C:\Users\warre\Projects\RepliCore`. Then run `git worktree repair` with every worktree's new path, and reinstall into `.venv` (`pip install --no-deps -e .`, and `pip` and `pytest` again, because their launchers hold the old path).
+  4. Change the path in RULES.md. Copy the lead's memory folder in `.claude/projects` to the new path's folder.
+  5. Convert the branches: merge `1dca705` into the branch, run `data\work\rename.py <its worktree>`, commit, then merge `main`. Job 04 is done, on `land/audio`. 05 merges cleanly, and 06 has one conflict in its results page.
+  6. Remove worktrees whose work is on `main`, after looking inside. Rename the package folders in the saved snapshots that are left.
+  7. Both sessions move into the new folder, and job 05 carries on.
 - **After job 05 merges:** make `simple/weigh.py` use its odds of a ratio, or job 03's honest errors would rule out the true gears.
 - **After job 03 merges:** let `measure.py` accept an output that slides.
 - **After job 03 merges:** switch `stages.py` to job 01's generator, not before. The simple tracker loses parts when a hand passes in front of them.
@@ -60,7 +67,8 @@ From 4:25pm on December 24 to 7:45pm on December 25.
 
 **04:** it passed its third review and is frozen at `fc71c3d`. Its held-out seeds are being read once, all in one run. On tuning clips it gets 27 of 30 right against 12 for the simple version (synthetic).
 
-- **Before it goes into service:** hiss in the 0.3 s outside the film counts as sound, so a clip that's silent while the parts turn would count against the true gears again. Then compare whole clips with and without it.
+- **Before it goes into service:** hiss in the 0.3 s outside the film counts as sound, so a clip that's silent while the parts turn would count against the true gears again. Fixed on `land/audio`, with a test.
+- **On 100 whole clips it's better:** 86 right against 82, four fixed and none broken (synthetic, seeds 200 to 299). `land/audio` also skips the hidden rhythm, which nothing uses yet and which took most of the time. Still to do there: the held-out numbers on its page, `stages.py`, a review of the last two commits, and all tests
 - **Its odds on the hidden wheel stay unused.** They're too sure at 12 turns of the crank, and in 22 of 100 machines with ties (synthetic) a mixture of two visible patterns can erase a real hidden wheel. The page doesn't say the second part yet.
 
 **05:** it lists every layout and has a draft results page. It's waiting for the shared lock to finish its measurements. Next: it reports, a reviewer who worked on the same search reads it, it freezes, and it reads its held-out seeds once. None has been read yet. The helper's branch `job/05-search` won't be merged.
