@@ -1,20 +1,30 @@
 # 04 Audio
 
-**DRAFT. Not frozen, and no held-out seed has been read.** The method is `dcf168b`, waiting for a second look at the changes since `882b44f`. Every number is synthetic and comes from tuning seeds. The held-out numbers will replace them.
+**Frozen at `fc71c3d`.** Every number is synthetic. The final test read each held-out seed once, from a copy of that commit. An earlier freeze, `74d36c6`, was withdrawn before it had read any seed: a review found that the hidden wheel's background left out half of some harmonics, which made false wheels.
 
-An earlier freeze, `74d36c6`, was withdrawn before it had read any seed. A review found that the hidden wheel's background left out half of some harmonics, which made false wheels.
+**In service** since December 25, 2026, without the hidden shaft's rhythm. On 100 whole tuning clips, from video to answer, it got 86 right where the simple stage got 82: four fixed, none broken (seeds 200 to 299). Of the answers given 95% or more, 70 of 72 were right, against 65 of 67.
 
-**What works:** `PYTHONPATH=src python benchmarks/audio.py whole --seed 840 --clips 30`, filmed clips with the sound shifted by up to 60 ms
+## The final test
 
-| 30 filmed clips | new | simple | simple, told the delay |
+`PYTHONPATH=src python benchmarks/audio.py whole --seed 4100 --clips 60`, filmed clips with the sound shifted by up to 60 ms. `fast` is the same at 5 crank turns a second, from seed 4160.
+
+| | new | simple | simple, told the delay |
 |---|---|---|---|
-| Every mesh right | 27 | 12 | 26 |
-| Meshes right, of 43 | 39 | 18 | 39 |
-| Half / double / off by one / another number | 1 / 0 / 0 / 3 | 0 / 0 / 12 / 13 | 1 / 0 / 1 / 2 |
+| **Normal speed:** every mesh right, of 60 clips | **54** | 29 | 56 |
+| Meshes right, of 87 | 81 | 49 | 83 |
+| Half / double / off by one / another number | 2 / 0 / 0 / 4 | 5 / 0 / 14 / 19 | 2 / 0 / 1 / 1 |
+| **Fast:** every mesh right, of 60 clips | **48** | 15 | 47 |
+| Meshes right, of 91 | 78 | 28 | 77 |
+| Half / double / off by one / another number | 5 / 0 / 0 / 8 | 6 / 0 / 8 / 49 | 3 / 0 / 0 / 11 |
 
-- **27 of 30 is 90%, under the target of 95%.** Seeds 600 to 629 gave 27 of 30 too, at `882b44f`. The table was made at `296817e`; 15 of the clips, run again at `dcf168b`, gave exactly the same tones and delays.
-- Nearly all of the gain is from finding the delay: reported in 29 of 30, median error 0.4 ms, worst 2.6, never over twice the stated error. The same with no shift.
-- At 5 crank turns a second, every mesh was right in 22 of 24 clips (seeds 140 to 163, before the latest changes).
+- **54 of 60 is 90%, and 48 of 60 is 80%. Both miss the target of 95%.**
+- The gain is from finding the delay. Told the delay, the simple stage does as well: 56 and 47.
+- The delay was reported in 58 and 56 of 60 clips: median error 0.3 and 0.4 ms, worst 4.0 and 2.0. One of the 114 was over twice its stated error. The same with no shift.
+- TODO hidden, slow, spoiled, levels: still running.
+
+## On tuning seeds
+
+- **Time, as it is in service:** 1.1 s of processor time for a 10-second clip (median of 20, worst 1.7), and 1.9 s by the clock with other programs running. The budget is about 0.5 s, so it's still twice too slow. The frozen version took 1.9 s in the final test, 3.9 for fast clips, because it also worked out the rhythm.
 - Memory: 10 minutes of sound at 96 kHz adds 688 MB, under the limit of 1 GB, plus 230 MB for the sound itself. It grows by 5 MB a second up to 2 minutes and then stops, because only the longest stretch turned one way is used, 2 minutes at most.
 
 **The hidden shaft's rhythm isn't ready to use.** 20 machines nobody had read (870 to 889), run once at `dcf168b`, little noise. Each cell: ties broken rightly / wrongly, machines where the true pair got under a tenth of its even share (honest odds: at most 2), and the mean log score over an even split.
@@ -36,8 +46,7 @@ An earlier freeze, `74d36c6`, was withdrawn before it had read any seed. A revie
 - With no hidden shaft, 1 of 40 clips named a wheel at 20 to 1, about what 20 to 1 allows (at `6d87039`). It must never overrule the tones: where they settle the wheel, it named another at 20 to 1 in 1 of 10 meshes (at `296817e`).
 
 **What doesn't work, or isn't known**
-- **Time:** 1.7 s of processor time for 10 seconds of sound (median of the 30 clips, worst 3.9), when the project's budget is about 0.4 s for 8. At `dcf168b`, 15 of them took 1.5 s, worst 4.5. Finding the delay takes about half and the hidden wheel a third. By the clock it was 3.4 s, and 2.7 for the 15, against a target of 3, with other programs running.
-- One delay of 30 was 7.1 ms wrong with a stated error of 2.2 (clip 603), because its hand sped up almost only once and twice a turn, which looks like an angle error. The stated error now allows for that. The allowance, 0.02 degrees, was fitted to tuning clips and held on the 30 above.
+- One delay of 30 was 7.1 ms wrong with a stated error of 2.2 (clip 603), because its hand sped up almost only once and twice a turn, which looks like an angle error. The stated error now allows for that. The allowance, 0.02 degrees, was fitted to tuning clips.
 - After an abrupt stop, the delay was 4 ms off with a stated error of 1.2 ms.
 - The level of empty orders drifts by 2 dB from 6 to 150 turns.
 - `fast` skips machines whose output turns more than 3 times per crank turn, 13% of them.
@@ -45,15 +54,14 @@ An earlier freeze, `74d36c6`, was withdrawn before it had read any seed. A revie
 - Not tested: real recordings, the more realistic sound now on `main`, and what this adds to job 06's own hidden-shaft lines since these fixes.
 - Not done: making it faster, and finding out why short clips are too sure.
 - Tried and dropped: counting separate clicks (worse than order spectra at every speed), letting each beat drift in proportion to its size, and taking out the other mesh's leak by its measured strengths.
-- **Changed after the freeze:** a hiss up to 0.3 s before or after the film made a silent clip look heard, so its missing tones would count against the true gears. Now only sound from during the film counts. No held-out clip is silent, so none of their numbers can change.
+- **Changed after the freeze, 1:** a hiss up to 0.3 s before or after the film made a silent clip look heard, so its missing tones would count against the true gears. Now only sound from during the film counts. No held-out clip is silent, so none of their numbers can change.
+- **Changed after the freeze, 2:** the pipeline's `listen` skips the rhythm and the clicks, which `Evidence` has no place for. Clip 274 took 24 s of processor time and now takes 1.5. Tones and delay are the same. Limiting the maths to one thread, which this page used to ask for, makes no difference any more (4 clips, both ways at the same moment).
 - Tooth counts for seeds 1000 to 1199 were drawn once, to count cases, though tuning should stay below 1000. No clip was made, and none of them is a held-out seed.
 - Most tests were written after the code. Many quick checks ran without the lock and add up to well over two minutes.
 
 **Changes wanted in shared files**
-- `stages.py`: `from .audio import listen` in place of `from .simple.listen import listen`.
 - `evidence.py`: a class `Rhythm` with `reference: str`, `teeth: int`, `partner: np.ndarray` and `log_odds: np.ndarray`; `rhythms: tuple[Rhythm, ...] = ()` on `Evidence`; and in `load`, `raw["rhythms"] = tuple(Rhythm(**arrays(r, ("partner", "log_odds"))) for r in raw.get("rhythms", ()))`. Tried on a copy: it saves and loads, old files too, and `tests/test_types.py` passes. Then `listen` fills it.
 - Whoever reads `rhythms` adds up each wheel's log odds over all clips of the machine, then calls `replicore.audio.together` once with the wheels of a shaft, and only chooses between pairs that the tones allow.
 - `simple/listen.py`, `_floor`: `mode="reflect"` in place of `"nearest"`. A quiet patch at the top edge can make its neighbours look 40 dB loud.
-- Limit BLAS to one thread in the pipeline. The default makes listening two to three times slower.
 
-**Held-out plan,** each seed read once after the freeze: `whole` 4100 to 4159, `fast` 4160 to 4219, `hidden` 4220 to 4239, `slow` 4300 to 4339, `spoiled` 4340 to 4369, `levels` 4370 to 4389. 4400 to 4999 stay unread.
+**Seeds read by the final test:** `whole` 4100 to 4159, `fast` 4160 to 4219, `hidden` 4220 to 4239, `slow` 4300 to 4339, `spoiled` 4340 to 4369, `levels` 4370 to 4389. 4400 to 4999 stay unread.
