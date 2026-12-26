@@ -29,11 +29,12 @@ Started at 4:25pm on December 24.
 - **06, the new odds, didn't make it.** They won on made-up measurements and lost on whole clips: 77 of 100 right against 85 for the simple version (synthetic). They had been tuned on made-up measurements only. The simple version stays, and 06 gets a third round, tuned on whole clips, once 02 and 03 have made those clips realistic. [Results](results/06-probabilities.md).
 - **Job 06 broke a rule.** It ran a long test without the heavy-job lock and slowed another project's job. No numbers changed, and the rules now say that splitting a run doesn't get around the lock.
 
-**Jobs run as helpers inside the lead session,** each in its own worktree, because the app only lets me start sessions on a turn you begin.
+**When a job may start:** with 4 GB of memory free, and at most two at once. Warren said on December 25 that the CPU may be busy.
+
+**Some jobs run as helpers inside the lead session,** each in its own worktree, because the app only lets me start sessions on a turn Warren begins. Job 05 is a session of its own.
 
 ## Waiting on Warren
 
-- **May I start jobs while the CPU is busy?** With five projects running, the "CPU not pinned" rule has held job 05 back since 1pm on December 25. My suggestion: go by memory alone, 4 GB free, still at most two jobs. Everything would run slower. Until you say so, I'm keeping to the rule.
 - **Do these sound like gears?** Nobody has listened to the made-up sounds yet. There are 14 short files in `data/acoustics/wav/`. Start with `ordinary-machine-quiet-room.wav`, and say what sounds wrong.
 - **Which phone do you have?** Its camera app may filter out the tones this depends on.
 - **Film one machine when you can.** [FILMING.md](../FILMING.md) says how, and takes about 20 minutes. Start with something that has hidden gears. A bike can be filmed too, but innards doesn't know chains until job 05 is done, and would make up hidden gears for it. Not an egg beater: no single camera angle shows both ends.
@@ -59,10 +60,9 @@ Started at 4:25pm on December 24.
 | Job | Where | Files it owns |
 |---|---|---|
 | 04 Audio, started 2:45am | branch `job/04-audio` | `src/innards/audio/`, `tests/test_audio.py`, `benchmarks/audio.py` |
+| 05 Search, started 5:50pm | session "Innards 05: Search", in its own worktree | `src/innards/search/`, `tests/test_search.py`, `benchmarks/search.py` |
 
-**Paused at 3:30pm on December 25,** at 87% of the plan's 5-hour limit, which resets at about 5:40pm.
-- **04:** two reviews each found faults that would have spoiled a freeze. The fixes are in at `9023934`, and one more run on tuning machines is going. Next: the same reviewer reads the change since `882b44f`, it freezes, and it reads its held-out seeds once. None has been read yet.
-- **05 is next,** with nothing left to prepare. It needs room on the laptop, or Warren's OK to go by memory alone.
+**04:** two reviews each found faults that would have spoiled a freeze. The fixes are in, and it's finishing its last check. Next: the same reviewer reads the change since `882b44f`, it freezes, and it reads its held-out seeds once. None has been read yet.
 
 ## Next, in order
 
