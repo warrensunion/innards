@@ -26,6 +26,7 @@ From 4:25pm on December 24 to 12:40am on December 26.
 
 ## Waiting on Warren
 
+- **How much of this week's plan may this project use?** All projects together were at 79% at 1am on December 26, up from 75% at 10:45pm, and it resets on December 30. At that pace it runs out around midday on the 26th. Until there's an answer: job 05 finishes, the lead checks in once an hour, and no new job starts above 85% of the week.
 - **May the lead archive job 05's session?** The project folder can't be renamed to RepliCore while that session is open inside it. Its work is committed, and a new session carries on from there.
 - **Do these sound like gears?** Nobody has listened to the made-up sounds yet. There are 14 short files in `data/acoustics/wav/`. Start with `ordinary-machine-quiet-room.wav`, and say what sounds wrong.
 - **Which phone do you have?** Its camera app may filter out the tones this depends on.
