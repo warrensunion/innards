@@ -2,6 +2,7 @@
 
 import json
 import os
+import sys
 from contextlib import nullcontext
 from dataclasses import replace
 
@@ -112,6 +113,16 @@ def test_noise_alone_gives_no_delay_and_no_wheels():
     h = hear(*_steady_hand(constant=False, silent=True))
     assert h.evidence.audio_delay is None
     assert all(r.log_odds.max() < bench.SURE for r in h.rhythms)
+
+
+def test_the_pipeline_skips_what_it_cannot_use(train, monkeypatch):
+    """The rhythm took 17 of 20 seconds on one clip, and then listen threw it away."""
+    s, whole = train
+    monkeypatch.setattr(sys.modules["replicore.audio.listen"], "_rhythms", lambda *a: pytest.fail("the rhythm was worked out for nothing"))
+    alone = listen(s.clip, s.evidence)
+    assert whole.rhythms and alone.audio_delay == whole.evidence.audio_delay and alone.warnings == whole.evidence.warnings
+    for a, b in zip(alone.spectra, whole.evidence.spectra, strict=True):
+        assert a.reference == b.reference and a.peaks == b.peaks and np.array_equal(a.level_db, b.level_db)
 
 
 @pytest.mark.parametrize("hiss", ["before", "after"])

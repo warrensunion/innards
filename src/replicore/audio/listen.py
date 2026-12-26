@@ -37,10 +37,11 @@ class Heard:
 
 
 def listen(clip: Clip, evidence: Evidence) -> Evidence:
-    return hear(clip, evidence).evidence
+    """Without the rhythm and the clicks, because Evidence has no place for them yet and the rhythm takes most of the time."""
+    return hear(clip, evidence, only_evidence=True).evidence
 
 
-def hear(clip: Clip, evidence: Evidence) -> Heard:
+def hear(clip: Clip, evidence: Evidence, only_evidence: bool = False) -> Heard:
     if evidence.action == "reverse":
         return Heard(evidence)  # rocked back and forth for its play, a stroke too short to hear teeth in
     turning = [t for t in evidence.tracks if t.turns >= 2]
@@ -53,9 +54,11 @@ def hear(clip: Clip, evidence: Evidence) -> Heard:
     bands = split(sound)
     aligned = align(bands, turning)
     spectra = tuple(order_spectrum(bands, t, aligned) for t in turning)
-    turns = {t.part: _turns(*aligned.angle(t)) for t in turning}
-    rhythms = _rhythms(bands, spectra, turns)
-    clicks = tuple(count(knocks(bands), turns)) if evidence.action == "crank_slow" else ()
+    rhythms = clicks = ()
+    if not only_evidence:
+        turns = {t.part: _turns(*aligned.angle(t)) for t in turning}
+        rhythms = _rhythms(bands, spectra, turns)
+        clicks = tuple(count(knocks(bands), turns)) if evidence.action == "crank_slow" else ()
     warnings = [*evidence.warnings, *complaints(sound)]
     if not aligned.sure:
         warnings.append("The delay between sound and picture can't be told from this clip. Speed up and slow down as you turn.")
