@@ -7,7 +7,7 @@ Lengths are metres. A "hidden" shaft is one that no clip ever shows.
 from __future__ import annotations
 
 import json
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, dataclass
 from typing import Literal
 
 import numpy as np

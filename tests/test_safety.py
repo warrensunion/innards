@@ -1,9 +1,11 @@
 """A clip is a file from a stranger, and the viewer is a server any web page can try to reach. These tests attack both."""
 
+import base64
 import http.client
 import io
 import json
 import os
+import shutil
 import socket
 import subprocess
 import time
@@ -21,6 +23,8 @@ from innards.media import ClipError
 from innards.pipeline import run
 
 INFO = {"object": "box", "parts": [{"name": "crank", "centre": [20, 20], "radius": 10}]}
+
+WHICH = shutil.which
 
 
 def film(path: Path, width=64, height=48, frames=30, codec="libx264", sound=("aac",), **options) -> Path:
@@ -599,9 +603,11 @@ def test_a_name_the_terminal_cannot_show_does_not_stop_a_run(tmp_path, monkeypat
     monkeypatch.setattr(cli, "run", lambda clips, out: print(f"Measuring {clips[0].folder.name}"))
     monkeypatch.setattr(cli, "report", lambda posterior: None)
     clip(film(tmp_path / "\u81ea\u884c\u8f66" / "clip.mp4", frames=1).parent)
-    cli.main(["run", str(tmp_path / "\u81ea\u884c\u8f66"), "--out", str(tmp_path / "out")])
+    cli.main(["run", str(tmp_path / "\u81ea\u884c\u8f66"), "--out", str(tmp_path / "\u8f66")])
     out.flush()
-    assert out.buffer.getvalue().split() == [b"Measuring", b"\\u81ea\\u884c\\u8f66"]
+    measuring, see_it = out.buffer.getvalue().splitlines()
+    assert measuring == b"Measuring \\u81ea\\u884c\\u8f66"
+    assert see_it.startswith(b"To turn it yourself: ") and see_it.endswith(b"\\u8f66'")
 
 
 @pytest.fixture
@@ -665,3 +671,89 @@ def test_an_old_page_is_better_than_none(viewer, monkeypatch, capsys, problem):
     (viewer[0] / "dist" / "index.html").unlink()
     with pytest.raises(SystemExit, match="viewer"):
         cli.build_page()
+
+
+@pytest.mark.parametrize("before", [[], [""], ["."], ["tools", ""]])
+def test_a_program_planted_in_the_current_folder_is_not_run(tmp_path, monkeypatch, before):
+    """Windows looks for a program in the current folder first, and an empty entry in PATH means that folder too. It may
+    be a folder of clips from a stranger."""
+    stranger, real = tmp_path / "stranger", tmp_path / "nodejs"
+    for folder in (stranger, stranger / "tools", real):
+        folder.mkdir()
+        (folder / ("npm.exe" if os.name == "nt" else "npm")).write_text("")
+        (folder / ("npm.exe" if os.name == "nt" else "npm")).chmod(0o755)
+    monkeypatch.setenv("NoDefaultCurrentDirectoryInExePath", "1")
+    monkeypatch.delenv("NoDefaultCurrentDirectoryInExePath")
+    monkeypatch.setenv("PATH", os.pathsep.join([*before, str(real)]))
+    monkeypatch.chdir(stranger)
+    found = []
+    monkeypatch.setattr(cli, "serve", lambda *_: found.append(WHICH("npm")))
+    cli.main(["view", str(tmp_path)])
+    assert Path(found[0]).resolve().parent == real.resolve()
+
+
+def test_npm_that_will_not_start_is_explained(viewer, monkeypatch):
+    def fails(command, **_):
+        raise FileNotFoundError(2, "The system cannot find the file specified")
+
+    monkeypatch.setattr(cli.subprocess, "run", fails)
+    (viewer[0] / "dist" / "index.html").unlink()
+    with pytest.raises(SystemExit, match="viewer couldn't be built"):
+        cli.build_page()
+
+
+@pytest.mark.skipif(os.name != "nt", reason="needs PowerShell")
+@pytest.mark.parametrize("name", ["plain", "it's \u2018odd\u2019 $HOME `n $(exit 3) & more"])
+def test_the_command_after_a_run_can_be_pasted_into_powershell(tmp_path, monkeypatch, capsys, name):
+    program = tmp_path / name / "innards.ps1"
+    clip(film(program.parent / "clip.mp4", frames=1).parent)
+    program.write_text('[IO.File]::WriteAllLines("$PSScriptRoot\\got.txt", [string[]]$args)')
+    monkeypatch.setattr(cli.sys, "argv", [str(program)])
+    monkeypatch.setattr(cli, "run", lambda clips, out: None)
+    monkeypatch.setattr(cli, "report", lambda posterior: None)
+    monkeypatch.chdir(program.parent)
+    cli.main(["run", ".", "--out", name])
+    command = capsys.readouterr().out.strip().partition(": ")[2]
+    pasted = base64.b64encode(command.encode("utf-16-le")).decode()
+    subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-EncodedCommand", pasted], cwd=tmp_path, check=True, timeout=60)
+    assert (program.parent / "got.txt").read_text(encoding="utf-8").splitlines() == ["view", str(program.parent / name)]
+
+
+@pytest.mark.parametrize("command", [["run", "steady", "--out", "out"], ["run", ".", "--out", "../out"], ["view", "."], ["view", "run"]])
+def test_a_folder_name_with_codes_that_control_a_terminal_is_refused(tmp_path, monkeypatch, capsys, command):
+    """Windows allows a few of them in a name, and other systems allow all of them. The name may be higher up."""
+    folder = tmp_path / "bike\x9b2J"
+    for place in (folder, folder / "steady"):
+        (film(place / "clip.mp4", frames=1).parent / "clip.json").write_text(json.dumps(INFO))
+    monkeypatch.setattr(cli, "run", lambda clips, out: None)
+    monkeypatch.setattr(cli, "report", lambda posterior: None)
+    monkeypatch.chdir(folder)
+    with pytest.raises(SystemExit, match=r"Rename.*bike\\x9b2J") as error:
+        cli.main(command)
+    assert (str(error.value) + capsys.readouterr().out).isprintable()
+
+
+@pytest.mark.parametrize("command", [["run", "clean", "--out", "bike\x9b2J"], ["run", "bike\x9b2J/../clean", "--out", "out"]])
+def test_every_path_that_may_be_printed_is_checked(tmp_path, monkeypatch, capsys, command):
+    """The results folder too, and a path as it was given: a link with such a name can lead to a folder without one."""
+    (film(tmp_path / "clean" / "clip.mp4", frames=1).parent / "clip.json").write_text(json.dumps(INFO))
+    (tmp_path / "bike\x9b2J").mkdir()
+    monkeypatch.setattr(cli, "run", lambda clips, out: None)
+    monkeypatch.setattr(cli, "report", lambda posterior: None)
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(SystemExit, match="Rename") as error:
+        cli.main(command)
+    assert (str(error.value) + capsys.readouterr().out).isprintable()
+
+
+@pytest.mark.parametrize("field, value", [("action", "\x1b]52;c;aGk=\x07"), ("object", "box\x1b[2J"), ("notes", "\x9b2J")])
+def test_codes_that_control_a_terminal_are_refused_and_not_repeated(tmp_path, field, value):
+    """A terminal obeys these when they're printed. They can wipe the screen or fill the clipboard."""
+    with pytest.raises(ClipError, match=field) as error:
+        clip(tmp_path, {**INFO, field: value})
+    assert str(error.value).isprintable()
+
+
+def test_notes_may_have_several_lines_and_any_letters(tmp_path):
+    film(tmp_path / "clip.mp4", frames=1)
+    assert clip(tmp_path, {**INFO, "notes": "one\r\n\ttwo", "object": "caf\u00e9 \u81ea\u884c\u8f66"}).info.notes == "one\r\n\ttwo"

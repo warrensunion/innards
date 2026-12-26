@@ -24,7 +24,7 @@ make_clip ──► clip folder ──► track ──► listen ──► measu
 | `measure_dynamics` | `(Evidence) -> Evidence` | Fills in play from `reverse` clips and friction from `coast` clips |
 | `candidates` | `(list[Evidence]) -> list[Candidate]` | Mechanisms that could explain the evidence, each with a prior, and how well it fits the tracks when the search has worked that out |
 | `weigh` | `(list[Candidate], list[Evidence]) -> Posterior` | Probability of each, grouped by what can't be told apart |
-| `fit_dynamics` | `(Posterior, list[Evidence]) -> Posterior` | Puts friction and play on the mechanisms |
+| `fit_dynamics` | `(Posterior, list[Evidence]) -> Posterior` | Puts friction on the mechanisms. Job 08 adds play |
 | `advise` | `(Posterior, list[Evidence]) -> list[Advice]` | Which clip to film next, best first |
 | `build` | `(Posterior, folder, name) -> Path` | Writes `twin.xml`, then `twin.json`. That file marks a finished run, so it comes last, and whole or not at all: write `twin.json.part` and rename it |
 
@@ -139,6 +139,7 @@ Whoever loads a twin, including `../botyard`, must be able to see `assumed`. Add
 | 08 Twin | `src/innards/twin/`, `tests/test_twin.py`, `benchmarks/twin.py` |
 | 09 Viewer | `viewer/` |
 | 10 Red team | `tests/test_attacks.py`, `benchmarks/attacks.py` |
+| 11 to 17 | The files in their row of [QUEUE.md](swarm/QUEUE.md). While one of them runs, it owns those files instead of the lead |
 
 Each job also writes `docs/swarm/results/<its file name>`. The jobs themselves are in [docs/swarm](swarm/README.md).
 

@@ -14,7 +14,7 @@ from innards.acoustics import phone
 from innards.acoustics.contacts import Contacts
 from innards.acoustics.synth import alone
 from innards.mechanism import Clutch, Dynamics, Linkage, Mechanism, Mesh, Planetary, Shaft
-from innards.shot import Recording, Shot
+from innards.shot import Recording
 
 SEED = 2100
 BARE = replace(Voice.plain(SEED), spacing=0.0, every_hit=0.0, hum_db=-200.0)  # nothing but knocks

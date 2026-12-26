@@ -23,4 +23,5 @@ If the evidence type needs a new field, for sidebands or click counts, ask the l
 - The delay is within 5 ms whenever you report one.
 - You report how often the hidden shaft is found, against turns filmed, tooth unevenness and noise. If it only works when the gears are unrealistically uneven, say so. That changes the plan.
 - You report accuracy at 5 crank turns a second separately. A simulation in the research got only 39 of 60 right there.
+- The longest sound the program accepts, 10 minutes at 96 kHz, uses under 1 GB of memory. The simple version needs about 2.6 GB for it (worked out from 15 and 30 seconds of sound).
 - A 10-second clip takes under 3 seconds. The project's speed target leaves sound about 0.4 s of CPU time for 8 seconds, so say how far off you are.

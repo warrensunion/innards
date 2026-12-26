@@ -19,7 +19,6 @@ import time
 import wave
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, replace
-from io import BytesIO
 from pathlib import Path
 from types import SimpleNamespace
 

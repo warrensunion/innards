@@ -20,6 +20,7 @@ MAX_ORDER = 420
 # filtered out the mesh tone itself.
 BANDS = ((400, 1200), (1200, 3000), (3000, 7000))
 ENVELOPE_RATE = 6000
+SILENT = 1e-4  # a phone's quietest noise moves more than this
 
 
 def listen(clip: Clip, evidence: Evidence) -> Evidence:
@@ -29,6 +30,11 @@ def listen(clip: Clip, evidence: Evidence) -> Evidence:
     if not turning:
         return replace(evidence, warnings=(*evidence.warnings, "No part turned twice, so the sound wasn't used."))
     sound = clip.sound()
+    first, last = min(t.t[0] for t in turning), max(t.t[-1] for t in turning)
+    heard = sound.samples[(sound.t >= first) & (sound.t <= last)]
+    if not len(heard) or np.ptp(heard) < SILENT:
+        warning = "There is no sound while the parts turn, so only the picture was used. Check that the microphone was on."
+        return replace(evidence, warnings=(*evidence.warnings, warning))
     return replace(evidence, spectra=tuple(order_spectrum(sound, t) for t in turning))
 
 
