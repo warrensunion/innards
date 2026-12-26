@@ -4,6 +4,7 @@ import http.client
 import io
 import json
 import os
+import shutil
 import socket
 import subprocess
 import time
@@ -21,6 +22,8 @@ from innards.media import ClipError
 from innards.pipeline import run
 
 INFO = {"object": "box", "parts": [{"name": "crank", "centre": [20, 20], "radius": 10}]}
+
+WHICH = shutil.which
 
 
 def film(path: Path, width=64, height=48, frames=30, codec="libx264", sound=("aac",), **options) -> Path:
@@ -665,3 +668,43 @@ def test_an_old_page_is_better_than_none(viewer, monkeypatch, capsys, problem):
     (viewer[0] / "dist" / "index.html").unlink()
     with pytest.raises(SystemExit, match="viewer"):
         cli.build_page()
+
+
+def test_a_program_planted_in_the_current_folder_is_not_run(viewer, tmp_path_factory, monkeypatch):
+    """Windows looks for a program in the current folder first, and that may be a folder of clips from a stranger."""
+    stranger, real = tmp_path_factory.mktemp("stranger"), tmp_path_factory.mktemp("nodejs")
+    name = "npm.cmd" if os.name == "nt" else "npm"
+    for folder in (stranger, real):
+        (folder / name).write_text("")
+        (folder / name).chmod(0o755)
+    monkeypatch.setenv("NoDefaultCurrentDirectoryInExePath", "1")
+    monkeypatch.delenv("NoDefaultCurrentDirectoryInExePath")
+    monkeypatch.setenv("PATH", str(real))
+    monkeypatch.chdir(stranger)
+    started = []
+    monkeypatch.setattr(cli.shutil, "which", WHICH)
+    monkeypatch.setattr(cli.subprocess, "run", lambda command, **_: started.append(Path(command[0]).resolve()))
+    os.utime(viewer[0] / "src" / "main.ts")
+    cli.build_page()
+    assert [p.parent for p in started] == [real.resolve()]
+
+
+def test_a_finished_run_says_how_to_see_it(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(cli, "run", lambda clips, out: None)
+    monkeypatch.setattr(cli, "report", lambda posterior: None)
+    clip(film(tmp_path / "bike" / "clip.mp4", frames=1).parent)
+    cli.main(["run", str(tmp_path / "bike"), "--out", str(tmp_path / "my run")])
+    assert f'innards view "{tmp_path / "my run"}"' in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("field, value", [("action", "\x1b]52;c;aGk=\x07"), ("object", "box\x1b[2J"), ("notes", "\x9b2J")])
+def test_codes_that_control_a_terminal_are_refused_and_not_repeated(tmp_path, field, value):
+    """A terminal obeys these when they're printed. They can wipe the screen or fill the clipboard."""
+    with pytest.raises(ClipError, match=field) as error:
+        clip(tmp_path, {**INFO, field: value})
+    assert str(error.value).isprintable()
+
+
+def test_notes_may_have_several_lines_and_any_letters(tmp_path):
+    film(tmp_path / "clip.mp4", frames=1)
+    assert clip(tmp_path, {**INFO, "notes": "one\r\n\ttwo", "object": "caf\u00e9 \u81ea\u884c\u8f66"}).info.notes == "one\r\n\ttwo"

@@ -8,7 +8,7 @@ Video shows how the visible parts move. Sound carries a tone at each gear's toot
 
 ## Try it
 
-You need Python 3.12 or later and Node.js. On Windows:
+You need Python 3.12 or later, and Node.js 20.19 or later (on version 22, 22.12 or later). On Windows:
 
 ```powershell
 python -m venv .venv
@@ -20,9 +20,16 @@ python -m venv .venv
 .venv\Scripts\innards demo
 ```
 
-The demo films a synthetic box with a crank, an output wheel and two hidden gears, works out the tooth counts from the video file alone, and opens the twin in your browser. Drag the crank to turn it.
+The demo films a synthetic box with a crank, an output wheel and two hidden gears, works out the tooth counts from the film, its sound, and where the crank and the output wheel are in the picture, and opens the twin in your browser. Drag the crank to turn it.
 
-For your own clips, [docs/FILMING.md](docs/FILMING.md) says how to film a machine and run innards on it. It hasn't been tried on a real one yet.
+For your own clips, [docs/FILMING.md](docs/FILMING.md) says how to film a machine and run innards on it. It hasn't been tried on a real one yet. The first command works out what's inside, and the second shows the twin:
+
+```powershell
+.venv\Scripts\innards run clips\gearbox\steady clips\gearbox\slow --out predictions\gearbox
+```
+```powershell
+.venv\Scripts\innards view predictions\gearbox
+```
 
 `innards demo --teeth 48,16,36,12` hides a second pair of gears. Several gear sets then explain the clip equally well, and it says so.
 

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 from typing import Iterable, Iterator, Literal, get_args
@@ -182,12 +183,14 @@ def _fields(where: str, raw, kind: type) -> dict:
 def _check(where: str, raw: dict, checks: dict) -> None:
     for name, value in raw.items():
         if not checks[name](value):
-            raise ClipError(f"{where}: {name} can't be {str(value)[:60]}.")
+            raise ClipError(f"{where}: {name} can't be {value!r:.60}.")
 
 
 def _text(value, longest: int) -> bool:
-    broken = isinstance(value, str) and any("\ud800" <= c <= "\udfff" for c in value)  # half of a character
-    return isinstance(value, str) and len(value) <= longest and not broken
+    """Without halves of characters, or codes that a terminal would obey."""
+    if not isinstance(value, str) or len(value) > longest:
+        return False
+    return not any(unicodedata.category(c) in ("Cc", "Cs") and c not in "\t\r\n" for c in value)
 
 
 def _number(value, low: float, high: float) -> bool:

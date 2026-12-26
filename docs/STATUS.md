@@ -45,7 +45,7 @@ This draws 20 of the new synthetic machines, from easy to nasty: planetary sets,
 
 ## How good it is
 
-All of this is synthetic: clean clips, filmed straight on, with one or two hidden meshes, 8 to 80 teeth, and half the trains built from round ratios such as 3:1. The sound and the listening code share the same idea of how gears sound, so expect real clips to do worse.
+All of this is synthetic: clean clips, filmed straight on, with one or two hidden meshes, 8 to 80 teeth, and half the trains built from round ratios such as 3:1. The sound and the listening code share the same idea of how gears sound, so expect real clips to do worse. The program is also told exactly where the crank and the output wheel are and how big they are, where a person would click on them.
 
 "In the top group" means the true gear train is among the ones the program ranks first and says it can't tell apart. "Exact" means its single best guess has every tooth count right. When several trains tie, that guess is luck.
 
@@ -94,7 +94,7 @@ Shaft angles from video are within 0.1 to 0.3° on clean synthetic clips.
 
 ## Next
 
-1. **The swarm.** Ten jobs in [swarm](swarm/README.md) build the real version of each stage. [QUEUE.md](swarm/QUEUE.md) shows what's running, what's next, and the targets.
+1. **The swarm.** Seventeen jobs in [swarm](swarm/README.md) build the real version of each stage. [QUEUE.md](swarm/QUEUE.md) shows what's running, what's next, and the targets.
 2. **A phone sound test,** about 10 minutes: play known steady tones to the phone and see what the camera app does to them. We need to know which phone it is.
 3. **One recording of a real hand-cranked gearbox,** to learn whether a phone can hear a hidden shaft at all. If it can't, most two-stage machines stay ties. [RESEARCH.md](RESEARCH.md) explains why.
 

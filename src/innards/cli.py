@@ -72,6 +72,7 @@ def _run(args) -> None:
         _demo(args)
     elif args.command == "run":
         report(run([Clip.open(c) for c in args.clips], args.out))
+        print(f'To turn it yourself: innards view "{args.out}"')
     else:
         serve(args.out or _newest_run(), args.port, not args.no_open)
 
@@ -86,7 +87,7 @@ def _demo(args) -> None:
     crank_hz = min(1.5, 7 / abs(truth.speeds()["output"]))
     print("Filming a synthetic clip with sound")
     clip = make_clip(truth, ROOT / "data" / name / "clip", shot=Shot(crank_hz=crank_hz), seed=args.seed, name=name)
-    print("Working out what is inside, from clip.mp4 alone")
+    print("Working out what is inside, from the film, its sound, and where the crank and the output are")
     out = ROOT / "data" / name / "run"
     posterior = run([clip], out)
     report(posterior)
@@ -243,6 +244,8 @@ def build_page() -> None:
     sources = [f for f in (*VIEWER.glob("*"), *VIEWER.glob("src/**/*"), *VIEWER.glob("public/**/*")) if f.is_file()]
     if built.exists() and built.stat().st_mtime >= max(f.stat().st_mtime for f in sources):
         return
+    # Windows would look in the current folder first, and run an npm that a stranger put beside their clips.
+    os.environ["NoDefaultCurrentDirectoryInExePath"] = "1"
     npm = shutil.which("npm")
     if npm:
         print("Building the viewer (only the first time and after an update)")

@@ -1,6 +1,6 @@
 # Queue
 
-Kept by the lead session. At most two jobs run at once. A job starts only with 4 GB free under the Windows commit limit and the CPU not pinned.
+Kept by the lead session. At most two jobs run at once. A job starts only with 4 GB free under the Windows commit limit.
 
 ## While you were away
 
@@ -9,7 +9,7 @@ Started at 4:25pm on December 24.
 **Landed**
 - **01, clips of every kind of machine,** filmed with a hand, play, friction and a phone's flaws. `.venv\Scripts\python benchmarks\generator.py sheet` draws 20 of them. The pipeline still uses the simple clips until job 03's tracker is in. One flaw is left: the size of the hung weight still says a lot about the hidden parts. [Results](results/01-generator.md).
 - **02, the sound of every kind of machine,** through a phone's microphone. 770 of 772 lines land where they should to 0.01 cycles a turn, and two just miss (synthetic). It also shows what fools today's pipeline: a gear slightly off centre takes it from 16 right of 20 to 2, a sound 40 ms late to 5, and teeth that are strong and weak in turn to 6, while it stays 73% sure of its wrong answers (synthetic). Nobody has compared it with a real gear. [Results](results/02-sound.md).
-- **13, limits on clips and the viewer.** The worst file we know of now costs about 100 MB of memory. [Results](results/13-safety.md).
+- **13, limits on clips and the viewer.** The worst file we know of now costs about 100 MB of memory to open. Measuring a very long clip can still take several GB, until jobs 03 and 04 replace the simple stages. [Results](results/13-safety.md).
 - **`innards run` says what's wrong with a clip,** where it used to crash, search for minutes or make up an angle.
 - **Evidence that would mislead is refused or left out:** the same clip twice (it took one clip from 90% to 99%), clips of two different machines (they got 95% and 98% on gears that fitted neither), and the sound of a crank rocked back and forth (it could pull the odds off the true gears). All synthetic.
 - **A results folder holds one run only.** A second machine's run could show the first one's twin.
@@ -21,6 +21,7 @@ Started at 4:25pm on December 24.
 - **What a machine can be described as:** belts that slip, cross or have any size, both ways a four-bar goes together, and tones for gears in front of a linkage. Jobs 03, 05 and 08 build on it.
 - **The research check:** 41 of 45 claims from sources held, and nothing breaks the design. The wrong numbers are corrected in [RESEARCH.md](../RESEARCH.md).
 
+- **The first scorecard,** by an agent that wrote none of the code, is [below](#scorecard). It found a real security hole, now closed: `innards view` could run a program called `npm` that someone had put in a folder of clips. Text in `clip.json` could also send commands to your terminal. Both have tests that failed first.
 - **The speed check can't pass by accident any more.** It said nothing was wrong when it had compared nothing. Job 12 (speed) has its [design](notes/12-speed.md).
 
 **Scores before and after:** no change, because the pipeline still uses the simple version of every stage. It now has a firmer baseline: the true gear train was on top in 171 of 200 whole clips (synthetic), or 169 before the likeliest group became the answer. It got 90 of 92 single pairs right, and 81 of 108 two-stage trains, so those are the gap to 95%. In 14 of the 27 it missed, the second pair could be heard clearly and it still answered with a single pair.
@@ -45,6 +46,7 @@ Started at 4:25pm on December 24.
 - **After job 03 merges:** let `measure.py` accept an output that slides.
 - **After job 03 merges:** switch `stages.py` to job 01's generator, not before. The simple tracker loses parts when a hand passes in front of them.
 - **After job 04 merges:** add `rhythms` to `Evidence`, for its odds on the hidden wheel. `weigh` has to use them, or no clip can ever break a tie. Do that only if its unseen clips show those odds can be trusted. How to do it is in [job 06's third round](06-probabilities.md): silence counts once per machine, not once per wheel or per clip.
+- **After jobs 04 and 05 merge:** add a linter and a check that runs on every push. Not before, because it touches their files.
 - **Job 02's traps** (`benchmarks/acoustics.py traps`) belong in job 04's review, job 06's third round and job 11's harder levels. The ordinary sound is too close to the simple one to show a difference.
 - **Job 06, third round:** after 02 and 03 are in service. Its brief says how. Keep `simple/weigh.py` as it is until then, including its "none of these" number: refitting that took whole clips from 85 to 71 of 100 (synthetic).
 - **`simple/track.py`, line 105:** job 06 suggests `drift=np.radians(0.03)`. **Don't do it on its own.** The ratio's stated error is 18 times too wide (synthetic), but that is all that keeps play between the gears from ruling out the true answer. Job 05 has to allow for play first, and then job 03's honest error can go in.
@@ -93,7 +95,7 @@ All measured on synthetic clips until there is a real one.
 | Target | Now (synthetic) | How it's measured |
 |---|---|---|
 | True gear train in the top group on 200 new clips, at least 95% | 171 of 200 on `main`: 90 of 92 single pairs, 81 of 108 two-stage trains. 8 of the 29 misses don't hold enough sound to tell, so 95% needs nearly all the others | `benchmarks/score.py` on seeds nobody has used |
-| When it says 90%, right 85 to 95% of the time | On `main`, claims of 85 to 95% were right 15 times in 24, and claims above that 131 times in 134. Same 200 clips | `benchmarks/belief.py check` |
+| When it says 90%, right 85 to 95% of the time | On `main`, claims of 85 to 95% were right 15 times in 24, and claims above that 131 times in 134. Same 200 clips | `benchmarks/belief.py check`, which is only on job 06's branch until its third round |
 | A typical clip in half today's time | Baseline over 8 clips: 5.8 s of CPU time at p50 and 7.1 s at p95 (8.5 and 10.8 s of waiting). Tracking is over 80% of it. So the goal is 2.9 and 3.6 s of CPU time | `benchmarks/speed.py` |
 | Viewer at 60 fps | Not measured | Job 09 |
 
@@ -101,13 +103,13 @@ All measured on synthetic clips until there is a real one.
 
 ## Scorecard
 
-Not scored yet. The first score comes after jobs 01, 04 and 06 land, from an agent that wrote none of the code. The target is 9.
+Scored on December 25, 2026 by an agent that wrote none of the code. The target is 9. Every number behind it is synthetic. The next score comes after jobs 03, 04 and 05 land.
 
 | Category | Before | Now | What holds it back most | Command that proves it |
 |---|---|---|---|---|
-| Speed | | | | |
-| Correctness | | | | |
-| Security | | | | |
-| Reliability | | | | |
-| Code quality | | | | |
-| Usability | | | | |
+| Speed | none | 3 | No target is met, and the tracker reads each film three times. Jobs 03, 09 and 12 | `benchmarks/speed.py` |
+| Correctness | none | 4 | 171 of 200 where 190 are needed, and claims of 85 to 95% were right 15 times in 24. No real clip yet. Jobs 03 to 06 and 11 | `benchmarks/score.py --clips 200 --seed 6800` |
+| Security | none | 6 | The two holes above, closed since this score, and no memory limit on long clips. Jobs 03 and 04 | `python -m pytest tests/test_safety.py` |
+| Reliability | none | 5 | A run saves nothing until every clip is measured, so stopping it loses them all. Job 12 | Stop `innards run` during its second clip and start it again |
+| Code quality | none | 6 | No linter, no check on every push, and no tests for the viewer. The lead and job 09 | `git ls-files viewer .github` |
+| Usability | none | 6 | The README never said how to run your own clips or see the result, fixed since this score | Follow the README on a new computer |

@@ -1,6 +1,6 @@
 # Swarm
 
-Ten jobs that build the real version of each stage. Every stage already works in a simple form, so nobody has to wait for anyone else. To run one by hand, open a new Claude Code session in its own worktree and paste:
+Seventeen jobs. The first nine build the real version of each stage, and the rest attack it, score it, speed it up, get it ready for real clips and add more kinds of machine. Every stage already works in a simple form, so nobody has to wait for anyone else. To run one by hand, open a new Claude Code session in its own worktree and paste:
 
 ```
 Read docs/swarm/RULES.md, then do docs/swarm/01-generator.md from start to finish.
