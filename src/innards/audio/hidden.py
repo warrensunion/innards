@@ -48,6 +48,8 @@ class Rhythm:
 
     Only for choosing between tooth counts that the tones allow. The count the tones settle on their own scores about 0,
     and counts they rule out can score higher.
+
+    Not ready to rely on. In short clips it's still too sure of itself: docs/swarm/results/04-audio.md has the numbers.
     """
 
     reference: str  # the visible shaft whose wheel is in the mesh
