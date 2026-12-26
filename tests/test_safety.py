@@ -603,9 +603,11 @@ def test_a_name_the_terminal_cannot_show_does_not_stop_a_run(tmp_path, monkeypat
     monkeypatch.setattr(cli, "run", lambda clips, out: print(f"Measuring {clips[0].folder.name}"))
     monkeypatch.setattr(cli, "report", lambda posterior: None)
     clip(film(tmp_path / "\u81ea\u884c\u8f66" / "clip.mp4", frames=1).parent)
-    cli.main(["run", str(tmp_path / "\u81ea\u884c\u8f66"), "--out", str(tmp_path / "out")])
+    cli.main(["run", str(tmp_path / "\u81ea\u884c\u8f66"), "--out", str(tmp_path / "\u8f66")])
     out.flush()
-    assert out.buffer.getvalue().split() == [b"Measuring", b"\\u81ea\\u884c\\u8f66"]
+    measuring, see_it = out.buffer.getvalue().splitlines()
+    assert measuring == b"Measuring \\u81ea\\u884c\\u8f66"
+    assert see_it.startswith(b"To turn it yourself: ") and see_it.endswith(b"\\u8f66'")
 
 
 @pytest.fixture
