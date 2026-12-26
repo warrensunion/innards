@@ -45,5 +45,5 @@ Every number is synthetic. `belief` is the new `weigh`. "Refitted" is the simple
 - Not tested: real clips, unlisted machines in whole clips, aliased tracks, and several different clips of one machine beyond the unit tests.
 
 **Changes wanted in shared files**
-- `src/innards/stages.py`: none for now. With `belief` in service, `test_simple.py` fails for 24:24, which gets 87% where the test asks for over 90%.
-- `src/innards/simple/track.py`, line 105: `drift=float(np.radians(0.03))` instead of `0.5`. On 25 freshly filmed clips (seeds 0 to 7, 9 to 11 and 100 to 113) the ratio's error was 3.0e-6 to 5.8e-5 and the claim 1.3e-4 to 9.2e-4, 15 times too wide (`ratio`). I haven't measured what it would buy.
+- `src/replicore/stages.py`: none for now. With `belief` in service, `test_simple.py` fails for 24:24, which gets 87% where the test asks for over 90%.
+- `src/replicore/simple/track.py`, line 105: `drift=float(np.radians(0.03))` instead of `0.5`. On 25 freshly filmed clips (seeds 0 to 7, 9 to 11 and 100 to 113) the ratio's error was 3.0e-6 to 5.8e-5 and the claim 1.3e-4 to 9.2e-4, 15 times too wide (`ratio`). I haven't measured what it would buy.

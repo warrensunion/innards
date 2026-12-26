@@ -1,6 +1,6 @@
 # 11 Benchmark
 
-One command that says how good innards is, on hundreds of machines from easy to nasty. Until this exists, every improvement is an anecdote.
+One command that says how good RepliCore is, on hundreds of machines from easy to nasty. Until this exists, every improvement is an anecdote.
 
 **Your files:** `benchmarks/score.py`, `tests/test_score.py`, `docs/BENCHMARK.md`. The lead hands `score.py` over for this job.
 
@@ -20,5 +20,5 @@ One command that says how good innards is, on hundreds of machines from easy to 
 **Done when**
 - `python benchmarks/score.py` with no options prints the table for at least 200 clips, reusing finished work.
 - Killing it at five random moments and restarting gives exactly the same table.
-- A changed stage makes old scores stale instead of mixing them with new ones. Clips and saved evidence are already safe: `src/innards/version.py` labels them by the code that made them. Do the same for scores, and add a test for every function the label has to cover.
+- A changed stage makes old scores stale instead of mixing them with new ones. Clips and saved evidence are already safe: `src/replicore/version.py` labels them by the code that made them. Do the same for scores, and add a test for every function the label has to cover.
 - Your results have the table for the current pipeline, and the time it took.

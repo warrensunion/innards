@@ -1,5 +1,5 @@
 [project]
-name = "innards"
+name = "replicore"
 version = "0.1.0"
 description = "Turn phone clips of a machine into a working simulation, including the parts the camera can't see"
 requires-python = ">=3.12"
@@ -15,7 +15,7 @@ dependencies = [
 dev = ["pytest>=9"]
 
 [project.scripts]
-innards = "innards.cli:main"
+replicore = "replicore.cli:main"
 
 [build-system]
 requires = ["setuptools>=77"]

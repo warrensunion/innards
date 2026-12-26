@@ -2,7 +2,7 @@
 
 Get ready for the first real machine. Warren should be able to drop a file in a folder and get either an answer or a sentence saying what to film differently.
 
-**Your files:** `src/innards/intake.py`, `tests/test_intake.py`, `docs/FILMING.md`. The lead adds the command to `cli.py`.
+**Your files:** `src/replicore/intake.py`, `tests/test_intake.py`, `docs/FILMING.md`. The lead adds the command to `cli.py`.
 
 **Read:** the design in [notes/14-real-clips.md](notes/14-real-clips.md) first, with the lead's decisions at the top. Then the sections on phones and on what can be worked out from outside in `docs/RESEARCH.md`, and job 13's limits.
 
@@ -16,7 +16,7 @@ Get ready for the first real machine. Warren should be able to drop a file in a 
 
 **Already handled by the lead** (tests in `tests/test_pipeline.py`): clips kept for scoring, clips where nothing turns, a coast that never slows down, too few turns to narrow the gears down, sound at 8 kHz, a read-only clip, `--out` set to a folder that holds a clip or can't be made, and impossible `--teeth`, `--seed` or `--port`.
 
-`innards run` also refuses the same video twice, because every clip counts as new evidence, and two clips from folders with the same name, because their results would replace each other. So the drop folder has to give every clip its own name, and leave out a video it already has. A copy that was compressed again still gets through.
+`replicore run` also refuses the same video twice, because every clip counts as new evidence, and two clips from folders with the same name, because their results would replace each other. So the drop folder has to give every clip its own name, and leave out a video it already has. A copy that was compressed again still gets through.
 
 **Done when**
 - One synthetic clip re-encoded into every format above gives the same answer as the original, or a clear reason why not.

@@ -1,6 +1,6 @@
 # How to film a machine
 
-About 20 minutes per machine. innards has only been tried on synthetic clips so far, so the first real ones are for finding out what breaks.
+About 20 minutes per machine. RepliCore has only been tried on synthetic clips so far, so the first real ones are for finding out what breaks.
 
 ## Phone
 
@@ -12,11 +12,11 @@ About 20 minutes per machine. innards has only been tried on synthetic clips so 
 
 Pick one where the crank and the output turn facing the same way, so that one camera sees both face on. That rules out egg beaters for now.
 
-- **Bike:** film it whenever you like, but don't run innards on it yet. It doesn't know chains, so it would make up hidden gears. Upside down on its saddle. Choose a gear first and don't shift again. Film the chain side from about 70 cm, at the height of the hubs, with the pedals and the rear hub in view.
+- **Bike:** film it whenever you like, but don't run RepliCore on it yet. It doesn't know chains, so it would make up hidden gears. Upside down on its saddle. Choose a gear first and don't shift again. Film the chain side from about 70 cm, at the height of the hubs, with the pedals and the rear hub in view.
 - **Hand-cranked gearbox:** on a folded towel, so that the table doesn't ring. Film from about 25 cm.
 
 1. Pick a quiet, bright room, with fans and music off.
-2. Put a **red, green or blue** sticker on each part that turns, off centre. On the bike, that's the chainring and a rear spoke near the hub. White, grey and black stickers don't show up, because innards ignores brightness.
+2. Put a **red, green or blue** sticker on each part that turns, off centre. On the bike, that's the chainring and a rear spoke near the hub. White, grey and black stickers don't show up, because RepliCore ignores brightness.
 3. Prop the phone on something solid, pointing straight at the parts. Don't hold it.
 4. Get close, with every turning part in view all the way round.
 5. Lock focus and exposure. On an iPhone, press and hold until AE/AF Lock appears.
@@ -50,9 +50,9 @@ The numbers are pixels in the first frame, and being off by a tenth of the radiu
 ## Before you open it or count anything
 
 1. Write down the machine, the bike's gear, and anything odd.
-2. Run innards on everything except the test clip:
+2. Run RepliCore on everything except the test clip:
    ```powershell
-   .venv\Scripts\innards run clips\bike\steady clips\bike\slow --out predictions\bike
+   .venv\Scripts\replicore run clips\bike\steady clips\bike\slow --out predictions\bike
    ```
 3. Commit the prediction. The date in Git proves the answer came first.
    ```powershell

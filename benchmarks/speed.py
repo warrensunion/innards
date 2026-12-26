@@ -20,10 +20,10 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 
-from innards import stages
-from innards.clip import Clip
-from innards.heavy import heavy_job
-from innards.simple.generate import make_clip
+from replicore import stages
+from replicore.clip import Clip
+from replicore.heavy import heavy_job
+from replicore.simple.generate import make_clip
 from score import film
 
 STAGES = ("track", "listen", "measure_dynamics", "candidates", "weigh", "fit_dynamics", "build")

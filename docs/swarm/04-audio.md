@@ -2,7 +2,7 @@
 
 Turn sound into evidence about teeth, including teeth on shafts no one can see. This is where the project is won or lost: a two-stage gearbox leaves a tie that only the hidden shaft's own rhythm, or its geometry, breaks.
 
-**Your files:** `src/innards/audio/`, `tests/test_audio.py`, `benchmarks/audio.py`.
+**Your files:** `src/replicore/audio/`, `tests/test_audio.py`, `benchmarks/audio.py`.
 
 **Read:** the sections on gear sound, phone audio and what can be identified in `docs/RESEARCH.md`.
 

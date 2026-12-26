@@ -72,7 +72,7 @@ My prototype matched the times, angles and sigmas saved for this clip on Decembe
 
 ## 4. Any stages: the cache
 
-Cache `track`, `listen` and `infer` (search and odds together, because the list between them can hold 200,000 trains). The rest is instant or writes files. Only `innards run` turns the cache on.
+Cache `track`, `listen` and `infer` (search and odds together, because the list between them can hold 200,000 trains). The rest is instant or writes files. Only `replicore run` turns the cache on.
 
 **Key:** SHA-256 of a JSON list, so fields can't run together.
 

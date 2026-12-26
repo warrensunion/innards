@@ -9,12 +9,12 @@ import pytest
 from acoustics import BELT, DRY, cranked, wheels
 from scipy.special import j0
 
-from innards.acoustics import RATE, Voice, synthesize, through_aac
-from innards.acoustics import phone
-from innards.acoustics.contacts import Contacts
-from innards.acoustics.synth import alone
-from innards.mechanism import Clutch, Dynamics, Linkage, Mechanism, Mesh, Planetary, Shaft
-from innards.shot import Recording
+from replicore.acoustics import RATE, Voice, synthesize, through_aac
+from replicore.acoustics import phone
+from replicore.acoustics.contacts import Contacts
+from replicore.acoustics.synth import alone
+from replicore.mechanism import Clutch, Dynamics, Linkage, Mechanism, Mesh, Planetary, Shaft
+from replicore.shot import Recording
 
 SEED = 2100
 BARE = replace(Voice.plain(SEED), spacing=0.0, every_hit=0.0, hum_db=-200.0)  # nothing but knocks
@@ -389,8 +389,8 @@ def test_the_teeth_arent_made_of_the_generators_random_numbers():
 
 
 def test_it_makes_a_sound_for_everything_the_generator_draws():
-    from innards.generator.cases import random_case
-    from innards.generator.simulate import simulate
+    from replicore.generator.cases import random_case
+    from replicore.generator.simulate import simulate
 
     for seed in range(2100, 2110):
         m, shot, _, rec = random_case(seed, seed % 5 + 1)

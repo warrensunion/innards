@@ -7,21 +7,21 @@ import mujoco
 import numpy as np
 import pytest
 
-from innards import stages
-from innards.clip import Sound
-from innards.evidence import AngleTrack, Evidence, OrderSpectrum
-from innards.mechanism import Mechanism, Mesh, Shaft
-from innards.media import ClipError
-from innards.inference import infer
-from innards.posterior import Candidate, Hypothesis, Posterior
-from innards.simple.advise import advise
-from innards.simple.dynamics import measure_dynamics
-from innards.simple.generate import one_mesh, simulate, two_mesh
-from innards.simple.listen import listen
-from innards.simple.mjcf import to_mjcf
-from innards.simple.search import combined_ratio, measure_ratio
-from innards.simple.twin import build
-from innards.simple.weigh import weigh
+from replicore import stages
+from replicore.clip import Sound
+from replicore.evidence import AngleTrack, Evidence, OrderSpectrum
+from replicore.mechanism import Mechanism, Mesh, Shaft
+from replicore.media import ClipError
+from replicore.inference import infer
+from replicore.posterior import Candidate, Hypothesis, Posterior
+from replicore.simple.advise import advise
+from replicore.simple.dynamics import measure_dynamics
+from replicore.simple.generate import one_mesh, simulate, two_mesh
+from replicore.simple.listen import listen
+from replicore.simple.mjcf import to_mjcf
+from replicore.simple.search import combined_ratio, measure_ratio
+from replicore.simple.twin import build
+from replicore.simple.weigh import weigh
 
 DRIFT = np.radians(0.5)
 
@@ -209,8 +209,8 @@ def test_twin_file_says_what_is_assumed(tmp_path):
 
 @pytest.mark.parametrize("teeth, ring", [((50, 14), "crank"), ((14, 50), "output")])
 def test_the_larger_gear_of_an_internal_pair_is_the_ring(teeth, ring):
-    from innards.mechanism import Mesh
-    from innards.simple.twin import _gears
+    from replicore.mechanism import Mesh
+    from replicore.simple.twin import _gears
 
     m = replace(one_mesh(8, 8), couplings=(Mesh("crank", "output", *teeth, "internal"),), module=0.0015)
     assert [g["shaft"] for g in _gears(m) if g["internal"]] == [ring]

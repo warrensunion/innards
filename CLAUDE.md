@@ -1,4 +1,4 @@
-# innards
+# RepliCore
 
 Turns phone clips of a machine, video and sound, into a working simulation that includes the parts the camera can't see.
 

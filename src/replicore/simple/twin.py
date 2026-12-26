@@ -10,7 +10,7 @@ from ..mechanism import Mechanism, Mesh
 from ..posterior import Posterior
 from .mjcf import FACE, place, to_mjcf
 
-SCHEMA = "innards.twin/1"
+SCHEMA = "replicore.twin/1"
 
 
 def build(posterior: Posterior, folder: Path, name: str) -> Path:

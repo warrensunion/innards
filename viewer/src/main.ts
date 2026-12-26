@@ -14,7 +14,7 @@ async function start(): Promise<void> {
     return reply
   }
   const twin: Twin = await (await get('twin.json')).json()
-  if (twin.schema !== 'innards.twin/1') throw new Error(`can't read a twin of type ${twin.schema}`)
+  if (twin.schema !== 'replicore.twin/1') throw new Error(`can't read a twin of type ${twin.schema}`)
   const sim = await Sim.load(await (await get(twin.model)).text(), twin.shafts.map((s) => s.joint))
   describe(twin)
   run(twin, sim)
@@ -114,7 +114,7 @@ function run(twin: Twin, sim: Sim): void {
     orbit.update()
     renderer.render(scene, camera)
   })
-  Object.assign(window, { innards: { sim, twin } }) // for tests and the console
+  Object.assign(window, { replicore: { sim, twin } }) // for tests and the console
 }
 
 /** Lets the pointer grab a part and swing it round its shaft. pull() is how far the pointer is ahead, in radians. */

@@ -13,4 +13,4 @@ Newest first. Each says what was decided and why.
 - **Search in numpy, no Rust for now.** On 11 million candidates Rust was up to twice as fast in the same run, and both finish within about a second.
 - **The simple gear constraint stays soft.** Stiffer settings are 5 to 80 times more accurate but blew up on 7 or 8 of 24 random trains. Job 08 has the table.
 - **MuJoCo runs in the browser** through its official package, so the twin in the viewer is the twin we export and not an animation of it.
-- **Every stage keeps its simple version** in `src/innards/simple/`, as the baseline that has to be beaten.
+- **Every stage keeps its simple version** in `src/replicore/simple/`, as the baseline that has to be beaten.

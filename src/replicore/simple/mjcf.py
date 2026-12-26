@@ -64,7 +64,7 @@ def to_mjcf(m: Mechanism) -> str:
         )
     for c in m.couplings:
         ties.append(f'<joint joint1="{c.b}" joint2="{c.a}" polycoef="0 {c.ratio:.12g} 0 0 0" solref="0.004 1"/>')
-    return f"""<mujoco model="innards">
+    return f"""<mujoco model="replicore">
 <compiler angle="radian"/>
 <option timestep="0.0005" integrator="implicitfast" gravity="0 -9.81 0"/>
 <visual><global offwidth="1280" offheight="800"/><headlight ambient=".3 .3 .3" diffuse=".25 .25 .25"/></visual>
