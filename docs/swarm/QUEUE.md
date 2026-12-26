@@ -69,11 +69,11 @@ From 4:25pm on December 24 to 12:40am on December 26.
 | Job | Where | Files it owns |
 |---|---|---|
 | 05 Search, started 5:50pm on December 25 | session "RepliCore 05: Search", branch `claude/job-05-search-8022a9` | `src/replicore/search/`, `tests/test_search.py`, `benchmarks/search.py` |
-| Shaft rhythm in the odds, started 1:55am on December 26 | branch `fix/shaft-rhythm` | `src/replicore/simple/weigh.py`, `tests/test_weigh.py` |
+| Shaft rhythm in the odds, started 1:55am on December 26 | branch `fix/shaft-rhythm-weigh` | `src/replicore/simple/weigh.py`, `tests/test_weigh.py` |
 
-**05:** reviewed at `ec1786c`. The prior is right. It's fixing five gaps, then freezes and reads its held-out seeds (5100 to 5999) once. After that the lead converts the branch to the new name, runs all tests and merges it. The simple search stays in service until the new one is at least as good on whole clips: it got 54 of 60 against 57 (synthetic).
+**05:** reviewed at `ec1786c`. The prior is right. It fixed the review's gaps and froze at `4e5542e`. Next it reads its held-out seeds (5100 to 5999) once, from a copy of that commit. After that the lead converts the branch to the new name, runs all tests and merges it. The simple search stays in service until the new one is at least as good on whole clips: it got 54 of 60 against 57 (synthetic).
 
-**The odds take a hidden shaft's rhythm for teeth.** The review of 05 found this in `simple/weigh.py`: it knows the once-a-turn lines of the crank and the output, but not those of a hidden shaft, so those count as evidence for a train with a tone there. It explains all three clips that job 05 lost, and one that both searches lose. A fix without any tuned number brought the three back. The helper who found it builds it on `fix/shaft-rhythm`, and somebody else reviews it.
+**The odds take a hidden shaft's rhythm for teeth.** The review of 05 found this in `simple/weigh.py`: it knows the once-a-turn lines of the crank and the output, but not those of a hidden shaft, so those count as evidence for a train with a tone there. It explains all three clips that job 05 lost, and one that both searches lose. A fix without any tuned number brought the three back. The helper who found it builds it on `fix/shaft-rhythm-weigh`, and somebody else reviews it.
 
 ## Next, in order
 
