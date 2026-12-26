@@ -25,6 +25,7 @@ From 4:25pm on December 24 to 7:45pm on December 25.
 
 ## Waiting on Warren
 
+- **May the lead archive job 05's session?** The project folder can't be renamed to RepliCore while that session is open inside it. Its work is committed, and a new session carries on from there.
 - **Do these sound like gears?** Nobody has listened to the made-up sounds yet. There are 14 short files in `data/acoustics/wav/`. Start with `ordinary-machine-quiet-room.wav`, and say what sounds wrong.
 - **Which phone do you have?** Its camera app may filter out the tones this depends on.
 - **Film one machine when you can.** [FILMING.md](../FILMING.md) says how, and takes about 20 minutes. Start with something that has hidden gears. A bike can be filmed too, but RepliCore doesn't know chains until job 05 is done, and would make up hidden gears for it. Not an egg beater: no single camera angle shows both ends.
@@ -33,8 +34,8 @@ From 4:25pm on December 24 to 7:45pm on December 25.
 ## For the lead
 
 - **Finish the new name, first of all.** Warren wants it everywhere, folders included. In this order:
-  1. Wait for the second part of job 04's held-out run to end. The other four parts run after the rename: delete their one-line placeholder files in `data/audio` of the frozen copy first.
-  2. Job 05 is paused at `64aa5e3` on `claude/job-05-search-8022a9`, and its session can't leave its worktree. When Warren agrees, archive the session, which also deletes that worktree. Its data is copied to `data/job-05-kept`. After the rename, a new session carries on from "Where this stopped" on its results page.
+  1. Wait for the part of job 04's held-out run that is reading clips. Parts that haven't started can run after the rename.
+  2. Job 05's session can't leave its worktree, so it has to be archived, and Warren has been asked. Until there's a yes, it carries on where it is. Then: ask it to commit and stop, copy its `data/` to `data/job-05-kept` again, and archive the session, which also deletes that worktree. After the rename, a new session carries on from "Where this stopped" on its results page.
   3. The lead moves its session to `C:\Users\warre\Projects`, and checks that no program runs from the project folder.
   4. Rename the folder to `C:\Users\warre\Projects\RepliCore`. Then run `git worktree repair` with every worktree's new path, and reinstall into `.venv` (`pip install --no-deps -e .`, and `pip` and `pytest` again, because their launchers hold the old path).
   5. Change the path in RULES.md. Copy the lead's memory folder in `.claude/projects` to the new path's folder.
