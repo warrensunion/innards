@@ -4,11 +4,12 @@ Kept by the lead session. At most two jobs run at once. A job starts only with 4
 
 ## While you were away
 
-From 4:25pm on December 24 to 7:45pm on December 25.
+From 4:25pm on December 24 to 12:40am on December 26.
 
 **See it:** `.venv\Scripts\replicore demo` films a synthetic box, names its hidden gears and opens the twin. `.venv\Scripts\python benchmarks\generator.py sheet` draws 20 of the new machines. What's new is in [STATUS.md](../STATUS.md).
 
 **Landed**
+- **A better listening stage** ([04](results/04-audio.md)). It finds how late the sound is, so late sound no longer spoils the tones. Its odds on hidden wheels stay out: they're sometimes very sure and wrong.
 - **A new name.** The project is RepliCore, and the command is `replicore`. Twins saved before December 25 don't open, so run `replicore demo` again.
 - **Synthetic clips and sound for every kind of machine** ([01](results/01-generator.md), [02](results/02-sound.md)). They go into use with job 03's tracker.
 - **Limits on clips and the viewer** ([13](results/13-safety.md)), and a clear message for a clip it can't use.
@@ -16,7 +17,7 @@ From 4:25pm on December 24 to 7:45pm on December 25.
 - **A clip without sound** no longer takes the right answer from 100% to under 1% (synthetic).
 - **Our heavy jobs keep their place in line.** Before, another project's jobs always went first, and ours once waited 85 minutes.
 
-**Scores before and after (synthetic):** no change from the stages, which are all still the simple versions. The true gear train is on top in 171 of 200 clips: 90 of 92 single pairs and 81 of 108 two-stage trains. The target is 190.
+**Scores before and after (synthetic):** with the new listening stage the true gear train is on top in 86 of 100 practice clips, up from 82. The last full count, before it, was 171 of 200. The target is 190.
 
 **What failed**
 - **Job 06's new odds** won on made-up measurements and lost on whole clips, 77 of 100 against 85 (synthetic). They stay out until a third round ([06](results/06-probabilities.md)).
@@ -39,18 +40,19 @@ From 4:25pm on December 24 to 7:45pm on December 25.
   3. The lead moves its session to `C:\Users\warre\Projects`, and checks that no program runs from the project folder.
   4. Rename the folder to `C:\Users\warre\Projects\RepliCore`. Then run `git worktree repair` with every worktree's new path, and reinstall into `.venv` (`pip install --no-deps -e .`, and `pip` and `pytest` again, because their launchers hold the old path).
   5. Change the path in RULES.md. Copy the lead's memory folder in `.claude/projects` to the new path's folder.
-  6. Convert the branches: merge `1dca705` into the branch, run `data\work\rename.py <its worktree>`, commit, then merge `main`. Job 04 is done, on `land/audio`. 05 merges cleanly, and 06 has one conflict in its results page.
+  6. Convert the branches: merge `1dca705` into the branch, run `data\work\rename.py <its worktree>`, commit, then merge `main`. Job 04 is merged. 05 merges cleanly, and 06 has one conflict in its results page.
   7. Remove worktrees whose work is on `main`, after looking inside. Rename the package folders in the saved snapshots that are left.
   8. The lead moves into the new folder, and job 05 starts again there.
 - **After job 05 merges:** make `simple/weigh.py` use its odds of a ratio, or job 03's honest errors would rule out the true gears.
 - **After job 03 merges:** let `measure.py` accept an output that slides.
 - **After job 03 merges:** switch `stages.py` to job 01's generator, not before. The simple tracker loses parts when a hand passes in front of them.
-- **After job 04 merges:** add `rhythms` to `Evidence`, for its odds on the hidden wheel. `weigh` has to use them, or no clip can ever break a tie. Do that only if its unseen clips show those odds can be trusted. How to do it is in [job 06's third round](06-probabilities.md): silence counts once per machine, not once per wheel or per clip.
+- **Job 04's hidden-wheel odds stay out of `Evidence`.** On unseen machines they broke 197 ties rightly and 10 wrongly out of 600, once at 60,000 to 1 (synthetic). Before anyone uses them: find out why, starting with that machine (seed 4235, now spent), and test on seeds from 4400 up. How `weigh` would use them is in [job 06's third round](06-probabilities.md): silence counts once per machine, not once per wheel or per clip.
+- **Job 04 made 2 of 60 clips worse** (4131 and 4148, synthetic), though it found the delay in both. Find out why on tuning clips.
 - **Before job 03's tracker goes into service:** move the clicks of the simple clips by a few pixels, as job 01 does, and score again. They're exact today, so the distance between the wheels gives the teeth away (synthetic). Nothing reads that distance yet, but job 03 will.
 - **When job 05 reports:** decide whether to look for wheels of 5 to 7 and 81 to 120 teeth. Today it's often sure and wrong about both ([numbers](../STATUS.md)). The small ones should cost little.
 - **Job 06, third round:** "none of these" has to win on machines the search can't list. `benchmarks/attacks.py unknown` measures that.
 - **After jobs 04 and 05 merge:** add a linter and a check that runs on every push. Not before, because it touches their files.
-- **Job 02's traps** (`benchmarks/acoustics.py traps`) belong in job 04's review, job 06's third round and job 11's harder levels. The ordinary sound is too close to the simple one to show a difference.
+- **Job 02's traps** (`benchmarks/acoustics.py traps`) haven't been run with the new listening stage. They also belong in job 06's third round and job 11's harder levels. The ordinary sound is too close to the simple one to show a difference.
 - **Job 06, third round:** after 02 and 03 are in service. Its brief says how. Keep `simple/weigh.py` as it is until then, including its "none of these" number: refitting that took whole clips from 85 to 71 of 100 (synthetic).
 - **`simple/track.py`, line 105:** job 06 suggests `drift=np.radians(0.03)`. **Don't do it on its own.** The ratio's stated error is 18 times too wide (synthetic), but that is all that keeps play between the gears from ruling out the true answer. Job 05 has to allow for play first, and then job 03's honest error can go in.
 
@@ -64,14 +66,9 @@ From 4:25pm on December 24 to 7:45pm on December 25.
 
 | Job | Where | Files it owns |
 |---|---|---|
-| 04 Audio, started 2:45am on December 25 | branch `job/04-audio` | `src/replicore/audio/`, `tests/test_audio.py`, `benchmarks/audio.py` |
 | 05 Search, started 5:50pm on December 25 | session "RepliCore 05: Search", branch `claude/job-05-search-8022a9` | `src/replicore/search/`, `tests/test_search.py`, `benchmarks/search.py` |
 
-**04:** it passed its third review and is frozen at `fc71c3d`. Its held-out seeds are being read once, all in one run. On tuning clips it gets 27 of 30 right against 12 for the simple version (synthetic).
-
-- **Before it goes into service:** hiss in the 0.3 s outside the film counts as sound, so a clip that's silent while the parts turn would count against the true gears again. Fixed on `land/audio`, with a test.
-- **On 100 whole clips it's better:** 86 right against 82, four fixed and none broken (synthetic, seeds 200 to 299). `land/audio` also skips the hidden rhythm, which nothing uses yet and which took most of the time. Still to do there: the held-out numbers on its page, `stages.py`, a review of the last two commits, and all tests
-- **Its odds on the hidden wheel stay unused.** They're too sure at 12 turns of the crank, and in 22 of 100 machines with ties (synthetic) a mixture of two visible patterns can erase a real hidden wheel. The page doesn't say the second part yet.
+**04:** merged on December 26. Three parts of its final test (`slow`, `spoiled`, `levels`) wait for the shared lock, run by the lead from the frozen copy. Their results go on its page whatever they show.
 
 **05:** it lists every layout and has a draft results page. It's waiting for the shared lock to finish its measurements. Next: it reports, a reviewer who worked on the same search reads it, it freezes, and it reads its held-out seeds once. None has been read yet. The helper's branch `job/05-search` won't be merged.
 
@@ -81,7 +78,7 @@ From 4:25pm on December 24 to 7:45pm on December 25.
 |---|---|---|---|---|---|
 | 1 | ~~[01 Generator](01-generator.md)~~ | Every score rests on these clips | `src/replicore/generator/`, its test and benchmark | In the job file | **Done**, [results](results/01-generator.md) |
 | 2 | [06 Probabilities](06-probabilities.md) | Trust. Clip 2011 got 91% odds on a wrong answer | `src/replicore/belief/`, its test and benchmark | In the job file | Two rounds done, **not merged**, [results](results/06-probabilities.md). Third round after 02 and 03 |
-| 3 | [04 Audio](04-audio.md) | Only the hidden shaft's own rhythm breaks most ties | `src/replicore/audio/`, its test and benchmark | In the job file | **Running** |
+| 3 | ~~[04 Audio](04-audio.md)~~ | Late sound spoiled the tones | `src/replicore/audio/`, its test and benchmark | In the job file | **Merged**, [results](results/04-audio.md). Three parts of its final test still to run |
 | 4 | ~~[02 Sound](02-sound.md)~~ | Kind synthetic sound would make every score meaningless | `src/replicore/acoustics/`, its test and benchmark | In the job file | **Done**, [results](results/02-sound.md) |
 | 5 | [03 Video](03-video.md) | Real clips are tilted and shaky. Also most of the running time | `src/replicore/video/`, its test and benchmark | In the job file | Ready, with a [design](notes/03-video.md) |
 | 6 | [05 Search](05-search.md) | Finds only four layouts today | `src/replicore/search/`, its test and benchmark | In the job file | **Running**, with a [design](notes/05-search.md). Its play allowance goes in before 03's tracker |
