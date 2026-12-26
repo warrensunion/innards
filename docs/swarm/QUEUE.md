@@ -54,7 +54,7 @@ From 4:25pm on December 24 to 12:40am on December 26.
 - **Job 06, third round:** "none of these" has to win on machines the search can't list. `benchmarks/attacks.py unknown` measures that.
 - **After jobs 04 and 05 merge:** add a linter and a check that runs on every push. Not before, because it touches their files.
 - **Job 02's traps** (`benchmarks/acoustics.py traps`): job 04 solved late sound, 5 of 20 to 18 (synthetic). A gear off centre (2 to 4 of 20), every other tooth strong (6, and 9 wrong at 90% or more) and two contacts per tooth (7) are still open. They're for job 06's third round, and then job 11's harder levels.
-- **Job 06, third round:** after 02 and 03 are in service. Its brief says how. Keep `simple/weigh.py` as it is until then, including its "none of these" number: refitting that took whole clips from 85 to 71 of 100 (synthetic).
+- **Job 06, third round:** after 02 and 03 are in service. Its brief says how. Until then only the shaft-rhythm fix may change `simple/weigh.py`. Keep its "none of these" number: refitting that took whole clips from 85 to 71 of 100 (synthetic).
 - **`simple/track.py`, line 105:** job 06 suggests `drift=np.radians(0.03)`. **Don't do it on its own.** The ratio's stated error is 18 times too wide (synthetic), but that is all that keeps play between the gears from ruling out the true answer. Job 05 has to allow for play first, and then job 03's honest error can go in.
 
 ## Start gate
@@ -68,8 +68,11 @@ From 4:25pm on December 24 to 12:40am on December 26.
 | Job | Where | Files it owns |
 |---|---|---|
 | 05 Search, started 5:50pm on December 25 | session "RepliCore 05: Search", branch `claude/job-05-search-8022a9` | `src/replicore/search/`, `tests/test_search.py`, `benchmarks/search.py` |
+| Shaft rhythm in the odds, started 1:55am on December 26 | branch `fix/shaft-rhythm` | `src/replicore/simple/weigh.py`, `tests/test_weigh.py` |
 
-**05:** it lists every layout and has a draft results page. On filmed clips it did worse than the simple search, 24 of 30 against 29 (synthetic), because it listed worms nobody makes. That's fixed, and it's measuring everything again. Next: it reports, a reviewer who worked on the same search reads it, it freezes, and it reads its held-out seeds once. None has been read yet. The helper's branch `job/05-search` won't be merged.
+**05:** reviewed at `ec1786c`. The prior is right. It's fixing five gaps, then freezes and reads its held-out seeds (5100 to 5999) once. After that the lead converts the branch to the new name, runs all tests and merges it. The simple search stays in service until the new one is at least as good on whole clips: it got 54 of 60 against 57 (synthetic).
+
+**The odds take a hidden shaft's rhythm for teeth.** The review of 05 found this in `simple/weigh.py`: it knows the once-a-turn lines of the crank and the output, but not those of a hidden shaft, so those count as evidence for a train with a tone there. It explains all three clips that job 05 lost, and one that both searches lose. A fix without any tuned number brought the three back. The helper who found it builds it on `fix/shaft-rhythm`, and somebody else reviews it.
 
 ## Next, in order
 
