@@ -28,4 +28,4 @@ Stiff and stable at once is the open problem. Tying every shaft to the crank and
 - Planetary sets match their equation, and loops close within 0.05 mm.
 - On held-out synthetic clips, play comes back within 0.1° or 10%, and friction within 15%, with error bars that hold.
 - Motion on clips it never saw is predicted within 1° at the output, and you say how that grows with time.
-- `twin.xml` loads in plain MuJoCo with nothing from this repo, and a page in your results says how `../botyard` should import it. Don't edit botyard.
+- `twin.xml` loads in plain MuJoCo with nothing from this repo, and a page in your results says how `../roborig` should import it. Don't edit RoboRig.

@@ -122,7 +122,7 @@ To let go of the crank, switch off the actuator group that `hand` is in: `opt.di
 | `warnings` | `clip` and `text` |
 | `advice` | the next clip to film: `why`, a sentence, and `shot`. Null when there's nothing left to learn. A rule of thumb until job 07 is done. That job adds `finish`: null, or `"identified"`, `"tie"` or `"patience"` when there is nothing more to film, and then `shot` is null and `why` says what was found |
 
-Whoever loads a twin, including `../botyard`, must be able to see `assumed`. Adding a key keeps the version. Changing or removing one makes it `replicore.twin/2`.
+Whoever loads a twin, including `../roborig`, must be able to see `assumed`. Adding a key keeps the version. Changing or removing one makes it `replicore.twin/2`.
 
 ## Who owns what
 
