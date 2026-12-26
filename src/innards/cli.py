@@ -91,6 +91,7 @@ def _run(args) -> None:
     if args.command == "demo":
         _demo(args)
     elif args.command == "run":
+        check_name(args.out)
         report(run([Clip.open(c) for c in args.clips], args.out))
         print(f"To turn it yourself: {_command(sys.argv[0], 'view', args.out)}")
     else:

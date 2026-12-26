@@ -7,7 +7,7 @@ Written before the job by a helper that only read. Treat it as a starting point:
 - **The yardstick for sound is the picture alone,** as section 3 says, and not the rule in the brief.
 - **Level 0's clicks** get moved by a few pixels before job 03's tracker goes into service. That's on the lead's list in the queue. Check that it was done.
 - **Copies:** if a re-saved clip gets in twice, suggest comparing the measured angles and not the bytes.
-- **Of the four machines it gets wrong today** (section 5), the first three lie outside what the simple search knows. Job 05 covers three pairs, more teeth and slip, so measure them again before you count them. The fourth, a pair of equal wheels behind another pair, is inside it. That one belongs to jobs 04 and 06.
+- **Of the four machines it gets wrong today** (section 5), the first three lie outside what the simple search knows, and one try of each says little. A reviewer's own tries gave lower odds. So I ran 14 of each kind: `benchmarks/attacks.py unknown`, with the numbers in STATUS.md. That script is yours now. Job 05 adds three pairs, and measures what more teeth would cost. Slip waits for job 15. The fourth machine, a pair of equal wheels behind another pair, is one the search knows, so it belongs to jobs 04 and 06.
 - **Freeze the second sound generator** before you score anything with it, and don't tune the listener on it afterwards.
 
 † means I measured it today, on made-up tracks with `acoustics` sound and the simple stages. No clip was filmed. The probes took about 55 s of CPU and ran from standard input, so no scripts are left. Everything else is read or estimated. Lines are `main` at `526f153`. Start once 03, 04, 05, 07, 08 and 11 are in service, and measure † again then.

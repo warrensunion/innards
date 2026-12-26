@@ -114,7 +114,7 @@ def test_silence_leaves_the_tooth_count_open():
 
 @pytest.mark.parametrize("sound", ["silent", "almost silent", "over before the turning starts"])
 def test_a_clip_without_sound_is_not_evidence_against_the_true_gears(sound):
-    """Silence used to count as every gear's tones being absent: beside a good clip, it took the true pair to 0.2%."""
+    """Silence used to count as every gear's tones being absent: beside a good clip, it took the true pair below 1%."""
     good = steady(one_mesh(45, 15))
     first, last = good.tracks[0].t[[0, -1]]
     samples = np.zeros(int((last - first) * 8000), np.float32)

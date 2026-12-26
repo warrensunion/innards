@@ -67,7 +67,15 @@ The same version on 200 more synthetic clips (seeds 6800 to 6999), a much firmer
 
 On machines of the kinds it knows, it's right about its surest answers and too sure of the next ones. Claims of 95% and up were right 131 times in 134, and claims of 85 to 95% only 15 times in 24. The script that counted them is on job 06's branch, not here yet.
 
-**On machines it doesn't know, it's sure and wrong** (synthetic, one of each, on made-up measurements). It gave 98% to a wrong answer for 28 and 7 teeth, and 99.9% for a train with three pairs of gears, because it only looks for one or two pairs with 8 to 80 teeth. [Job 05](swarm/05-search.md) widens that.
+**On machines it doesn't know, it's often sure and wrong.** It only looks for one or two pairs of gears with 8 to 80 teeth. For anything else, the only right answer is "none of these" (synthetic, made-up tracks, `benchmarks/attacks.py unknown`):
+
+| 14 machines of each kind (synthetic) | Wrong and at least 90% sure | At least 90% "none of these" |
+|---|---|---|
+| One pair, with one wheel of 5 to 7 or 81 to 120 teeth | 9 | 2 |
+| Three pairs | 4 | 3 |
+| For comparison, one or two pairs it knows: all 14 were right | 0 | 0 |
+
+[Job 05](swarm/05-search.md) adds three pairs. Whether it also adds more teeth depends on what that costs.
 
 [Job 06](swarm/results/06-probabilities.md) tried to fix the odds. Its version won on made-up measurements and lost on whole clips, 77 right against 85 on the same 100, so it isn't in use. It gets another round once jobs 02 and 03 have made the clips realistic.
 

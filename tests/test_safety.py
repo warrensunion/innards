@@ -731,6 +731,19 @@ def test_a_folder_name_with_codes_that_control_a_terminal_is_refused(tmp_path, m
     assert (str(error.value) + capsys.readouterr().out).isprintable()
 
 
+@pytest.mark.parametrize("command", [["run", "clean", "--out", "bike\x9b2J"], ["run", "bike\x9b2J/../clean", "--out", "out"]])
+def test_every_path_that_may_be_printed_is_checked(tmp_path, monkeypatch, capsys, command):
+    """The results folder too, and a path as it was given: a link with such a name can lead to a folder without one."""
+    (film(tmp_path / "clean" / "clip.mp4", frames=1).parent / "clip.json").write_text(json.dumps(INFO))
+    (tmp_path / "bike\x9b2J").mkdir()
+    monkeypatch.setattr(cli, "run", lambda clips, out: None)
+    monkeypatch.setattr(cli, "report", lambda posterior: None)
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(SystemExit, match="Rename") as error:
+        cli.main(command)
+    assert (str(error.value) + capsys.readouterr().out).isprintable()
+
+
 @pytest.mark.parametrize("field, value", [("action", "\x1b]52;c;aGk=\x07"), ("object", "box\x1b[2J"), ("notes", "\x9b2J")])
 def test_codes_that_control_a_terminal_are_refused_and_not_repeated(tmp_path, field, value):
     """A terminal obeys these when they're printed. They can wipe the screen or fill the clipboard."""

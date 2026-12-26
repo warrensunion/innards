@@ -195,10 +195,10 @@ def _text(value, longest: int) -> bool:
 
 
 def check_name(folder: Path) -> None:
-    """Refuse a folder when printing its full path would send the terminal a command."""
-    path = str(folder.resolve())
-    if any(unicodedata.category(c) == "Cc" for c in path):
-        raise ClipError(f"Rename this folder, because its name holds codes that a terminal would obey: {ascii(path)}")
+    """Refuse a folder when printing its path would send the terminal a command."""
+    for path in (str(folder), str(folder.resolve())):  # a link's name may differ from the folder it leads to
+        if any(unicodedata.category(c) == "Cc" for c in path):
+            raise ClipError(f"Rename this folder, because its name holds codes that a terminal would obey: {ascii(path)}")
 
 
 def _number(value, low: float, high: float) -> bool:
