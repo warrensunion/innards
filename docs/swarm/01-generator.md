@@ -2,7 +2,7 @@
 
 Everything else is measured on synthetic clips, so they have to be as varied and as badly filmed as real ones. The simple generator makes one or two spur meshes, cranked steadily, filmed straight on from a tripod.
 
-**Your files:** `src/innards/generator/`, `tests/test_generator.py`, `benchmarks/generator.py`.
+**Your files:** `src/replicore/generator/`, `tests/test_generator.py`, `benchmarks/generator.py`.
 
 **Read:** the sections on video and phones in `docs/RESEARCH.md`.
 

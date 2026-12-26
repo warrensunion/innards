@@ -9,7 +9,7 @@ room, heard by the real listener. Everything here is synthetic.
 
 from __future__ import annotations
 
-import innards  # noqa: F401  first, because it notes when the program started
+import replicore  # noqa: F401  first, because it notes when the program started
 
 import argparse
 from types import SimpleNamespace
@@ -18,14 +18,14 @@ import numpy as np
 from acoustics import QUIET, verdict
 from score import random_mechanism
 
-from innards import stages
-from innards.acoustics import RATE, Voice, synthesize, through_aac
-from innards.clip import Sound
-from innards.evidence import AngleTrack, Evidence
-from innards.inference import infer
-from innards.mechanism import Mechanism, Mesh, Shaft
-from innards.shot import Shot
-from innards.simple import generate as simple
+from replicore import stages
+from replicore.acoustics import RATE, Voice, synthesize, through_aac
+from replicore.clip import Sound
+from replicore.evidence import AngleTrack, Evidence
+from replicore.inference import infer
+from replicore.mechanism import Mechanism, Mesh, Shaft
+from replicore.shot import Shot
+from replicore.simple import generate as simple
 
 FPS, ERROR, DRIFT = 60, 2e-3, np.radians(0.5)  # of the made-up tracks
 SURE = 0.9

@@ -9,10 +9,10 @@ from importlib.metadata import version as installed
 from importlib.util import find_spec, resolve_name
 from pathlib import Path
 
-import innards
+import replicore
 
 # This module imports every stage, only to say which are in service. Whoever asks names the stages that matter to them.
-NOT_FOLLOWED = {"innards.stages"}
+NOT_FOLLOWED = {"replicore.stages"}
 INSTALLED = ("av", "mujoco", "numpy", "opencv-python-headless", "scipy")
 VERSIONS = {name: installed(name) for name in INSTALLED}  # read once, because an upgrade doesn't change what is loaded
 
@@ -35,7 +35,7 @@ def code_of(*functions: Callable) -> str:
 
 
 def check_unedited(file: Path) -> None:
-    if file.stat().st_mtime > innards.STARTED:
+    if file.stat().st_mtime > replicore.STARTED:
         raise CodeChanged(f"{file} was edited after this program started, so its work can't be labelled. Start it again.")
 
 

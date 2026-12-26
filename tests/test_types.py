@@ -4,12 +4,12 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from innards.evidence import AngleTrack, Evidence, Measured, OrderPeak, OrderSpectrum
-from innards.cli import describe, report
-from innards.mechanism import GROUND, Clutch, Dynamics, Linkage, Mechanism, Mesh, Planetary, Shaft
-from innards.posterior import Hypothesis, Posterior
-from innards.simple.generate import one_mesh
-from innards.stages import build
+from replicore.evidence import AngleTrack, Evidence, Measured, OrderPeak, OrderSpectrum
+from replicore.cli import describe, report
+from replicore.mechanism import GROUND, Clutch, Dynamics, Linkage, Mechanism, Mesh, Planetary, Shaft
+from replicore.posterior import Hypothesis, Posterior
+from replicore.simple.generate import one_mesh
+from replicore.stages import build
 
 CRANK, OUT, MID = Shaft("crank", True), Shaft("output", True), Shaft("s1", False)
 TWO_STAGE = Mechanism((CRANK, OUT, MID), (Mesh("crank", "s1", 48, 16), Mesh("s1", "output", 36, 12)))
@@ -171,7 +171,7 @@ def test_two_crown_wheels_on_one_side_of_a_lying_shaft_reverse_the_output():
 
 
 def test_an_unknown_rolling_shutter_is_not_the_same_as_none(tmp_path):
-    from innards.clip import read_info
+    from replicore.clip import read_info
 
     for written, means in (("", None), (', "readout_s": null', None), (', "readout_s": 0', 0), (', "readout_s": 0.02', 0.02)):
         (tmp_path / "clip.json").write_text('{"object": "box"' + written + "}")

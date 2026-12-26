@@ -25,7 +25,7 @@ def run(clips: list[Clip], out: Path) -> Posterior:
     scoring = [c.folder.name for c in clips if c.info.use == "score"]
     if scoring:
         raise ClipError(
-            f"Some clips are kept for scoring, so innards won't learn from them: {', '.join(scoring)}. Leave them out. If "
+            f"Some clips are kept for scoring, so RepliCore won't learn from them: {', '.join(scoring)}. Leave them out. If "
             'you don\'t need them for scoring, put "use": "fit" in their clip.json.'
         )
     for c in clips:
@@ -46,7 +46,7 @@ def run(clips: list[Clip], out: Path) -> Posterior:
         raise ClipError(f"The results can't be written in {out}. Put this right, or give --out another name: {e}") from e
     if not posterior.hypotheses:
         raise ClipError(
-            "None of the gear trains innards knows fits what it saw and heard. Check that clip.json has the crank and the "
+            "None of the gear trains RepliCore knows fits what it saw and heard. Check that clip.json has the crank and the "
             "output where they are in the first frame, and that nothing hides them for long. If that's all right, the "
             f"machine may hold something it can't work out yet. What it measured is in {out}."
         )
@@ -84,7 +84,7 @@ def _for_the_page(clip: Clip, evidence: list[Evidence], posterior: Posterior) ->
     start = {p.name: float(np.arctan2(p.centre[1] - p.tip[1], p.tip[0] - p.centre[0])) for p in clip.info.parts if p.tip}
     real = {t.part: np.isfinite(t.t) & np.isfinite(t.angle) for t in evidence[0].tracks}
     return {
-        "schema": "innards.view/1",
+        "schema": "replicore.view/1",
         "clip": {"name": evidence[0].clip, "action": clip.info.action, "synthetic": clip.info.synthetic, "slow_motion": clip.info.slow_motion},
         "tracks": [
             {
@@ -115,7 +115,7 @@ def _all_different(clips: list[Clip]) -> None:
         if same:
             raise ClipError(
                 f"{a.folder} and {b.folder} hold the same video. Every clip counts as new evidence, so using it twice would "
-                "make innards too sure of its answer. Leave one out."
+                "make RepliCore too sure of its answer. Leave one out."
             )
         if a.folder.name.casefold() == b.folder.name.casefold():
             raise ClipError(

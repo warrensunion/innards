@@ -2,7 +2,7 @@
 
 Get the angle of every visible part from footage a person would really shoot. The simple tracker is within 0.3° on a still camera facing the machine, and hasn't been tried on anything else.
 
-**Your files:** `src/innards/video/`, `tests/test_video.py`, `benchmarks/video.py`.
+**Your files:** `src/replicore/video/`, `tests/test_video.py`, `benchmarks/video.py`.
 
 **Read:** the design in [notes/03-video.md](notes/03-video.md) first, with the lead's decisions at the top. Then the section on video tracking in `docs/RESEARCH.md`.
 
@@ -22,7 +22,7 @@ Get the angle of every visible part from footage a person would really shoot. Th
 
 Use classical methods. The research found no CPU timings for neural point trackers. A rough estimate is 0.1 to 0.9 s per frame, and they are coarser.
 
-Film with job 01's generator, `innards.generator`. It does tilt, shake, blur, rolling shutter, hands and uneven frame times.
+Film with job 01's generator, `replicore.generator`. It does tilt, shake, blur, rolling shutter, hands and uneven frame times.
 
 **A part that stands still.** In `hold_output` and `hang_weight` clips a part may not move at all. The simple tracker takes away everything that stays put, and used to read what was left, which is noise, as turning: on a frozen picture it said the output had turned 0.5 to 1.4 times, give or take 0.04° in the noisy ones (synthetic). How well the picture agrees with itself didn't settle it: a sticker much like what's behind it scored 0.4 with the right angle, and one lost behind an arm scored 0.67. Turning in step with the crank did, on 80 small synthetic clips, once the crank had gone round: before that, a light that fades over two still parts makes both seem to turn together. It still misses a turn lost in the first or last 5% of a clip, or half a turn anywhere, and refuses a 1:64 output when the phone shakes by 0.7 pixels. It now leaves out any part it can't follow and says so in `warnings`, and `pipeline.py` counts on that: it refuses a steady clip without a crank or an output, and skips the play or friction in the others. Leaving a part out also throws away small movements. The simple tracker is 5 to 34° off for anything that turns less than a fifth of the way round. Yours should follow those, because play shows up as exactly that, and give a part that stands still an angle of 0 with an honest error.
 

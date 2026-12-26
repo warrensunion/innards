@@ -7,12 +7,12 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from innards import stages
-from innards.generator import clips
-from innards.generator.simulate import simulate
-from innards.mechanism import Clutch, Dynamics, Linkage, Mechanism, Mesh, Planetary, Shaft
-from innards.shot import Camera, Recording, Shot
-from innards.simple.generate import one_mesh
+from replicore import stages
+from replicore.generator import clips
+from replicore.generator.simulate import simulate
+from replicore.mechanism import Clutch, Dynamics, Linkage, Mechanism, Mesh, Planetary, Shaft
+from replicore.shot import Camera, Recording, Shot
+from replicore.simple.generate import one_mesh
 
 TURN = 2 * np.pi
 ROLLING = Dynamics(viscous=0.4, coulomb=2.0, inertia=3e-4)
@@ -70,7 +70,7 @@ def test_a_four_bar_starts_where_the_equations_start(phase):
 
 def test_the_drift_check_can_fail():
     """The simple version's soft coupling is known to be off by over a degree, so the check has to say so."""
-    from innards.simple.generate import simulate as soft
+    from replicore.simple.generate import simulate as soft
 
     _, angles = soft(TWO, 1.0, 1.5, 0)
     assert drift_deg(TWO, angles) > 0.1
@@ -194,7 +194,7 @@ def pinhole(point, camera_at, looking, up_hint, focal):
 
 def dot_scene(tilt_deg, towards, angle_at=lambda t: 0 * t + 0.6, shake=0.0, readout=0.0, exposure=0.0):
     """A dark table and one red dot, 40 mm from the shaft of a turning part. Returns frames and the camera."""
-    from innards.generator import film, look
+    from replicore.generator import film, look
 
     camera = Camera(tilt_deg=tilt_deg, shake_px=shake, readout_s=readout, exposure_s=exposure)
     view = film.View.at((0.01, -0.02, 0), 0.4, np.radians(tilt_deg), towards)
@@ -263,7 +263,7 @@ def test_shake_is_as_large_as_asked(asked):
 
 
 def test_brightness_scales_the_picture():
-    from innards.generator import film
+    from replicore.generator import film
 
     grey = np.full((8, 8, 4), (100, 100, 100, 255), np.uint8)
     ground = film.Flat(grey, 1.0, film.Path(1.0, *np.zeros((3, 2))), -0.02)
@@ -281,10 +281,10 @@ ACTIONS = ("crank_steady", "crank_slow", "reverse", "coast", "hold_output", "han
 @pytest.mark.parametrize("uneven", [False, True])
 def test_a_tracker_that_never_saw_this_code_reads_the_true_angles(uneven, tmp_path):
     """The simple tracker was written for the simple clips. It should agree on which way things turn, and how far."""
-    from innards.clip import Clip
-    from innards.generator import make_clip
-    from innards.generator.look import Look
-    from innards.simple.track import track
+    from replicore.clip import Clip
+    from replicore.generator import make_clip
+    from replicore.generator.look import Look
+    from replicore.simple.track import track
 
     dressed = Look.random(np.random.default_rng(0), Camera())
     dressed = replace(dressed, output="solid", mark="sticker", output_colour="white", mark_colour="blue", crank="arm", crank_mark=True, hand=False, sheen=0.0)
@@ -302,8 +302,8 @@ def test_a_tracker_that_never_saw_this_code_reads_the_true_angles(uneven, tmp_pa
 @pytest.mark.parametrize("level, seed", [(3, 2), (3, 6), (3, 11), (3, 20), (4, 0), (4, 4), (4, 6), (5, 1), (5, 5)])
 def test_every_kind_of_machine_makes_a_clip(level, seed, tmp_path):
     """Crowns of both kinds, a side output, belts, planetary sets, a salad spinner, a bike, a slide and a four-bar, filmed as badly as the level says."""
-    from innards.clip import Clip
-    from innards.generator import make_clip, random_case
+    from replicore.clip import Clip
+    from replicore.generator import make_clip, random_case
 
     m, shot, camera, recording = random_case(seed, level)
     make_clip(m, tmp_path, replace(shot, seconds=1.0), camera, recording, seed)
@@ -319,8 +319,8 @@ def test_every_kind_of_machine_makes_a_clip(level, seed, tmp_path):
 @pytest.mark.slow
 @pytest.mark.parametrize("action", ACTIONS)
 def test_every_action_makes_a_clip_that_opens(action, tmp_path):
-    from innards.clip import Clip
-    from innards.generator import make_clip
+    from replicore.clip import Clip
+    from replicore.generator import make_clip
 
     folder = tmp_path / "clip"
     make_clip(train(Mesh("crank", "output", 45, 15)), folder, Shot(action, seconds=2, crank_hz=1.0), seed=3)
@@ -365,14 +365,14 @@ def overlaps(layout) -> list:
 
 
 def machines(level, count, start=0):
-    from innards.generator import random_case
+    from replicore.generator import random_case
 
     return [random_case(seed, level) for seed in range(start, start + count)]
 
 
 @pytest.mark.parametrize("level", [1, 2, 3, 4, 5])
 def test_random_machines_fit_in_their_case(level):
-    from innards.generator.layout import arrange
+    from replicore.generator.layout import arrange
 
     for i, (m, *_) in enumerate(machines(level, 25)):
         layout = arrange(m, np.random.default_rng(i))
@@ -390,7 +390,7 @@ def test_random_machines_fit_in_their_case(level):
 
 
 def test_the_overlap_check_can_fail():
-    from innards.generator.layout import arrange
+    from replicore.generator.layout import arrange
 
     at = {"crank": (0.0, 0.0), "s1": (0.048, 0.0), "output": (0.024, 0.0)}  # the output runs through both gears
     m = replace(TWO, module=0.0015, shafts=tuple(replace(s, position=at[s.name]) for s in TWO.shafts))
@@ -419,7 +419,7 @@ def test_round_ratios_are_as_common_as_odd_ones():
 
 
 def test_a_case_comes_out_the_same_twice_and_different_with_another_seed():
-    from innards.generator import random_case
+    from replicore.generator import random_case
 
     assert random_case(11, 3) == random_case(11, 3)
     assert random_case(11, 3) != random_case(12, 3)
@@ -428,7 +428,7 @@ def test_a_case_comes_out_the_same_twice_and_different_with_another_seed():
 
 
 def test_one_machine_can_be_filmed_again_and_told_what_to_do():
-    from innards.generator import random_case
+    from replicore.generator import random_case
 
     machine, shot, camera, recording = random_case(11, 3)
     told = random_case(11, 3, action="crank_slow")
@@ -457,7 +457,7 @@ def test_higher_levels_are_filmed_worse():
 @pytest.mark.parametrize("exposure", [0.0, 0.016])
 def test_cutting_off_empty_margins_changes_nothing(exposure, monkeypatch):
     """The same lopsided part, drawn from a tight picture and from one with its margins left on."""
-    from innards.generator import film, look
+    from replicore.generator import film, look
 
     def frame():
         t = np.arange(2001) * 0.0005
@@ -484,7 +484,7 @@ def test_the_benchmark_only_draws_the_seeds_it_is_given(monkeypatch):
     """Seeds from 90000 up are kept for the final score, so nothing may wander there looking for an easier machine."""
     import runpy
 
-    from innards.generator import random_case
+    from replicore.generator import random_case
 
     benchmark = runpy.run_path(str(Path(__file__).parents[1] / "benchmarks" / "generator.py"))
     drawn = set()
@@ -529,8 +529,8 @@ def ratio_at_the_contact(c: Mesh, layout) -> float:
 
 
 def test_wheels_turn_the_way_their_teeth_push_them():
-    from innards.generator import random_case
-    from innards.generator.layout import arrange
+    from replicore.generator import random_case
+    from replicore.generator.layout import arrange
 
     seen, pairs = {}, []
     for seed in range(300):
@@ -579,8 +579,8 @@ def test_the_case_does_not_give_away_the_gears():
     """With one fixed margin, the outline left a third of the gear pairs that the ratio and the shaft distance allow."""
     import runpy
 
-    from innards.generator import random_case
-    from innards.generator.layout import arrange
+    from replicore.generator import random_case
+    from replicore.generator.layout import arrange
 
     pairs_left = runpy.run_path(str(Path(__file__).parents[1] / "benchmarks" / "generator.py"))["pairs_left"]
     without, having = np.array([pairs_left(seed) for seed in range(100)]).T
@@ -616,7 +616,7 @@ def test_a_person_hangs_the_lightest_ordinary_weight_that_moves_it():
 
 
 def test_frames_come_at_uneven_times_and_the_file_says_when(tmp_path):
-    from innards.generator import make_clip
+    from replicore.generator import make_clip
 
     clip = make_clip(train(Mesh("crank", "output", 40, 20)), tmp_path, Shot(seconds=1.5), Camera(jitter_s=0.002, dropped=0.08), seed=3)
     stamped, true = np.array([t for t, _ in clip.frames(gray=True)]), np.array(json.loads((tmp_path / "truth.json").read_text())["t"])
@@ -627,7 +627,7 @@ def test_frames_come_at_uneven_times_and_the_file_says_when(tmp_path):
 
 
 def test_a_phone_in_the_dark_can_slow_down_to_24_frames_a_second():
-    from innards.generator.film import frame_times
+    from replicore.generator.film import frame_times
 
     t = frame_times(Camera(slows_at=2.0), Shot(seconds=5.0, fps=60), np.random.default_rng(0))
     assert np.allclose(np.diff(t[t < 1.9]), 1 / 60) and np.allclose(np.diff(t[t > 2.1]), 1 / 24) and t[-1] < 5
@@ -635,7 +635,7 @@ def test_a_phone_in_the_dark_can_slow_down_to_24_frames_a_second():
 
 
 def test_time_gets_less_even_from_level_to_level():
-    from innards.generator import random_case
+    from replicore.generator import random_case
 
     cameras = {level: [random_case(seed, level)[2] for seed in range(40)] for level in (1, 3, 5)}
     assert all(c.jitter_s == c.dropped == 0 and c.slows_at is None for c in cameras[1])
@@ -646,7 +646,7 @@ def test_time_gets_less_even_from_level_to_level():
 
 
 def test_the_readout_time_in_clip_json_is_only_what_a_person_could_know():
-    from innards.generator.clips import looked_up
+    from replicore.generator.clips import looked_up
 
     rng = np.random.default_rng(0)
     given = np.array([[true, looked_up(true, rng)] for true in np.random.default_rng(1).uniform(0.003, 0.032, 400)], float)
@@ -659,7 +659,7 @@ def test_the_readout_time_in_clip_json_is_only_what_a_person_could_know():
 
 @pytest.mark.parametrize("level", [3, 4, 5])
 def test_most_harder_machines_have_a_shaft_nobody_sees(level):
-    from innards.generator import random_case
+    from replicore.generator import random_case
 
     machines = [random_case(seed, level)[0] for seed in range(100)]
     assert np.mean([len(m.hidden) > 0 for m in machines]) >= 0.8
@@ -684,7 +684,7 @@ def rotated(v, axis, angle):
 @pytest.mark.parametrize("axis", [(1.0, 0.0, 0.0), (0.0, -1.0, 0.0)])
 @pytest.mark.parametrize("part", ["skin", "face"])
 def test_a_wheel_on_the_side_is_filmed_turning_the_way_its_axis_says(axis, part):
-    from innards.generator import film
+    from replicore.generator import film
 
     axis, front, r = np.array(axis), np.array([0.0, 0.0, 1.0]), 0.03
     towards = np.arctan2(axis[1], axis[0])
@@ -709,10 +709,10 @@ def test_a_wheel_on_the_side_is_filmed_turning_the_way_its_axis_says(axis, part)
 
 
 def test_the_scene_turns_a_side_wheel_by_the_true_angle():
-    from innards.generator import film, random_case
-    from innards.generator.clips import Stage
-    from innards.generator.layout import arrange
-    from innards.generator.look import Look
+    from replicore.generator import film, random_case
+    from replicore.generator.clips import Stage
+    from replicore.generator.layout import arrange
+    from replicore.generator.look import Look
 
     m = next(m for m in (random_case(seed, 3)[0] for seed in range(200)) if abs(m.shaft("output").axis[2]) < 0.5)
     rng = np.random.default_rng(0)
@@ -729,7 +729,7 @@ def test_the_scene_turns_a_side_wheel_by_the_true_angle():
 
 @pytest.mark.parametrize("delay", [0.05, -0.03])
 def test_a_positive_delay_makes_the_sound_late(delay):
-    from innards.generator.clips import _record
+    from replicore.generator.clips import _record
 
     run = simulate(TWO, Shot(seconds=1.5), 0)
     plain, late = (_record(run, 1.5, Recording(delay_s=d), 0).astype(float) for d in (0.0, delay))
@@ -740,7 +740,7 @@ def test_a_positive_delay_makes_the_sound_late(delay):
 
 
 def test_clicks_are_off_by_as_much_as_a_persons(tmp_path):
-    from innards.generator import make_clip
+    from replicore.generator import make_clip
 
     off = []
     for seed in range(6):
@@ -756,7 +756,7 @@ def test_clicks_are_off_by_as_much_as_a_persons(tmp_path):
 @pytest.mark.parametrize("delay", [0.05, -0.05])
 def test_a_delay_leaves_no_silence_to_measure(delay):
     """The sound was once moved along and filled up with zeros, so their length was the answer."""
-    from innards.generator.clips import _record
+    from replicore.generator.clips import _record
 
     run = simulate(TWO, Shot(seconds=1.5), 0)
     plain, moved = (_record(run, 1.5, Recording(delay_s=d), 0) for d in (0.0, delay))
@@ -767,8 +767,8 @@ def test_a_delay_leaves_no_silence_to_measure(delay):
 
 
 def test_the_file_plays_its_sound_when_it_happened(tmp_path):
-    from innards.clip import Clip
-    from innards.generator.clips import _write
+    from replicore.clip import Clip
+    from replicore.generator.clips import _write
 
     times, sound = np.arange(60) / 30, np.zeros(96_000, np.float32)
     sound[60_000:60_050] = 0.9  # a knock 1.25 seconds in
@@ -779,7 +779,7 @@ def test_the_file_plays_its_sound_when_it_happened(tmp_path):
 
 
 def test_clip_json_and_truth_say_what_was_filmed(tmp_path):
-    from innards.generator import make_clip
+    from replicore.generator import make_clip
 
     m = replace(TWO, dynamics=Dynamics(0.3, 2.0, 3e-4))
     shot = Shot("hang_weight", seconds=1.0, weight_kg=0.05, weight_radius_m=0.02)
@@ -795,7 +795,7 @@ def test_clip_json_and_truth_say_what_was_filmed(tmp_path):
 
 
 def test_one_machine_can_be_filmed_several_times(tmp_path):
-    from innards.generator import make_clip, random_case
+    from replicore.generator import make_clip, random_case
 
     m = random_case(702, 4)[0]
     truths = []
@@ -811,7 +811,7 @@ def test_one_machine_can_be_filmed_several_times(tmp_path):
 
 def _knocks(seed: int, machine_seed: int | None) -> np.ndarray:
     """How loud each of 20 teeth is, from two turns of a dry recording."""
-    from innards.simple.sound import RATE, synthesize
+    from replicore.simple.sound import RATE, synthesize
 
     t = np.arange(0, 2.0005, 1 / 2000)
     turn = 2 * np.pi * t + 0.1
@@ -828,7 +828,7 @@ def test_one_machine_sounds_the_same_in_every_clip():
 
 
 def test_one_machine_has_the_same_case_in_every_clip():
-    from innards.simple.sound import synthesize
+    from replicore.simple.sound import synthesize
 
     t = np.arange(0, 2.0005, 1 / 2000)
     turn = 2 * np.pi * t + 0.1
@@ -854,7 +854,7 @@ def test_the_sound_is_told_which_machine_it_is(monkeypatch, tmp_path):
 
 
 def test_the_simple_generator_lists_only_what_its_sound_really_had(tmp_path):
-    from innards.simple.generate import make_clip
+    from replicore.simple.generate import make_clip
 
     make_clip(one_mesh(20, 30), tmp_path, Shot(seconds=0.3), recording=Recording(suppression_db=12, gain_db=6, delay_s=0.1))
     used = json.loads((tmp_path / "truth.json").read_text())["recording"]

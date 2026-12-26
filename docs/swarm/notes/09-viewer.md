@@ -28,7 +28,7 @@ Wording:
 - **One answer:** "Most likely 45 teeth driving 15: 96%"
 - **Tie:** "7 gear sets fit these clips equally well. This is one of them. Together 98%."
 - **Odds inside a tie:** "They differ only by how common we guess each design is."
-- **Always:** "None of these: 2%". If that beats the top group: "Probably something innards doesn't know"
+- **Always:** "None of these: 2%". If that beats the top group: "Probably something RepliCore doesn't know"
 - **Beside odds:** "The program's own estimate, unchecked on real machines", plus "Synthetic clip" when it is
 - **On the twin:** "Tooth counts are worked out. Sizes and positions are made up."
 

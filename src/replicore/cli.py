@@ -1,4 +1,4 @@
-"""innards demo | run | view"""
+"""replicore demo | run | view"""
 
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ VIEWER = ROOT / "viewer"
 
 
 def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(prog="innards", description="Phone clips in, a working twin out.")
+    parser = argparse.ArgumentParser(prog="replicore", description="Phone clips in, a working twin out.")
     commands = parser.add_subparsers(dest="command", required=True)
     demo = commands.add_parser("demo", help="make a synthetic clip, work out what is inside, and show the twin")
     demo.add_argument("--teeth", type=_teeth, default="45,15", help="crank,output or crank,hidden,hidden,output")
@@ -256,7 +256,7 @@ def _newest_run() -> Path:
     """FILMING.md puts runs of real machines in predictions/, and everything else is in data/."""
     found = (f for folder in ("data", "predictions") for f in (ROOT / folder).glob("**/twin.json"))
     runs = sorted(found, key=lambda p: p.stat().st_mtime)
-    return runs[-1].parent if runs else sys.exit("No runs yet. Try `innards demo`.")
+    return runs[-1].parent if runs else sys.exit("No runs yet. Try `replicore demo`.")
 
 
 def build_page() -> None:
@@ -287,7 +287,7 @@ def build_page() -> None:
 def serve(out: Path, port: int = 8765, show: bool = True) -> None:
     check_name(out)
     if not (out / "twin.json").exists():
-        sys.exit(f"{out} has no twin.json. Run `innards run` first.")
+        sys.exit(f"{out} has no twin.json. Run `replicore run` first.")
     build_page()
     url = f"http://127.0.0.1:{port}/"
     with make_server(out, port) as server:

@@ -3,9 +3,9 @@
 Written before the job by a helper that only read. Treat it as a starting point: change what turns out wrong, and say so in your results.
 
 **Decisions from the lead**
-- **Done by the lead:** the first sound track that can be read is used. `innards view` finds runs in `predictions/`. A run names the clip it's measuring. `clip.json` takes a `tip` for each part, and `view.json` has `start`.
+- **Done by the lead:** the first sound track that can be read is used. `replicore view` finds runs in `predictions/`. A run names the clip it's measuring. `clip.json` takes a `tip` for each part, and `view.json` has `start`.
 - **You own** `intake.py`, its test and `docs/FILMING.md`. Give the lead the lines for `cli.py`, for the messages in `media.py`, and for reading Android's slow-motion tag in `clip.py`.
-- **Gearbox first.** innards knows no chains until job 05 is in service, so it gives a bike hidden gears it doesn't have. `innards add` can take a bike's clips before that, but has to say so instead of running.
+- **Gearbox first.** RepliCore knows no chains until job 05 is in service, so it gives a bike hidden gears it doesn't have. `replicore add` can take a bike's clips before that, but has to say so instead of running.
 - **Moving the video** into its clip folder is fine, because the phone still has the original. Try it with a real copy that's still running, by Explorer's own copy function if you can reach it from a script.
 - **No claps.** Nothing reads them. Keep the two still seconds at both ends.
 - **Never guess `slow_motion`.** When the file's own tag and `clip.json` disagree, refuse and say what each one says.
@@ -22,7 +22,7 @@ Eight steps, down from about 18:
 2. Put stickers on the crank and output.
 3. Prop up the phone, lock focus.
 4. Film.
-5. Run `.venv\Scripts\innards add bike`.
+5. Run `.venv\Scripts\replicore add bike`.
 6. Copy the videos into the folder it opens.
 7. For each, type a number and click four times.
 8. Read the answer, and commit it.
@@ -41,7 +41,7 @@ Hidden gears: ...
 The program's own estimate, unchecked on real machines.
 ```
 
-Then it prints the `git` and `innards view predictions\bike` commands. `test` is saved with `use: "score"` and left out. `steady` goes first, because the viewer plays the first.
+Then it prints the `git` and `replicore view predictions\bike` commands. `test` is saved with `use: "score"` and left out. `steady` goes first, because the viewer plays the first.
 
 ## 2. The drop folder
 
@@ -88,7 +88,7 @@ Click the crank's axle, its arm's end, the output's axle, its sticker. Draw both
 
 ## 6. Sound test
 
-`innards sound-test` plays the WAV with `winsound` while the person films the laptop from 30 cm, then reads `clips\sound-test`. In dB of full scale:
+`replicore sound-test` plays the WAV with `winsound` while the person films the laptop from 30 cm, then reads `clips\sound-test`. In dB of full scale:
 
 - **1 and 58 s:** sweep, 500 to 6,000 Hz in 0.25 s, −6
 - **3–15 s:** 311, 733, 1,511, 3,109 and 6,211 Hz together, −26 each
@@ -140,7 +140,7 @@ It told crude models of gain control and noise suppression apart†. The limits 
 ## 9. Bugs, gaps, shared changes
 
 - **Bikes get hidden gears they don't have.** `simple/search.py:3` knows no chains: for 50:17, 4,106 of 4,107 candidates have a hidden shaft†. `QUEUE.md:33` says bike first. Wait for job 05, or start with the gearbox.
-- **`cli.py:230`:** `innards view` never looks in `predictions/`, so after a real run it opens an old demo.
+- **`cli.py:230`:** `replicore view` never looks in `predictions/`, so after a real run it opens an old demo.
 - **`media.py:114`:** takes only the first sound track.
 - **`clip.py:46`:** no `slow_motion` silently means 1, which `SPEC.md:58` forbids.
 - **`tip`, `start`:** `clip.py:30`, `:155`, `pipeline.py:105`, `SPEC.md:56`, `:113`.

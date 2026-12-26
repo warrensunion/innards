@@ -36,7 +36,7 @@ Controls: with no play set, the lost motion found is at most 6e-14°. With no fr
 - Nine faults were put into a copy of the code on purpose, such as reversed belts, an early sound and exact clicks. The new tests noticed all nine, and passed with nothing broken.
 
 **What doesn't**
-- **Don't switch `stages.py` over until job 03's tracker is in.** On the version before the review, the simple tracker lost parts that the hand and arm passed over: `innards demo --teeth 45,15` found no mechanism, and `--teeth 48,16,36,12` gave a wrong answer. The angles in the clips are right: on clean clips with no hand, that tracker agrees with `truth.json` within 1°, also with uneven frames.
+- **Don't switch `stages.py` over until job 03's tracker is in.** On the version before the review, the simple tracker lost parts that the hand and arm passed over: `replicore demo --teeth 45,15` found no mechanism, and `--teeth 48,16,36,12` gave a wrong answer. The angles in the clips are right: on clean clips with no hand, that tracker agrees with `truth.json` within 1°, also with uneven frames.
 - `motion` swaps "output held" for "reverse", because with no play nothing would move. Clutch machines are checked on each side of the clutch, because `motion()` stops the output when the input stops and a real one runs on.
 - The play check only covers constant ratios without a clutch, and the coasting check leaves out linkages.
 - Belts and friction wheels never slip (job 15). The crank's own weight doesn't pull on it. The hung weight, its string and the bike's chain aren't drawn. There's no lens distortion, focus or automatic exposure.
@@ -44,8 +44,8 @@ Controls: with no play set, the lost motion found is at most 6e-14°. With no fr
 - Not tested: worm gears, and anything against a real clip. Job 08 has no results yet to compare with.
 
 **Changes wanted in shared files**
-- `src/innards/stages.py`, after job 03: `from .generator import make_clip` in place of `from .simple.generate import make_clip`.
-- `src/innards/shot.py`, `Camera`: add `jitter_s: float = 0.0`, `dropped: float = 0.0` and `slows_at: float | None = None`. They live in `generator/film.py` as `Phone(Camera)` until then.
-- `src/innards/clip.py`, `ClipInfo`: `readout_s: float | None = None`, with None meaning nobody knows. Today "unknown" has to be written as 0, which also means no rolling shutter.
+- `src/replicore/stages.py`, after job 03: `from .generator import make_clip` in place of `from .simple.generate import make_clip`.
+- `src/replicore/shot.py`, `Camera`: add `jitter_s: float = 0.0`, `dropped: float = 0.0` and `slows_at: float | None = None`. They live in `generator/film.py` as `Phone(Camera)` until then.
+- `src/replicore/clip.py`, `ClipInfo`: `readout_s: float | None = None`, with None meaning nobody knows. Today "unknown" has to be written as 0, which also means no rolling shutter.
 - Job 02's `synthesize` has to take every coupling type and apply `suppression_db`. The delay stays in `generator/clips.py`, which asks for a longer sound with `delay_s` at 0 and cuts the clip out of it. Until job 02 is in, it passes the simple one toothed pairs only and records suppression as 0. Delete `_as_gears` and that branch of `_record` when job 02 lands.
 - `docs/SPEC.md`: say which gear of an internal mesh is the ring (`simple/twin.py` takes gear b, this takes the larger), that a slide's `Shaft.position` is where its position is 0, that planetary play is stated at the sun even when the sun is fixed, that a side output's visible part is the end of its drum, and that with a clutch `dynamics` is what the crank feels while coasting, with `driven` in `truth.json` for while it drives.

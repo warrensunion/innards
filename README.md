@@ -1,4 +1,4 @@
-# innards
+# RepliCore
 
 Film a machine with a phone and get back a working simulation of it, including the gears and linkages the camera can't see.
 
@@ -17,21 +17,21 @@ python -m venv .venv
 .venv\Scripts\python -m pip install -e ".[dev]"
 ```
 ```powershell
-.venv\Scripts\innards demo
+.venv\Scripts\replicore demo
 ```
 
 The demo films a synthetic box with a crank, an output wheel and two hidden gears, works out the tooth counts from the film, its sound, and where the crank and the output wheel are in the picture, and opens the twin in your browser. Drag the crank to turn it.
 
-For your own clips, [docs/FILMING.md](docs/FILMING.md) says how to film a machine and run innards on it. It hasn't been tried on a real one yet. The first command works out what's inside, and the second shows the twin:
+For your own clips, [docs/FILMING.md](docs/FILMING.md) says how to film a machine and run RepliCore on it. It hasn't been tried on a real one yet. The first command works out what's inside, and the second shows the twin:
 
 ```powershell
-.venv\Scripts\innards run clips\gearbox\steady clips\gearbox\slow --out predictions\gearbox
+.venv\Scripts\replicore run clips\gearbox\steady clips\gearbox\slow --out predictions\gearbox
 ```
 ```powershell
-.venv\Scripts\innards view predictions\gearbox
+.venv\Scripts\replicore view predictions\gearbox
 ```
 
-`innards demo --teeth 48,16,36,12` hides a second pair of gears. Several gear sets then explain the clip equally well, and it says so.
+`replicore demo --teeth 48,16,36,12` hides a second pair of gears. Several gear sets then explain the clip equally well, and it says so.
 
 ## Read more
 

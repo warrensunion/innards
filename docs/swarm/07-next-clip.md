@@ -2,7 +2,7 @@
 
 After each clip, tell the person which one to film next. The search for earlier work found nothing that does this for hidden gears, so give it real effort.
 
-**Your files:** `src/innards/nextclip/`, `tests/test_nextclip.py`, `benchmarks/nextclip.py`.
+**Your files:** `src/replicore/nextclip/`, `tests/test_nextclip.py`, `benchmarks/nextclip.py`.
 
 **Read:** the design in [notes/07-next-clip.md](notes/07-next-clip.md) first, with the lead's decisions at the top. Then the section on choosing clips in `docs/RESEARCH.md`.
 

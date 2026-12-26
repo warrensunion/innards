@@ -16,11 +16,11 @@ import av
 import numpy as np
 import pytest
 
-from innards import cli, media
-from innards.cli import make_server
-from innards.clip import Clip, mix_down
-from innards.media import ClipError
-from innards.pipeline import run
+from replicore import cli, media
+from replicore.cli import make_server
+from replicore.clip import Clip, mix_down
+from replicore.media import ClipError
+from replicore.pipeline import run
 
 INFO = {"object": "box", "parts": [{"name": "crank", "centre": [20, 20], "radius": 10}]}
 
@@ -612,7 +612,7 @@ def test_a_name_the_terminal_cannot_show_does_not_stop_a_run(tmp_path, monkeypat
 
 @pytest.fixture
 def viewer(tmp_path, monkeypatch):
-    """A viewer folder that was built a minute ago, and the commands `innards view` runs there."""
+    """A viewer folder that was built a minute ago, and the commands `replicore view` runs there."""
     made = time.time() - 60
     for name in ("src/main.ts", "index.html", "package.json", "package-lock.json", "vite.config.ts", "tsconfig.json"):
         (tmp_path / name).parent.mkdir(exist_ok=True)
@@ -705,7 +705,7 @@ def test_npm_that_will_not_start_is_explained(viewer, monkeypatch):
 @pytest.mark.skipif(os.name != "nt", reason="needs PowerShell")
 @pytest.mark.parametrize("name", ["plain", "it's \u2018odd\u2019 $HOME `n $(exit 3) & more"])
 def test_the_command_after_a_run_can_be_pasted_into_powershell(tmp_path, monkeypatch, capsys, name):
-    program = tmp_path / name / "innards.ps1"
+    program = tmp_path / name / "replicore.ps1"
     clip(film(program.parent / "clip.mp4", frames=1).parent)
     program.write_text('[IO.File]::WriteAllLines("$PSScriptRoot\\got.txt", [string[]]$args)')
     monkeypatch.setattr(cli.sys, "argv", [str(program)])

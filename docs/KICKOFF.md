@@ -1,4 +1,4 @@
-# innards: kickoff
+# RepliCore: kickoff
 
 You're the lead session for this repo. Read this to the end, then start. I'm on winter break and will be prompting most days, so plan for a couple of weeks of hard building, not a weekend demo.
 
@@ -58,7 +58,7 @@ Use workflows and parallel sessions for this project. You have my OK for both.
 1. **Research.** Run a workflow of up to 10 agents, each on a different question: prior art, mechanism search, part tracking that runs on a CPU, gear acoustics, phone audio limits, identifiability, friction and backlash estimation, experiment selection. Have a second pass check the claims you'll rely on against the actual sources. Write it up in `docs/RESEARCH.md`.
 2. **Spec.** Write `docs/SPEC.md` with the interfaces: file formats, units, coordinate frames, folder ownership, and how each part is tested. Commit the interfaces as real code with a small working version of every stage, so jobs can start in parallel. Every job branches from there.
 3. **Thin slice.** The lead session builds milestone 1 itself. The small working versions wired together are the thin slice, and they stay as the baseline every job has to beat.
-4. **Swarm.** The work is split into ten numbered jobs in [docs/swarm](swarm/README.md), each with the files it owns, what to build and a measurable "Done when". Run one session per job, each in its own worktree, titled "Innards 01: Generator" and so on. No two jobs own the same file. If a job needs an interface changed, it asks the lead session, which changes it on `main`.
+4. **Swarm.** The work is split into ten numbered jobs in [docs/swarm](swarm/README.md), each with the files it owns, what to build and a measurable "Done when". Run one session per job, each in its own worktree, titled "RepliCore 01: Generator" and so on. No two jobs own the same file. If a job needs an interface changed, it asks the lead session, which changes it on `main`.
 5. **Pacing.** Other projects share this laptop. Before starting each job, check that at least 4 GB is free under the Windows commit limit and that the CPU isn't pinned, then start the next as others finish. The heavy-job lock in `CLAUDE.md` still applies.
 6. **Review and merge.** When a job finishes, have an agent that didn't write the code review it and run its tests. Then the lead merges it and switches `stages.py` over if the numbers beat the simple version.
 7. **Status.** Keep `docs/STATUS.md` current: what works and the command that shows it, what's in progress, what's next, and open questions. I'll often open a fresh session and say "read docs/STATUS.md and continue".

@@ -2,7 +2,7 @@
 
 The twin has to move like the real machine: the same play when you reverse it, and the same time to stop when you let go. The simple twin only gets the ratio right.
 
-**Your files:** `src/innards/twin/`, `tests/test_twin.py`, `benchmarks/twin.py`.
+**Your files:** `src/replicore/twin/`, `tests/test_twin.py`, `benchmarks/twin.py`.
 
 **Read:** the design in [notes/08-twin.md](notes/08-twin.md) first, with the lead's decisions at the top. Then the section on friction, play and MuJoCo in `docs/RESEARCH.md`.
 

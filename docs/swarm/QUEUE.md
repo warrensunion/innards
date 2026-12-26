@@ -6,12 +6,13 @@ Kept by the lead session. At most two jobs run at once. A job starts only with 4
 
 From 4:25pm on December 24 to 7:45pm on December 25.
 
-**See it:** `.venv\Scripts\innards demo` films a synthetic box, names its hidden gears and opens the twin. `.venv\Scripts\python benchmarks\generator.py sheet` draws 20 of the new machines. What's new is in [STATUS.md](../STATUS.md).
+**See it:** `.venv\Scripts\replicore demo` films a synthetic box, names its hidden gears and opens the twin. `.venv\Scripts\python benchmarks\generator.py sheet` draws 20 of the new machines. What's new is in [STATUS.md](../STATUS.md).
 
 **Landed**
+- **A new name.** innards is now RepliCore, and the command is `replicore`. Twins saved under the old name don't open, so run `replicore demo` again. The folder on the laptop is still called `innards`, because open sessions use its path.
 - **Synthetic clips and sound for every kind of machine** ([01](results/01-generator.md), [02](results/02-sound.md)). They go into use with job 03's tracker.
 - **Limits on clips and the viewer** ([13](results/13-safety.md)), and a clear message for a clip it can't use.
-- **Fixes from the [first scorecard](#scorecard).** Two security holes are closed: `innards view` could run a program planted in a folder of clips, and a clip's text could send commands to your terminal.
+- **Fixes from the [first scorecard](#scorecard).** Two security holes are closed: `replicore view` could run a program planted in a folder of clips, and a clip's text could send commands to your terminal.
 - **A clip without sound** no longer takes the right answer from 100% to under 1% (synthetic).
 - **Our heavy jobs keep their place in line.** Before, another project's jobs always went first, and ours once waited 85 minutes.
 
@@ -26,11 +27,12 @@ From 4:25pm on December 24 to 7:45pm on December 25.
 
 - **Do these sound like gears?** Nobody has listened to the made-up sounds yet. There are 14 short files in `data/acoustics/wav/`. Start with `ordinary-machine-quiet-room.wav`, and say what sounds wrong.
 - **Which phone do you have?** Its camera app may filter out the tones this depends on.
-- **Film one machine when you can.** [FILMING.md](../FILMING.md) says how, and takes about 20 minutes. Start with something that has hidden gears. A bike can be filmed too, but innards doesn't know chains until job 05 is done, and would make up hidden gears for it. Not an egg beater: no single camera angle shows both ends.
+- **Film one machine when you can.** [FILMING.md](../FILMING.md) says how, and takes about 20 minutes. Start with something that has hidden gears. A bike can be filmed too, but RepliCore doesn't know chains until job 05 is done, and would make up hidden gears for it. Not an egg beater: no single camera angle shows both ends.
 - **Disk space, if you want it:** the 69 folders in `data/bench/` whose names are just five digits, such as `00000`, are old clips that nothing uses any more, 187 MB in all. You can delete those. Keep the two with longer names.
 
 ## For the lead
 
+- **Branches from before the rename (04, 05 and 06):** merge `1dca705` into the branch, run `.venv\Scripts\python data\work\rename.py <its worktree>`, commit, then merge `main`. Tried on copies: 04 and 05 merge cleanly, and 06 has one conflict in its results page. Until then those jobs keep the old name.
 - **After job 05 merges:** make `simple/weigh.py` use its odds of a ratio, or job 03's honest errors would rule out the true gears.
 - **After job 03 merges:** let `measure.py` accept an output that slides.
 - **After job 03 merges:** switch `stages.py` to job 01's generator, not before. The simple tracker loses parts when a hand passes in front of them.
@@ -53,10 +55,13 @@ From 4:25pm on December 24 to 7:45pm on December 25.
 
 | Job | Where | Files it owns |
 |---|---|---|
-| 04 Audio, started 2:45am on December 25 | branch `job/04-audio` | `src/innards/audio/`, `tests/test_audio.py`, `benchmarks/audio.py` |
-| 05 Search, started 5:50pm on December 25 | session "Innards 05: Search", branch `claude/job-05-search-8022a9` | `src/innards/search/`, `tests/test_search.py`, `benchmarks/search.py` |
+| 04 Audio, started 2:45am on December 25 | branch `job/04-audio` | `src/replicore/audio/`, `tests/test_audio.py`, `benchmarks/audio.py` |
+| 05 Search, started 5:50pm on December 25 | session "RepliCore 05: Search", branch `claude/job-05-search-8022a9` | `src/replicore/search/`, `tests/test_search.py`, `benchmarks/search.py` |
 
-**04:** two reviews each found faults that would have spoiled a freeze. The fixes are in, and it's finishing its last check. Next: the same reviewer reads the change since `882b44f`, it freezes, and it reads its held-out seeds once. None has been read yet.
+**04:** it passed its third review and is frozen at `fc71c3d`. Its held-out seeds are being read once, all in one run. On tuning clips it gets 27 of 30 right against 12 for the simple version (synthetic).
+
+- **Before it goes into service:** hiss in the 0.3 s outside the film counts as sound, so a clip that's silent while the parts turn would count against the true gears again. Then compare whole clips with and without it.
+- **Its odds on the hidden wheel stay unused.** They're too sure at 12 turns of the crank, and in 22 of 100 machines with ties (synthetic) a mixture of two visible patterns can erase a real hidden wheel. The page doesn't say the second part yet.
 
 **05:** it lists every layout and has a draft results page. It's waiting for the shared lock to finish its measurements. Next: it reports, a reviewer who worked on the same search reads it, it freezes, and it reads its held-out seeds once. None has been read yet. The helper's branch `job/05-search` won't be merged.
 
@@ -64,20 +69,20 @@ From 4:25pm on December 24 to 7:45pm on December 25.
 
 | # | Job | Why it matters | Files | Done when | State |
 |---|---|---|---|---|---|
-| 1 | ~~[01 Generator](01-generator.md)~~ | Every score rests on these clips | `src/innards/generator/`, its test and benchmark | In the job file | **Done**, [results](results/01-generator.md) |
-| 2 | [06 Probabilities](06-probabilities.md) | Trust. Clip 2011 got 91% odds on a wrong answer | `src/innards/belief/`, its test and benchmark | In the job file | Two rounds done, **not merged**, [results](results/06-probabilities.md). Third round after 02 and 03 |
-| 3 | [04 Audio](04-audio.md) | Only the hidden shaft's own rhythm breaks most ties | `src/innards/audio/`, its test and benchmark | In the job file | **Running** |
-| 4 | ~~[02 Sound](02-sound.md)~~ | Kind synthetic sound would make every score meaningless | `src/innards/acoustics/`, its test and benchmark | In the job file | **Done**, [results](results/02-sound.md) |
-| 5 | [03 Video](03-video.md) | Real clips are tilted and shaky. Also most of the running time | `src/innards/video/`, its test and benchmark | In the job file | Ready, with a [design](notes/03-video.md) |
-| 6 | [05 Search](05-search.md) | Finds only four layouts today | `src/innards/search/`, its test and benchmark | In the job file | **Running**, with a [design](notes/05-search.md). Its play allowance goes in before 03's tracker |
-| 7 | [08 Twin](08-twin.md) | The twin gets the ratio right and little else | `src/innards/twin/`, its test and benchmark | In the job file | Ready, with a [design](notes/08-twin.md) |
+| 1 | ~~[01 Generator](01-generator.md)~~ | Every score rests on these clips | `src/replicore/generator/`, its test and benchmark | In the job file | **Done**, [results](results/01-generator.md) |
+| 2 | [06 Probabilities](06-probabilities.md) | Trust. Clip 2011 got 91% odds on a wrong answer | `src/replicore/belief/`, its test and benchmark | In the job file | Two rounds done, **not merged**, [results](results/06-probabilities.md). Third round after 02 and 03 |
+| 3 | [04 Audio](04-audio.md) | Only the hidden shaft's own rhythm breaks most ties | `src/replicore/audio/`, its test and benchmark | In the job file | **Running** |
+| 4 | ~~[02 Sound](02-sound.md)~~ | Kind synthetic sound would make every score meaningless | `src/replicore/acoustics/`, its test and benchmark | In the job file | **Done**, [results](results/02-sound.md) |
+| 5 | [03 Video](03-video.md) | Real clips are tilted and shaky. Also most of the running time | `src/replicore/video/`, its test and benchmark | In the job file | Ready, with a [design](notes/03-video.md) |
+| 6 | [05 Search](05-search.md) | Finds only four layouts today | `src/replicore/search/`, its test and benchmark | In the job file | **Running**, with a [design](notes/05-search.md). Its play allowance goes in before 03's tracker |
+| 7 | [08 Twin](08-twin.md) | The twin gets the ratio right and little else | `src/replicore/twin/`, its test and benchmark | In the job file | Ready, with a [design](notes/08-twin.md) |
 | 8 | [09 Viewer](09-viewer.md) | What people see first | `viewer/` | In the job file, at 60 fps | Ready, with a [design](notes/09-viewer.md) |
-| 9 | [07 Next clip](07-next-clip.md) | The part nobody else has done | `src/innards/nextclip/`, its test and benchmark | In the job file | Ready, with a [design](notes/07-next-clip.md). After 03, 04 and 05 |
+| 9 | [07 Next clip](07-next-clip.md) | The part nobody else has done | `src/replicore/nextclip/`, its test and benchmark | In the job file | Ready, with a [design](notes/07-next-clip.md). After 03, 04 and 05 |
 | 10 | [10 Red team](10-red-team.md), then fix what it finds | Finds what would embarrass the write-up | `tests/test_attacks.py`, `benchmarks/attacks.py` | Every real problem has a failing test, then a passing one | Ready, with a [design](notes/10-red-team.md). After 1 to 9 and 11 |
 | 11 | [11 Benchmark](11-benchmark.md) (milestone 2) | One command that says how good this is | `benchmarks/score.py`, its test, `docs/BENCHMARK.md` | Hundreds of machines over five levels, one command, and a block of seeds nobody has tuned on | Ready, with a [design](notes/11-benchmark.md). After 03 and 05 |
-| 12 | [12 Speed](12-speed.md) | Half of today's time per clip | `src/innards/pipeline.py`, `src/innards/cache.py`, `benchmarks/speed.py` | CPU time per clip halved, and `--compare` finds the answers identical | Ready, with a [design](notes/12-speed.md). After 03, 04 and 05, which replace the slow parts |
-| 13 | ~~[13 Safety](13-safety.md)~~ | A phone clip is an untrusted file | `src/innards/media.py`, `mp4.py`, `clip.py`, `cli.py`, `tests/test_safety.py` | Limits, each with a test that attacks it | **Done**, [results](results/13-safety.md) |
-| 14 | [14 Real clips](14-real-clips.md) | Nothing has met a real machine yet | `src/innards/intake.py`, its test, `docs/FILMING.md` | A drop folder, phone formats, changing frame rates, clear errors, and a one-page filming guide for a bike and a hand-cranked gearbox | Ready, with a [design](notes/14-real-clips.md) |
+| 12 | [12 Speed](12-speed.md) | Half of today's time per clip | `src/replicore/pipeline.py`, `src/replicore/cache.py`, `benchmarks/speed.py` | CPU time per clip halved, and `--compare` finds the answers identical | Ready, with a [design](notes/12-speed.md). After 03, 04 and 05, which replace the slow parts |
+| 13 | ~~[13 Safety](13-safety.md)~~ | A phone clip is an untrusted file | `src/replicore/media.py`, `mp4.py`, `clip.py`, `cli.py`, `tests/test_safety.py` | Limits, each with a test that attacks it | **Done**, [results](results/13-safety.md) |
+| 14 | [14 Real clips](14-real-clips.md) | Nothing has met a real machine yet | `src/replicore/intake.py`, its test, `docs/FILMING.md` | A drop folder, phone formats, changing frame rates, clear errors, and a one-page filming guide for a bike and a hand-cranked gearbox | Ready, with a [design](notes/14-real-clips.md) |
 | 15 | [15 Belts](15-belts.md) | No tone to count, and easy to mistake for gears | `benchmarks/belts.py`, its test, and the stages, for belts only | In the job file | Ready, with a [design](notes/15-to-17.md), after 11 |
 | 16 | [16 Planetary sets](16-planetary.md) | The strongest tone gives the wrong count for 72% of them (our calculation) | `benchmarks/planetary.py`, its test, and the stages, for these only | In the job file | Ready, with a [design](notes/15-to-17.md), after 15 |
 | 17 | [17 Linkages](17-linkages.md) | The kickoff wants a real one | `benchmarks/linkages.py`, its test, and the stages, for these only | In the job file | Ready, with a [design](notes/15-to-17.md), after 16 |
@@ -104,6 +109,6 @@ Scored on December 25, 2026 by an agent that wrote none of the code. The target 
 | Speed | none | 3 | No target is met, and the tracker reads each film three times. Jobs 03, 09 and 12 | `benchmarks/speed.py` |
 | Correctness | none | 4 | 171 of 200 where 190 are needed, and claims of 85 to 95% were right 15 times in 24. No real clip yet. Jobs 03 to 06 and 11 | `benchmarks/score.py --clips 200 --seed 6800` |
 | Security | none | 6 | The two holes above, closed since this score, and no memory limit on long clips. Jobs 03 and 04 | `python -m pytest tests/test_safety.py` |
-| Reliability | none | 5 | A run saves nothing until every clip is measured, so stopping it loses them all. Job 12 | Stop `innards run` during its second clip and start it again |
+| Reliability | none | 5 | A run saves nothing until every clip is measured, so stopping it loses them all. Job 12 | Stop `replicore run` during its second clip and start it again |
 | Code quality | none | 6 | No linter, no check on every push, and no tests for the viewer. The lead and job 09 | `git ls-files viewer .github` |
 | Usability | none | 6 | The README never said how to run your own clips or see the result, fixed since this score | Follow the README on a new computer |

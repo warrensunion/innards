@@ -20,19 +20,19 @@ import time
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
-import innards  # noqa: F401  first, because it notes when the program started
+import replicore  # noqa: F401  first, because it notes when the program started
 import numpy as np
 
-from innards import stages
-from innards.clip import Clip
-from innards.evidence import Evidence
-from innards.heavy import heavy_job
-from innards.mechanism import Mechanism
-from innards.inference import infer
-from innards.measure import observe
-from innards.simple.generate import one_mesh, two_mesh
-from innards.shot import Recording, Shot
-from innards.version import check_unedited, code_of
+from replicore import stages
+from replicore.clip import Clip
+from replicore.evidence import Evidence
+from replicore.heavy import heavy_job
+from replicore.mechanism import Mechanism
+from replicore.inference import infer
+from replicore.measure import observe
+from replicore.simple.generate import one_mesh, two_mesh
+from replicore.shot import Recording, Shot
+from replicore.version import check_unedited, code_of
 
 ROUND = [np.array(p) for p in ((1, 1), (2, 1), (3, 1), (4, 1), (5, 1), (3, 2), (5, 2), (4, 3), (5, 3))]
 BENCH = Path(__file__).resolve().parents[1] / "data" / "bench"
