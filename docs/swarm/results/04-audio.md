@@ -1,6 +1,6 @@
 # 04 Audio
 
-**Frozen at `fc71c3d`.** Every number is synthetic. The final test reads each held-out seed once, from a copy of that commit. Three of its six parts haven't run yet. An earlier freeze, `74d36c6`, was withdrawn before it had read any seed: a review found that the hidden wheel's background left out half of some harmonics, which made false wheels.
+**Frozen at `fc71c3d`.** Every number is synthetic. The final test reads each held-out seed once, from a copy of that commit. One of its six parts, `levels`, hasn't run yet. An earlier freeze, `74d36c6`, was withdrawn before it had read any seed: a review found that the hidden wheel's background left out half of some harmonics, which made false wheels.
 
 **In service** since December 26, 2026, without the hidden shaft's rhythm. On 100 whole tuning clips, from video to answer, it got 86 right where the simple stage got 82: four fixed, none broken (seeds 200 to 299). Of the answers given 95% or more, 70 of 72 were right, against 65 of 67.
 
@@ -23,7 +23,17 @@ A mesh is **right** when its true tone explains the sound better than any other 
 - The gain is from finding the delay. Told the delay, the simple stage does as well: 56 and 47.
 - **It made 2 clips worse.** At normal speed it fixed 27 and broke 2 that the simple stage had right (4131 and 4148), though it found the delay to within 0.2 ms in both. Nobody has looked into why. At fast speed it fixed 33 and broke none.
 - The delay was reported in 58 and 56 of 60 clips: median error 0.3 and 0.4 ms, worst 4.0 and 2.0. One of the 114 was over twice its stated error. The same with no shift.
-- **Not run yet:** `slow`, `spoiled` and `levels`. Their results go in here whatever they show. If they lead to a change, it gets tested on seeds from 4400 up.
+- **Slow cranking** (`slow`, 40 clips): the order spectra got 55 of 60 meshes right. Counting separate clicks, the job's second method, got only 58 of 80 visible wheels, with 1 wrong count and no answer for the rest. It does best below 15 clicks a second: 28 of 30, none wrong. The spectra got 18 of 19 there, so the clicks stay out of use.
+- **Warnings about the phone** (`spoiled`, 30 machines, each cranked steadily and slowly, so 60 clips a row):
+
+| What was done to the sound | Warned about it |
+|---|---|
+| 1% of samples clipped; 0.1% | 60; 33 |
+| Noise suppressed by up to 10 dB; 20 dB | 60; 60 |
+| Loudness cut by 3 dB at every bang; 6 dB; 12 dB | 34; 60; 59 |
+| Nothing; only bangs | 1 false warning; 2 false warnings |
+
+- **Not run yet:** `levels`. Its results go in here whatever they show. If they lead to a change, it gets tested on seeds from 4400 up.
 
 ## On tuning seeds
 
@@ -90,4 +100,4 @@ From the final test: 20 machines whose tooth counts tie (`hidden`, seeds 4220 to
 - Whoever reads `rhythms` adds up each wheel's log odds over all clips of the machine, then calls `together` in `audio/hidden.py` once with the wheels of a shaft, and only chooses between pairs that the tones allow.
 - `simple/listen.py`, `_floor`: `mode="reflect"` in place of `"nearest"`. A quiet patch at the top edge can make its neighbours look 40 dB loud.
 
-**Held-out seeds.** Read: `whole` 4100 to 4159, `fast` 4160 to 4219, `hidden` 4220 to 4239. Not run yet: `slow` 4300 to 4339, `spoiled` 4340 to 4369, `levels` 4370 to 4389. 4400 to 4999 stay unread.
+**Held-out seeds.** Read: `whole` 4100 to 4159, `fast` 4160 to 4219, `hidden` 4220 to 4239, `slow` 4300 to 4339, `spoiled` 4340 to 4369. Not run yet: `levels` 4370 to 4389. 4400 to 4999 stay unread.

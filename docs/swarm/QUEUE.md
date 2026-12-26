@@ -49,7 +49,7 @@ From 4:25pm on December 24 to 12:40am on December 26.
 - **Job 04's hidden-wheel odds stay out of `Evidence`.** On unseen machines they broke 197 ties rightly and 10 wrongly out of 600, once at 60,000 to 1 (synthetic). Before anyone uses them: find out why, starting with that machine (seed 4235, now spent), and test on seeds from 4400 up. How `weigh` would use them is in [job 06's third round](06-probabilities.md): silence counts once per machine, not once per wheel or per clip.
 - **Job 04 made 2 of 60 clips worse** (4131 and 4148, synthetic), though it found the delay in both. Find out why on tuning clips.
 - **Before job 03's tracker goes into service:** move the clicks of the simple clips by a few pixels, as job 01 does, and score again. They're exact today, so the distance between the wheels gives the teeth away (synthetic). Nothing reads that distance yet, but job 03 will.
-- **When job 05 reports:** decide whether to look for wheels of 5 to 7 and 81 to 120 teeth. Today it's often sure and wrong about both ([numbers](../STATUS.md)). The small ones should cost little.
+- **Wheels of 5 to 7 teeth go in with job 05, and 81 to 120 stay off.** The large ones cost 3 of 56 ordinary machines the top spot and take 1.8 times as long (synthetic). `Space(most=120)` switches them on. Decide again once clips of real gearboxes show how common they are.
 - **Job 06, third round:** "none of these" has to win on machines the search can't list. `benchmarks/attacks.py unknown` measures that.
 - **After jobs 04 and 05 merge:** add a linter and a check that runs on every push. Not before, because it touches their files.
 - **Job 02's traps** (`benchmarks/acoustics.py traps`) haven't been run with the new listening stage. They also belong in job 06's third round and job 11's harder levels. The ordinary sound is too close to the simple one to show a difference.
@@ -68,9 +68,9 @@ From 4:25pm on December 24 to 12:40am on December 26.
 |---|---|---|
 | 05 Search, started 5:50pm on December 25 | session "RepliCore 05: Search", branch `claude/job-05-search-8022a9` | `src/replicore/search/`, `tests/test_search.py`, `benchmarks/search.py` |
 
-**04:** merged on December 26. Three parts of its final test (`slow`, `spoiled`, `levels`) wait for the shared lock, run by the lead from the frozen copy. Their results go on its page whatever they show.
+**04:** merged on December 26. The last part of its final test, `levels`, waits for the shared lock, run by the lead from the frozen copy. Its results go on the page whatever they show.
 
-**05:** it lists every layout and has a draft results page. It's waiting for the shared lock to finish its measurements. Next: it reports, a reviewer who worked on the same search reads it, it freezes, and it reads its held-out seeds once. None has been read yet. The helper's branch `job/05-search` won't be merged.
+**05:** it lists every layout and has a draft results page. On filmed clips it did worse than the simple search, 24 of 30 against 29 (synthetic), because it listed worms nobody makes. That's fixed, and it's measuring everything again. Next: it reports, a reviewer who worked on the same search reads it, it freezes, and it reads its held-out seeds once. None has been read yet. The helper's branch `job/05-search` won't be merged.
 
 ## Next, in order
 
@@ -78,7 +78,7 @@ From 4:25pm on December 24 to 12:40am on December 26.
 |---|---|---|---|---|---|
 | 1 | ~~[01 Generator](01-generator.md)~~ | Every score rests on these clips | `src/replicore/generator/`, its test and benchmark | In the job file | **Done**, [results](results/01-generator.md) |
 | 2 | [06 Probabilities](06-probabilities.md) | Trust. Clip 2011 got 91% odds on a wrong answer | `src/replicore/belief/`, its test and benchmark | In the job file | Two rounds done, **not merged**, [results](results/06-probabilities.md). Third round after 02 and 03 |
-| 3 | ~~[04 Audio](04-audio.md)~~ | Late sound spoiled the tones | `src/replicore/audio/`, its test and benchmark | In the job file | **Merged**, [results](results/04-audio.md). Three parts of its final test still to run |
+| 3 | ~~[04 Audio](04-audio.md)~~ | Late sound spoiled the tones | `src/replicore/audio/`, its test and benchmark | In the job file | **Merged**, [results](results/04-audio.md). One part of its final test still to run |
 | 4 | ~~[02 Sound](02-sound.md)~~ | Kind synthetic sound would make every score meaningless | `src/replicore/acoustics/`, its test and benchmark | In the job file | **Done**, [results](results/02-sound.md) |
 | 5 | [03 Video](03-video.md) | Real clips are tilted and shaky. Also most of the running time | `src/replicore/video/`, its test and benchmark | In the job file | Ready, with a [design](notes/03-video.md) |
 | 6 | [05 Search](05-search.md) | Finds only four layouts today | `src/replicore/search/`, its test and benchmark | In the job file | **Running**, with a [design](notes/05-search.md). Its play allowance goes in before 03's tracker |
