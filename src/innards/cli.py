@@ -14,7 +14,7 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from .clip import Clip
+from .clip import Clip, check_name
 from .mechanism import Mechanism, Mesh
 from .media import ClipError
 from .pipeline import run
@@ -284,6 +284,7 @@ def build_page() -> None:
 
 
 def serve(out: Path, port: int = 8765, show: bool = True) -> None:
+    check_name(out)
     if not (out / "twin.json").exists():
         sys.exit(f"{out} has no twin.json. Run `innards run` first.")
     build_page()

@@ -717,13 +717,18 @@ def test_the_command_after_a_run_can_be_pasted_into_powershell(tmp_path, monkeyp
     assert (program.parent / "got.txt").read_text(encoding="utf-8").splitlines() == ["view", str(program.parent / name)]
 
 
-def test_a_folder_name_with_codes_that_control_a_terminal_is_refused(tmp_path):
-    """Windows allows a few of them in a name, and other systems allow all of them."""
+@pytest.mark.parametrize("command", [["run", "steady", "--out", "out"], ["run", ".", "--out", "../out"], ["view", "."], ["view", "run"]])
+def test_a_folder_name_with_codes_that_control_a_terminal_is_refused(tmp_path, monkeypatch, capsys, command):
+    """Windows allows a few of them in a name, and other systems allow all of them. The name may be higher up."""
     folder = tmp_path / "bike\x9b2J"
-    folder.mkdir()
-    with pytest.raises(ClipError, match="Rename") as error:
-        clip(folder)
-    assert str(error.value).isprintable()
+    for place in (folder, folder / "steady"):
+        (film(place / "clip.mp4", frames=1).parent / "clip.json").write_text(json.dumps(INFO))
+    monkeypatch.setattr(cli, "run", lambda clips, out: None)
+    monkeypatch.setattr(cli, "report", lambda posterior: None)
+    monkeypatch.chdir(folder)
+    with pytest.raises(SystemExit, match=r"Rename.*bike\\x9b2J") as error:
+        cli.main(command)
+    assert (str(error.value) + capsys.readouterr().out).isprintable()
 
 
 @pytest.mark.parametrize("field, value", [("action", "\x1b]52;c;aGk=\x07"), ("object", "box\x1b[2J"), ("notes", "\x9b2J")])
