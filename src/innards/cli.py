@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -13,7 +14,7 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from .clip import Clip
+from .clip import Clip, check_name
 from .mechanism import Mechanism, Mesh
 from .media import ClipError
 from .pipeline import run
@@ -40,10 +41,29 @@ def main(argv: list[str] | None = None) -> None:
     view.add_argument("--no-open", action="store_true", help="only serve; don't open a browser")
     args = parser.parse_args(argv)
     sys.stdout.reconfigure(errors="backslashreplace")  # a folder's name can hold letters the terminal can't show
+    _skip_the_current_folder()
     try:
         _run(args)
     except ClipError as e:
         sys.exit(str(e))
+
+
+def _skip_the_current_folder() -> None:
+    """Never start a program that lies in the current folder, which may be a stranger's folder of clips. Windows looks for
+    npm and browsers there first, and an empty or relative entry in PATH can lead there too."""
+    os.environ["NoDefaultCurrentDirectoryInExePath"] = "1"
+    os.environ["PATH"] = os.pathsep.join(f for f in os.environ.get("PATH", "").split(os.pathsep) if os.path.isabs(f))
+
+
+def _command(program: str, action: str, folder: Path) -> str:
+    """What to paste to run this from any folder, in PowerShell on Windows and in the usual shell elsewhere."""
+    words = [str(Path(program).resolve()), action, str(folder.resolve())]
+    if os.name != "nt":
+        return shlex.join(words)
+    # PowerShell takes curly quotes for straight ones, so all of them are doubled.
+    odd = [not re.fullmatch(r"[\w.:\\-]+", w, re.ASCII) for w in words]
+    words = ["'" + re.sub("(['\u2018\u2019\u201a\u201b])", r"\1\1", w) + "'" if o else w for w, o in zip(words, odd)]
+    return ("& " if odd[0] else "") + " ".join(words)
 
 
 def _whole(low: int, high: int):
@@ -71,7 +91,9 @@ def _run(args) -> None:
     if args.command == "demo":
         _demo(args)
     elif args.command == "run":
+        check_name(args.out)
         report(run([Clip.open(c) for c in args.clips], args.out))
+        print(f"To turn it yourself: {_command(sys.argv[0], 'view', args.out)}")
     else:
         serve(args.out or _newest_run(), args.port, not args.no_open)
 
@@ -86,7 +108,7 @@ def _demo(args) -> None:
     crank_hz = min(1.5, 7 / abs(truth.speeds()["output"]))
     print("Filming a synthetic clip with sound")
     clip = make_clip(truth, ROOT / "data" / name / "clip", shot=Shot(crank_hz=crank_hz), seed=args.seed, name=name)
-    print("Working out what is inside, from clip.mp4 alone")
+    print("Working out what is inside, from the film, its sound, and where the crank and the output are")
     out = ROOT / "data" / name / "run"
     posterior = run([clip], out)
     report(posterior)
@@ -253,6 +275,8 @@ def build_page() -> None:
             return
         except subprocess.CalledProcessError:
             problem = "The viewer couldn't be built. The reason is above."
+        except OSError as e:
+            problem = f"The viewer couldn't be built, because npm won't start: {e}"
     else:
         problem = "Building the viewer needs Node.js. Install it, and try again."
     if not built.exists():
@@ -261,6 +285,7 @@ def build_page() -> None:
 
 
 def serve(out: Path, port: int = 8765, show: bool = True) -> None:
+    check_name(out)
     if not (out / "twin.json").exists():
         sys.exit(f"{out} has no twin.json. Run `innards run` first.")
     build_page()

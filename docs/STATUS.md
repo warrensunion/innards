@@ -45,7 +45,7 @@ This draws 20 of the new synthetic machines, from easy to nasty: planetary sets,
 
 ## How good it is
 
-All of this is synthetic: clean clips, filmed straight on, with one or two hidden meshes, 8 to 80 teeth, and half the trains built from round ratios such as 3:1. The sound and the listening code share the same idea of how gears sound, so expect real clips to do worse.
+All of this is synthetic: clean clips, filmed straight on, with one or two hidden meshes, 8 to 80 teeth, and half the trains built from round ratios such as 3:1. The sound and the listening code share the same idea of how gears sound, so expect real clips to do worse. The program is also told exactly where the crank and the output wheel are and how big they are, where a person would click on them.
 
 "In the top group" means the true gear train is among the ones the program ranks first and says it can't tell apart. "Exact" means its single best guess has every tooth count right. When several trains tie, that guess is luck.
 
@@ -65,7 +65,17 @@ The same version on 200 more synthetic clips (seeds 6800 to 6999), a much firmer
 | Two meshes | 108 | 81 |
 | **All** | **200** | **171** |
 
-It's right about its surest answers and too sure of the next ones. Claims of 95% and up were right 131 times in 134, and claims of 85 to 95% only 15 times in 24.
+On machines of the kinds it knows, it's right about its surest answers and too sure of the next ones. Claims of 95% and up were right 131 times in 134, and claims of 85 to 95% only 15 times in 24. The script that counted them is on job 06's branch, not here yet.
+
+**On machines it doesn't know, it's often sure and wrong.** It only looks for one or two pairs of gears with 8 to 80 teeth. For the machines below, the right answer is "none of these". The test is kinder than a real clip: made-up tracks without play, and plain sound in a quiet room (`benchmarks/attacks.py unknown`, seeds 320 to 347).
+
+| 28 machines of each kind (synthetic) | Wrong and at least 90% sure | At least 90% "none of these" |
+|---|---|---|
+| One pair, with a wheel of 5 to 7 teeth | 14 | 0 |
+| One pair, with a wheel of 81 to 120 teeth | 10 | 4 |
+| Three pairs | 9 | 7 |
+
+As a check on the test, it got 14 of 14 right on machines it knows (seeds 320 to 333). With a small wheel, the usual mistake is to double both counts, such as 14:34 for 7:17. [Job 05](swarm/05-search.md) adds three pairs. Whether it also adds more teeth depends on what that costs.
 
 [Job 06](swarm/results/06-probabilities.md) tried to fix the odds. Its version won on made-up measurements and lost on whole clips, 77 right against 85 on the same 100, so it isn't in use. It gets another round once jobs 02 and 03 have made the clips realistic.
 
@@ -94,7 +104,7 @@ Shaft angles from video are within 0.1 to 0.3° on clean synthetic clips.
 
 ## Next
 
-1. **The swarm.** Ten jobs in [swarm](swarm/README.md) build the real version of each stage. [QUEUE.md](swarm/QUEUE.md) shows what's running, what's next, and the targets.
+1. **The swarm.** Seventeen jobs in [swarm](swarm/README.md): nine build the real version of each stage, and the rest attack it, score it, speed it up and widen it. [QUEUE.md](swarm/QUEUE.md) shows what's running, what's next, and the targets.
 2. **A phone sound test,** about 10 minutes: play known steady tones to the phone and see what the camera app does to them. We need to know which phone it is.
 3. **One recording of a real hand-cranked gearbox,** to learn whether a phone can hear a hidden shaft at all. If it can't, most two-stage machines stay ties. [RESEARCH.md](RESEARCH.md) explains why.
 

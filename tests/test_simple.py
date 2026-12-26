@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 
 from innards import stages
+from innards.clip import Sound
 from innards.evidence import AngleTrack, Evidence, OrderSpectrum
 from innards.mechanism import Mechanism, Mesh, Shaft
 from innards.media import ClipError
@@ -109,6 +110,24 @@ def test_silence_leaves_the_tooth_count_open():
     quiet = OrderSpectrum("output", e.spectra[0].orders, np.random.default_rng(1).normal(0, 2, len(e.spectra[0].orders)), 0.02)
     p = infer([Evidence("quiet", "crank_steady", e.tracks, (quiet,))])
     assert p.best.probability < 0.5
+
+
+@pytest.mark.parametrize("sound", ["silent", "almost silent", "over before the turning starts"])
+def test_a_clip_without_sound_is_not_evidence_against_the_true_gears(sound):
+    """Silence used to count as every gear's tones being absent: beside a good clip, it took the true pair below 1%."""
+    good = steady(one_mesh(45, 15))
+    first, last = good.tracks[0].t[[0, -1]]
+    samples = np.zeros(int((last - first) * 8000), np.float32)
+    if sound == "almost silent":
+        samples += np.random.default_rng(0).choice([0, 1 / 32768], len(samples)).astype(np.float32)
+    start = first if "silent" in sound else first - 2 * (last - first)
+    if start < first:
+        samples += np.random.default_rng(0).normal(0, 0.1, len(samples)).astype(np.float32)
+    quiet = listen(SimpleNamespace(sound=lambda: Sound(samples, 8000, start)), replace(good, clip="quiet", spectra=()))
+    assert quiet.spectra == () and "sound" in quiet.warnings[-1]
+    alone, both = infer([good]), infer([good, quiet])
+    assert both.best.mechanism == alone.best.mechanism
+    assert both.best.probability == pytest.approx(alone.best.probability, abs=0.02)
 
 
 def test_simulated_gears_keep_their_ratio():
