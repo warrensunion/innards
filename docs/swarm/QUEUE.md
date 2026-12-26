@@ -36,7 +36,7 @@ From 4:25pm on December 24 to 12:40am on December 26.
 ## For the lead
 
 - **Finish the new name, first of all.** Warren wants it everywhere, folders included. In this order:
-  1. Wait for the part of job 04's held-out run that is reading clips. Parts that haven't started can run after the rename.
+  1. Job 04's final test is over, so nothing of the lead's runs in the folder any more.
   2. Job 05's session can't leave its worktree, so it has to be archived, and Warren has been asked. Until there's a yes, it carries on where it is. Then: ask it to commit and stop, copy its `data/` to `data/job-05-kept` again, and archive the session, which also deletes that worktree. After the rename, a new session carries on from "Where this stopped" on its results page.
   3. The lead moves its session to `C:\Users\warre\Projects`, and checks that no program runs from the project folder.
   4. Rename the folder to `C:\Users\warre\Projects\RepliCore`. Then run `git worktree repair` with every worktree's new path, and reinstall into `.venv` (`pip install --no-deps -e .`, and `pip` and `pytest` again, because their launchers hold the old path).
@@ -69,8 +69,6 @@ From 4:25pm on December 24 to 12:40am on December 26.
 |---|---|---|
 | 05 Search, started 5:50pm on December 25 | session "RepliCore 05: Search", branch `claude/job-05-search-8022a9` | `src/replicore/search/`, `tests/test_search.py`, `benchmarks/search.py` |
 
-**04:** merged on December 26. The last part of its final test, `levels`, waits for the shared lock, run by the lead from the frozen copy. Its results go on the page whatever they show.
-
 **05:** it lists every layout and has a draft results page. On filmed clips it did worse than the simple search, 24 of 30 against 29 (synthetic), because it listed worms nobody makes. That's fixed, and it's measuring everything again. Next: it reports, a reviewer who worked on the same search reads it, it freezes, and it reads its held-out seeds once. None has been read yet. The helper's branch `job/05-search` won't be merged.
 
 ## Next, in order
@@ -79,7 +77,7 @@ From 4:25pm on December 24 to 12:40am on December 26.
 |---|---|---|---|---|---|
 | 1 | ~~[01 Generator](01-generator.md)~~ | Every score rests on these clips | `src/replicore/generator/`, its test and benchmark | In the job file | **Done**, [results](results/01-generator.md) |
 | 2 | [06 Probabilities](06-probabilities.md) | Trust. Clip 2011 got 91% odds on a wrong answer | `src/replicore/belief/`, its test and benchmark | In the job file | Two rounds done, **not merged**, [results](results/06-probabilities.md). Third round after 02 and 03 |
-| 3 | ~~[04 Audio](04-audio.md)~~ | Late sound spoiled the tones | `src/replicore/audio/`, its test and benchmark | In the job file | **Merged**, [results](results/04-audio.md). One part of its final test still to run |
+| 3 | ~~[04 Audio](04-audio.md)~~ | Late sound spoiled the tones | `src/replicore/audio/`, its test and benchmark | In the job file | **Merged**, [results](results/04-audio.md) |
 | 4 | ~~[02 Sound](02-sound.md)~~ | Kind synthetic sound would make every score meaningless | `src/replicore/acoustics/`, its test and benchmark | In the job file | **Done**, [results](results/02-sound.md) |
 | 5 | [03 Video](03-video.md) | Real clips are tilted and shaky. Also most of the running time | `src/replicore/video/`, its test and benchmark | In the job file | Ready, with a [design](notes/03-video.md) |
 | 6 | [05 Search](05-search.md) | Finds only four layouts today | `src/replicore/search/`, its test and benchmark | In the job file | **Running**, with a [design](notes/05-search.md). Its play allowance goes in before 03's tracker |

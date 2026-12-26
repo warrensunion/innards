@@ -1,6 +1,6 @@
 # 04 Audio
 
-**Frozen at `fc71c3d`.** Every number is synthetic. The final test reads each held-out seed once, from a copy of that commit. One of its six parts, `levels`, hasn't run yet. An earlier freeze, `74d36c6`, was withdrawn before it had read any seed: a review found that the hidden wheel's background left out half of some harmonics, which made false wheels.
+**Frozen at `fc71c3d`.** Every number is synthetic. The final test read each held-out seed once, from a copy of that commit. An earlier freeze, `74d36c6`, was withdrawn before it had read any seed: a review found that the hidden wheel's background left out half of some harmonics, which made false wheels.
 
 **In service** since December 26, 2026, without the hidden shaft's rhythm. On 100 whole tuning clips, from video to answer, it got 86 right where the simple stage got 82: four fixed, none broken (seeds 200 to 299). Of the answers given 95% or more, 70 of 72 were right, against 65 of 67.
 
@@ -33,7 +33,8 @@ A mesh is **right** when its true tone explains the sound better than any other 
 | Loudness cut by 3 dB at every bang; 6 dB; 12 dB | 34; 60; 59 |
 | Nothing; only bangs | 1 false warning; 2 false warnings |
 
-- **Not run yet:** `levels`. Its results go in here whatever they show. If they lead to a change, it gets tested on seeds from 4400 up.
+- **A level means the same in quiet and noisy clips** (`levels`, 20 machines at three noise levels). Where no gear makes a tone, it sits at 1.8, 1.9 and 2.0 dB with noise at -25, -10 and 0 dB. It passes 12 dB, where a line starts to count, at 0.09%, 0.04% and 0.00% of those places. The simple stage: 1.3 to 1.5 dB, and 0.18% at most.
+- A change made because of these results gets tested on seeds from 4400 up, not on these.
 
 ## With job 02's sound
 
@@ -118,4 +119,4 @@ From the final test: 20 machines whose tooth counts tie (`hidden`, seeds 4220 to
 - Whoever reads `rhythms` adds up each wheel's log odds over all clips of the machine, then calls `together` in `audio/hidden.py` once with the wheels of a shaft, and only chooses between pairs that the tones allow.
 - `simple/listen.py`, `_floor`: `mode="reflect"` in place of `"nearest"`. A quiet patch at the top edge can make its neighbours look 40 dB loud.
 
-**Held-out seeds.** Read: `whole` 4100 to 4159, `fast` 4160 to 4219, `hidden` 4220 to 4239, `slow` 4300 to 4339, `spoiled` 4340 to 4369. Not run yet: `levels` 4370 to 4389. 4400 to 4999 stay unread.
+**Held-out seeds.** Read: `whole` 4100 to 4159, `fast` 4160 to 4219, `hidden` 4220 to 4239, `slow` 4300 to 4339, `spoiled` 4340 to 4369, `levels` 4370 to 4389. 4400 to 4999 stay unread.
