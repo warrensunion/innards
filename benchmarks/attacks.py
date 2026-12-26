@@ -1,10 +1,10 @@
 """Attacks on the whole program. Job 10 adds the rest.
 
-    PYTHONPATH=src python benchmarks/attacks.py unknown --kind three --seed 320 --count 14
+    PYTHONPATH=src python benchmarks/attacks.py unknown --kind three --seed 320 --count 28
 
 `unknown` asks how sure the answer is for machines the search can't list, where the only right answer is "none of these".
-The tracks are made up, and the sound is job 02's plain one in a quiet room, heard by the real listener. Everything here is
-synthetic.
+It's kinder than a real clip: the tracks are made up, without play or drift, and the sound is job 02's plain one in a quiet
+room, heard by the real listener. Everything here is synthetic.
 """
 
 from __future__ import annotations
@@ -32,12 +32,13 @@ SURE = 0.9
 
 
 def machine(kind: str, rng: np.random.Generator) -> Mechanism:
-    """known: what benchmarks/score.py draws. teeth: a pair with one wheel outside 8 to 80 teeth. three: three pairs."""
+    """known: what benchmarks/score.py draws. small and large: a pair with one wheel of 5 to 7, or of 81 to
+    120 teeth, where the search stops at 8 and 80. three: three pairs."""
     while True:
         if kind == "known":
             return random_mechanism(rng)
-        if kind == "teeth":
-            outside, other = int(rng.choice([5, 6, 7, *range(81, 121)])), int(rng.integers(8, 81))
+        if kind in ("small", "large"):
+            outside, other = int(rng.integers(5, 8) if kind == "small" else rng.integers(81, 121)), int(rng.integers(8, 81))
             m = simple.one_mesh(*((outside, other) if rng.random() < 0.5 else (other, outside)))
         else:
             n = [int(x) for x in rng.integers(10, 61, 6)]
@@ -81,9 +82,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
     unknown = commands.add_parser("unknown")
-    unknown.add_argument("--kind", choices=("known", "teeth", "three"), required=True)
+    unknown.add_argument("--kind", choices=("known", "small", "large", "three"), required=True)
     unknown.add_argument("--seed", type=int, default=320)
-    unknown.add_argument("--count", type=int, default=14)
+    unknown.add_argument("--count", type=int, default=28)
     args = parser.parse_args()
     if args.seed + args.count > 90_000:
         parser.error("Seeds from 90000 up are kept for the final score.")

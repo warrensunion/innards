@@ -22,7 +22,7 @@ Started at 4:25pm on December 24.
 - **The research check:** 41 of 45 claims from sources held, and nothing breaks the design. The wrong numbers are corrected in [RESEARCH.md](../RESEARCH.md).
 
 - **The first scorecard,** by an agent that wrote none of the code, is [below](#scorecard). It found a real security hole, now closed: `innards view` could run a program called `npm` that someone had put in a folder of clips. Text in `clip.json` could also send commands to your terminal. Both have tests that failed first.
-- **A clip without sound no longer counts against the true gears.** Beside a good clip, it took the right answer from 100% to under 1% (synthetic, two separate tries).
+- **A clip without sound no longer counts against the true gears.** Beside a good clip, it took the right answer from 100% to under 1% (synthetic).
 - **The speed check can't pass by accident any more.** It said nothing was wrong when it had compared nothing. Job 12 (speed) has its [design](notes/12-speed.md).
 
 **Scores before and after:** no change, because the pipeline still uses the simple version of every stage. It now has a firmer baseline: the true gear train was on top in 171 of 200 whole clips (synthetic), or 169 before the likeliest group became the answer. It got 90 of 92 single pairs right, and 81 of 108 two-stage trains, so those are the gap to 95%. In 14 of the 27 it missed, the second pair could be heard clearly and it still answered with a single pair.
@@ -48,7 +48,7 @@ Started at 4:25pm on December 24.
 - **After job 03 merges:** switch `stages.py` to job 01's generator, not before. The simple tracker loses parts when a hand passes in front of them.
 - **After job 04 merges:** add `rhythms` to `Evidence`, for its odds on the hidden wheel. `weigh` has to use them, or no clip can ever break a tie. Do that only if its unseen clips show those odds can be trusted. How to do it is in [job 06's third round](06-probabilities.md): silence counts once per machine, not once per wheel or per clip.
 - **Before job 03's tracker goes into service:** move the clicks of the simple clips by a few pixels, as job 01 does, and score again. They're exact today, so the distance between the wheels gives the teeth away (synthetic). Nothing reads that distance yet, but job 03 will.
-- **When job 05 reports:** decide whether to look for wheels of 5 to 7 and 81 to 120 teeth. Today it's often sure and wrong about those ([numbers](../STATUS.md)).
+- **When job 05 reports:** decide whether to look for wheels of 5 to 7 and 81 to 120 teeth. Today it's often sure and wrong about both ([numbers](../STATUS.md)). The small ones should cost little.
 - **Job 06, third round:** "none of these" has to win on machines the search can't list. `benchmarks/attacks.py unknown` measures that.
 - **After jobs 04 and 05 merge:** add a linter and a check that runs on every push. Not before, because it touches their files.
 - **Job 02's traps** (`benchmarks/acoustics.py traps`) belong in job 04's review, job 06's third round and job 11's harder levels. The ordinary sound is too close to the simple one to show a difference.
