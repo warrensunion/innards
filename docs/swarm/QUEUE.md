@@ -31,7 +31,7 @@ Started at 4:25pm on December 24.
 
 **When a job may start:** with 4 GB of memory free, and at most two at once. Warren said on December 25 that the CPU may be busy.
 
-**Some jobs run as helpers inside the lead session,** each in its own worktree, because the app only lets me start sessions on a turn Warren begins. Job 05 is a session of its own.
+**Jobs run as helpers inside the lead session,** each in its own worktree, because the app only lets me start sessions on a turn Warren begins, and asks Warren to trust the folder of each new one first.
 
 ## Waiting on Warren
 
@@ -60,7 +60,7 @@ Started at 4:25pm on December 24.
 | Job | Where | Files it owns |
 |---|---|---|
 | 04 Audio, started 2:45am | branch `job/04-audio` | `src/innards/audio/`, `tests/test_audio.py`, `benchmarks/audio.py` |
-| 05 Search, started 5:50pm | session "Innards 05: Search", in its own worktree | `src/innards/search/`, `tests/test_search.py`, `benchmarks/search.py` |
+| 05 Search, started 5:50pm | branch `job/05-search` | `src/innards/search/`, `tests/test_search.py`, `benchmarks/search.py` |
 
 **04:** two reviews each found faults that would have spoiled a freeze. The fixes are in, and it's finishing its last check. Next: the same reviewer reads the change since `882b44f`, it freezes, and it reads its held-out seeds once. None has been read yet.
 
