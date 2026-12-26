@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -40,10 +41,29 @@ def main(argv: list[str] | None = None) -> None:
     view.add_argument("--no-open", action="store_true", help="only serve; don't open a browser")
     args = parser.parse_args(argv)
     sys.stdout.reconfigure(errors="backslashreplace")  # a folder's name can hold letters the terminal can't show
+    _skip_the_current_folder()
     try:
         _run(args)
     except ClipError as e:
         sys.exit(str(e))
+
+
+def _skip_the_current_folder() -> None:
+    """Never start a program that lies in the current folder, which may be a stranger's folder of clips. Windows looks for
+    npm and browsers there first, and an empty or relative entry in PATH can lead there too."""
+    os.environ["NoDefaultCurrentDirectoryInExePath"] = "1"
+    os.environ["PATH"] = os.pathsep.join(f for f in os.environ.get("PATH", "").split(os.pathsep) if os.path.isabs(f))
+
+
+def _command(program: str, action: str, folder: Path) -> str:
+    """What to paste to run this from any folder, in PowerShell on Windows and in the usual shell elsewhere."""
+    words = [str(Path(program).resolve()), action, str(folder.resolve())]
+    if os.name != "nt":
+        return shlex.join(words)
+    # PowerShell takes curly quotes for straight ones, so all of them are doubled.
+    odd = [not re.fullmatch(r"[\w.:\\-]+", w, re.ASCII) for w in words]
+    words = ["'" + re.sub("(['\u2018\u2019\u201a\u201b])", r"\1\1", w) + "'" if o else w for w, o in zip(words, odd)]
+    return ("& " if odd[0] else "") + " ".join(words)
 
 
 def _whole(low: int, high: int):
@@ -72,7 +92,7 @@ def _run(args) -> None:
         _demo(args)
     elif args.command == "run":
         report(run([Clip.open(c) for c in args.clips], args.out))
-        print(f'To turn it yourself: innards view "{args.out}"')
+        print(f"To turn it yourself: {_command(sys.argv[0], 'view', args.out)}")
     else:
         serve(args.out or _newest_run(), args.port, not args.no_open)
 
@@ -244,8 +264,6 @@ def build_page() -> None:
     sources = [f for f in (*VIEWER.glob("*"), *VIEWER.glob("src/**/*"), *VIEWER.glob("public/**/*")) if f.is_file()]
     if built.exists() and built.stat().st_mtime >= max(f.stat().st_mtime for f in sources):
         return
-    # Windows would look in the current folder first, and run an npm that a stranger put beside their clips.
-    os.environ["NoDefaultCurrentDirectoryInExePath"] = "1"
     npm = shutil.which("npm")
     if npm:
         print("Building the viewer (only the first time and after an update)")
@@ -256,6 +274,8 @@ def build_page() -> None:
             return
         except subprocess.CalledProcessError:
             problem = "The viewer couldn't be built. The reason is above."
+        except OSError as e:
+            problem = f"The viewer couldn't be built, because npm won't start: {e}"
     else:
         problem = "Building the viewer needs Node.js. Install it, and try again."
     if not built.exists():

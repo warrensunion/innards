@@ -8,7 +8,7 @@ Video shows how the visible parts move. Sound carries a tone at each gear's toot
 
 ## Try it
 
-You need Python 3.12 or later, and Node.js 20.19 or later (on version 22, 22.12 or later). On Windows:
+You need Python 3.12 or later, and Node.js 22.12 or later (20.19 or later also works, but not 21). On Windows:
 
 ```powershell
 python -m venv .venv

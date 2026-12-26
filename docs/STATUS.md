@@ -94,7 +94,7 @@ Shaft angles from video are within 0.1 to 0.3° on clean synthetic clips.
 
 ## Next
 
-1. **The swarm.** Seventeen jobs in [swarm](swarm/README.md) build the real version of each stage. [QUEUE.md](swarm/QUEUE.md) shows what's running, what's next, and the targets.
+1. **The swarm.** Seventeen jobs in [swarm](swarm/README.md): nine build the real version of each stage, and the rest attack it, score it, speed it up and widen it. [QUEUE.md](swarm/QUEUE.md) shows what's running, what's next, and the targets.
 2. **A phone sound test,** about 10 minutes: play known steady tones to the phone and see what the camera app does to them. We need to know which phone it is.
 3. **One recording of a real hand-cranked gearbox,** to learn whether a phone can hear a hidden shaft at all. If it can't, most two-stage machines stay ties. [RESEARCH.md](RESEARCH.md) explains why.
 

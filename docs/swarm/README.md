@@ -19,6 +19,6 @@ Read docs/swarm/RULES.md, then do docs/swarm/01-generator.md from start to finis
 | 3 | [07 Next clip](07-next-clip.md) | Which clip to film next |
 | 4 | [10 Red team](10-red-team.md) | Tries to break all of the above |
 
-The order is only a priority, apart from 10, which runs last. Before starting a job, check that at least 4 GB is free under the Windows commit limit and that the CPU isn't pinned. Start the next one as others finish.
+Jobs 11 to 17 are in [QUEUE.md](QUEUE.md). The order is only a priority, apart from 10, which comes after 1 to 9. Before starting a job, check that at least 4 GB is free under the Windows commit limit. Start the next one as others finish.
 
 When a job finishes, an agent that didn't write it reviews the branch and runs its tests. Then the lead merges it with a merge commit, switches `stages.py` over if the numbers beat the simple version, and updates `docs/STATUS.md`.

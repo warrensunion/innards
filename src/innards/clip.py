@@ -72,6 +72,8 @@ class Clip:
     @staticmethod
     def open(folder: str | Path) -> Clip:
         folder = Path(folder)
+        if _controls(str(folder)):
+            raise ClipError(f"Rename the folder {ascii(folder.name)}. Its name holds codes that a terminal would obey.")
         return Clip(folder, read_info(folder / "clip.json"))
 
     def save_info(self) -> None:
@@ -187,10 +189,15 @@ def _check(where: str, raw: dict, checks: dict) -> None:
 
 
 def _text(value, longest: int) -> bool:
-    """Without halves of characters, or codes that a terminal would obey."""
     if not isinstance(value, str) or len(value) > longest:
         return False
-    return not any(unicodedata.category(c) in ("Cc", "Cs") and c not in "\t\r\n" for c in value)
+    halves = any(unicodedata.category(c) == "Cs" for c in value)  # of a character
+    return not halves and not _controls(value)
+
+
+def _controls(text: str) -> bool:
+    """Whether a terminal would obey something in it: some codes wipe the screen or fill the clipboard."""
+    return any(unicodedata.category(c) == "Cc" and c not in "\t\r\n" for c in text)
 
 
 def _number(value, low: float, high: float) -> bool:
