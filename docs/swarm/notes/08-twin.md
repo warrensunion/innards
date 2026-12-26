@@ -13,7 +13,7 @@ Written before the job by a helper that only read. Treat it as a starting point:
 - **Friction:** don't lump it at the crank, as the brief says to. Section 3 shows why.
 - **The inertia split is a guess.** List it in `assumed`, and report how the output's error changes when the guess is wrong.
 - **Give the lead the lines for** `Posterior.fitted`, `Solid` in the generator's layout, and pinning MuJoCo to 4.2.
-- **Botyard:** write down that a twin must keep its own integrator. Don't edit botyard.
+- **RoboRig:** write down that a twin must keep its own integrator. Don't edit RoboRig.
 
 "Synthetic" numbers come from short checks on tiny models. Lines are `main` at `4cae7ab`.
 
@@ -115,4 +115,4 @@ A fair score:
 - **`pyproject.toml:7`:** pin `mujoco==4.2.*`.
 - **`cli.py:119`** serves one model. Put alternatives' XML inside `twin.json`.
 - **Job 09:** `main.ts:63` crashes on a grounded gear, `:55` pins rods to the world, `:111` rotates slides, `gears.ts:6` expects two gears, `twin.ts:71` runs 2% fast at 60 fps.
-- **Botyard** uses `implicitfast`, where 8 of 20 clutch twins blew up (synthetic). It must keep `discrete`.
+- **RoboRig** uses `implicitfast`, where 8 of 20 clutch twins blew up (synthetic). It must keep `discrete`.

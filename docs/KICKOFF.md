@@ -39,7 +39,7 @@ For a gear on a hidden shaft, the tooth count and the shaft speed are both unkno
 - The simulation runs in MuJoCo. Model gears and closed loops as constraints first. Go to tooth-level contact only if it improves predictions.
 - Synthetic data comes first: a generator that builds random mechanisms, simulates them, and renders phone-like video and sound with the true answer attached.
 - Python for vision and audio, Rust for the mechanism search if Python is too slow, TypeScript and three.js for the viewer.
-- The finished twin exports as MJCF plus a small JSON file with the inferred gears, probabilities and units. My other project, `../botyard`, should be able to import it.
+- The finished twin exports as MJCF plus a small JSON file with the inferred gears, probabilities and units. My other project, `../roborig`, should be able to import it.
 
 Everything else is your call.
 
