@@ -1,12 +1,14 @@
 # 04 Audio
 
-**Frozen at `fc71c3d`.** Every number is synthetic. The final test read each held-out seed once, from a copy of that commit. An earlier freeze, `74d36c6`, was withdrawn before it had read any seed: a review found that the hidden wheel's background left out half of some harmonics, which made false wheels.
+**Frozen at `fc71c3d`.** Every number is synthetic. The final test reads each held-out seed once, from a copy of that commit. Three of its six parts haven't run yet. An earlier freeze, `74d36c6`, was withdrawn before it had read any seed: a review found that the hidden wheel's background left out half of some harmonics, which made false wheels.
 
-**In service** since December 25, 2026, without the hidden shaft's rhythm. On 100 whole tuning clips, from video to answer, it got 86 right where the simple stage got 82: four fixed, none broken (seeds 200 to 299). Of the answers given 95% or more, 70 of 72 were right, against 65 of 67.
+**In service** since December 26, 2026, without the hidden shaft's rhythm. On 100 whole tuning clips, from video to answer, it got 86 right where the simple stage got 82: four fixed, none broken (seeds 200 to 299). Of the answers given 95% or more, 70 of 72 were right, against 65 of 67.
 
 ## The final test
 
 `PYTHONPATH=src python benchmarks/audio.py whole --seed 4100 --clips 60`, filmed clips with the sound shifted by up to 60 ms. `fast` is the same at 5 crank turns a second, from seed 4160.
+
+A mesh is **right** when its true tone explains the sound better than any other tooth count would. The judge is told the true gear ratio, and the other mesh's true tone. So this measures the listening alone, not the program's answer, and says nothing about which hidden wheels make a tone.
 
 | | new | simple | simple, told the delay |
 |---|---|---|---|
@@ -19,8 +21,9 @@
 
 - **54 of 60 is 90%, and 48 of 60 is 80%. Both miss the target of 95%.**
 - The gain is from finding the delay. Told the delay, the simple stage does as well: 56 and 47.
+- **It made 2 clips worse.** At normal speed it fixed 27 and broke 2 that the simple stage had right (4131 and 4148), though it found the delay to within 0.2 ms in both. Nobody has looked into why. At fast speed it fixed 33 and broke none.
 - The delay was reported in 58 and 56 of 60 clips: median error 0.3 and 0.4 ms, worst 4.0 and 2.0. One of the 114 was over twice its stated error. The same with no shift.
-- TODO slow, spoiled, levels: still running.
+- **Not run yet:** `slow`, `spoiled` and `levels`. Their results go in here whatever they show. If they lead to a change, it gets tested on seeds from 4400 up.
 
 ## On tuning seeds
 
@@ -29,7 +32,7 @@
 
 ## The hidden shaft's rhythm isn't ready to use
 
-From the final test: 20 machines whose tooth counts tie (`hidden`, seeds 4220 to 4239), little noise. Each cell: ties broken rightly / wrongly, machines where the true pair got under a tenth of its even share (honest odds: at most 2), and the mean log score over an even split.
+From the final test: 20 machines whose tooth counts tie (`hidden`, seeds 4220 to 4239), little noise. Each cell: ties broken rightly / wrongly, machines where the true pair got under a tenth of its even share (honest odds: at most 2), and the mean log score over an even split. A tie counts as **broken** when one side leads by 10 to 1.
 
 | | 12 turns | 24 turns | 48 turns |
 |---|---|---|---|
@@ -42,10 +45,27 @@ From the final test: 20 machines whose tooth counts tie (`hidden`, seeds 4220 to
 | Hidden wheels 3% and 10% | 4 / 1, 1, +0.47 | 6 / 1, 1, +0.33 | 8 / 0, 0, +0.87 |
 
 - **Why not: when it's wrong, it can be very sure.** Over every length, unevenness and noise level it broke 197 ties rightly and 10 wrongly out of 600. The worst gave 60,000 to 1 to 24:54 when the truth was 12:27, at 48 turns, where it should be safest. The next were 350 to 1 and 63 to 1.
+- **The stated odds are too sure.** Of the ties broken at 10 to 100 to 1, 9 of 36 went the wrong way, where such odds allow about 2 (controls included).
 - The two controls, where there is nothing to hear, broke 2 of 220 ties, one of them on the right pair by luck.
 - The same 20 machines are in every cell, so the cells can't be added up as if they were separate. 0 wrong in 20 still allows up to 14%.
 - **It needs uneven teeth.** At 3% uneven, 16 or more of 20 ties stay unbroken. At 24 turns and 10%, the true wheel came first of 73 in 21 of 40 meshes, against 7 from the levels alone.
-- With no hidden shaft at all, it named a wheel at 20 to 1 in none of 80 meshes.
+- With no hidden shaft at all, it named no wheel at 20 to 1: 20 machines, each at four settings.
+- **On the filmed clips,** little is settled. "Settled" means that the tones alone already leave one choice.
+
+| | Normal speed | Fast |
+|---|---|---|
+| Ties broken rightly / wrongly | 6 / 0 of 11 | 10 / 0 of 21 |
+| True wheel first of 73, not settled (levels alone) | 12 of 22 (12) | 16 of 42 (11) |
+| True wheel first of 73, settled (levels alone) | 3 of 32 (6) | 3 of 20 (13) |
+
+- **Beside job 06's own hidden-shaft odds,** which use only how loud the tones are, on the same machines. Adding the two together hasn't been tried.
+
+| | Rhythm | Job 06 |
+|---|---|---|
+| Ties broken rightly / wrongly, of 600 | 197 / 10 | 66 / 7 |
+| False alarms in the controls, of 220 | 2 | 11 |
+| 25% uneven, 48 turns, little noise: ties, log score | 11 / 1, +0.53 | 13 / 0, +1.06 |
+
 - On tuning machines (870 to 889) even teeth had looked too sure at 12 turns: 2 wrong of 20 and a log score of -0.55. The final test didn't repeat that: 0 wrong and -0.11.
 - **Three faults made ties break without any sound of a hidden wheel,** all fixed at the time: silence was counted once per mesh; two visible patterns multiply into one that looks like a wheel twice as slow (once at 50,000 to 1 in a control); and two visible wheels that fit one tone shared one size. On the machines where the first was found (520 to 539), the control with only visible wheels uneven went from 2 / 6 to 0 / 0 at 48 turns, and 25% uneven teeth from 11 / 0 to 10 / 0. The 60,000 to 1 above is also a wheel exactly twice as slow, so the second fault may not be fully gone. Nobody has looked into it yet.
 - **It can miss a real hidden wheel.** When two visible patterns mix into one that repeats exactly as the true wheel does, that wheel scores 0. With a 33-tooth crank and a hidden 66, it goes from 84 nats to 0. It affects 22 of 100 machines with ties (seeds 0 to 99). On 870 to 889, at 24 and 48 turns and 10 or 25% unevenness, those machines broke 0 of 20 ties and the rest 29 of 60. It loses answers but doesn't make them up.
@@ -57,7 +77,7 @@ From the final test: 20 machines whose tooth counts tie (`hidden`, seeds 4220 to
 - The level of empty orders drifts by 2 dB from 6 to 150 turns.
 - `fast` skips machines whose output turns more than 3 times per crank turn, 13% of them.
 - The chances that a whole hidden shaft is silent (0.3), or one wheel on it (0.2), are guesses from how small gears are made.
-- Not tested: real recordings, the more realistic sound now on `main`, and what this adds to job 06's own hidden-shaft lines since these fixes.
+- Not tested: real recordings, the more realistic sound now on `main`, and this added to job 06's own hidden-shaft odds.
 - Not done: making it faster, and finding out why a few ties break the wrong way with great confidence.
 - Tried and dropped: counting separate clicks (worse than order spectra at every speed), letting each beat drift in proportion to its size, and taking out the other mesh's leak by its measured strengths.
 - **Changed after the freeze, 1:** a hiss up to 0.3 s before or after the film made a silent clip look heard, so its missing tones would count against the true gears. Now only sound from during the film counts. No held-out clip is silent, so none of their numbers can change. The note that the delay can't be told is gone too: it asked for uneven cranking, and at an even speed the delay doesn't matter.
@@ -70,4 +90,4 @@ From the final test: 20 machines whose tooth counts tie (`hidden`, seeds 4220 to
 - Whoever reads `rhythms` adds up each wheel's log odds over all clips of the machine, then calls `together` in `audio/hidden.py` once with the wheels of a shaft, and only chooses between pairs that the tones allow.
 - `simple/listen.py`, `_floor`: `mode="reflect"` in place of `"nearest"`. A quiet patch at the top edge can make its neighbours look 40 dB loud.
 
-**Seeds read by the final test:** `whole` 4100 to 4159, `fast` 4160 to 4219, `hidden` 4220 to 4239, `slow` 4300 to 4339, `spoiled` 4340 to 4369, `levels` 4370 to 4389. 4400 to 4999 stay unread.
+**Held-out seeds.** Read: `whole` 4100 to 4159, `fast` 4160 to 4219, `hidden` 4220 to 4239. Not run yet: `slow` 4300 to 4339, `spoiled` 4340 to 4369, `levels` 4370 to 4389. 4400 to 4999 stay unread.

@@ -1,6 +1,6 @@
 # Status
 
-December 25, 2026
+December 26, 2026
 
 The whole pipeline works from end to end on synthetic clips: it reads a video file with sound, finds the hidden tooth counts, and builds a MuJoCo twin you can crank in the browser. The listening stage is the real one now, and the others are still in their simplest form. **Nothing has been tried on a real machine or a real phone clip yet.**
 
@@ -34,7 +34,7 @@ This draws 20 of the new synthetic machines, from easy to nasty: planetary sets,
 
 ## New since December 23
 
-- **A better listening stage** ([job 04](swarm/results/04-audio.md)). It works out how late the sound is from the clip itself. On clips nobody had used, with sound up to 60 ms early or late, every gear pair was right in 54 of 60 at normal speed (the simple stage: 29) and 48 of 60 fast ones (15). The target of 95% isn't met. All synthetic.
+- **A better listening stage** ([job 04](swarm/results/04-audio.md)). It works out how late the sound is from the clip itself. On clips nobody had used, with sound up to 60 ms early or late, the true tone of every gear pair beat all other tooth counts in 54 of 60 clips at normal speed (the simple stage: 29) and 48 of 60 fast ones (15). That's the listening alone, not the program's answer. The target of 95% isn't met. All synthetic.
 - **The project has a new name,** RepliCore. Twins saved before December 25 don't open, so run `replicore demo` again.
 - **Clips of every kind of machine** ([job 01](swarm/results/01-generator.md)). They replace the simple ones once job 03 can follow a part behind a hand.
 - **Sound for every kind of machine** ([job 02](swarm/results/02-sound.md)): gears off centre, planetary sets, chains, clutches, a ringing case, and a phone's noise suppressor and compression. The new clips have it, and the simple ones keep the simple sound. It shows where the simple listening stage broke. With one gear slightly off centre, it went from 16 right of 20 to 2 (synthetic). The new stage hasn't been tried on that sound. The sound hasn't been compared with a real gear yet.
